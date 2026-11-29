@@ -315,7 +315,7 @@ export function useMediaQuery(query: string): boolean {
 }
 
 /** 메뉴 아이콘 */
-export type NavIcon = 'star' | 'board' | 'mine' | 'drive' | 'build' | 'wiki' | 'memo' | 'home' | 'menu' | 'phone' | 'monitor' | 'sidebar' | 'filter' | 'mindmap' | 'daily' | 'weekly' | 'org' | 'key' | 'blog' | 'sun' | 'moon';
+export type NavIcon = 'star' | 'board' | 'mine' | 'drive' | 'build' | 'wiki' | 'meeting' | 'memo' | 'home' | 'menu' | 'phone' | 'monitor' | 'sidebar' | 'filter' | 'mindmap' | 'daily' | 'weekly' | 'org' | 'key' | 'blog' | 'sun' | 'moon';
 export function IconNav({ name, size = 20 }: { name: NavIcon; size?: number }) {
   const paths: Record<NavIcon, React.ReactNode> = {
     /* 모든 작업 - 보드의 칸 */
@@ -353,6 +353,13 @@ export function IconNav({ name, size = 20 }: { name: NavIcon; size?: number }) {
       <>
         <path d="M5.5 3h6l3.5 3.5V17h-9.5z" />
         <path d="M11.5 3v3.5H15M7.8 10h4.4M7.8 13h4.4" />
+      </>
+    ),
+    /* 회의록 - 말풍선에 적은 줄 */
+    meeting: (
+      <>
+        <path d="M3.5 4h13a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H9.5L6 17v-3H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" />
+        <path d="M6.5 7.8h7M6.5 10.4h4.5" />
       </>
     ),
     /* 내 메모 - 귀퉁이를 접은 쪽지 */

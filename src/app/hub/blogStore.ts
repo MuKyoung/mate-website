@@ -173,8 +173,8 @@ function readLocal(): LocalBlog {
   }
 }
 
-/** 그림만, data URL 로 - 함수가 늘 같아야 그림 칸이 다시 받지 않는다 */
-async function localUpload(file: File): Promise<string> {
+/** 그림만, data URL 로 - 함수가 늘 같아야 그림 칸이 다시 받지 않는다. 회의록(meetingStore.ts)도 쓴다 */
+export async function localUpload(file: File): Promise<string> {
   if (!/^image\/(png|jpe?g|gif|webp)$/.test(file.type)) {
     throw new Error('이 브라우저 저장 모드에서는 그림(png · jpg · gif · webp)만 넣을 수 있습니다');
   }
@@ -342,6 +342,33 @@ const FILE_TYPES = new Set([
 ]);
 const signed = new Map<string, { url: string; until: number }>();
 
+/** 팀 파일 저장소(tm-files)의 <folder>/<연-월>/ 에 올리고 본문에 넣을 주소(tmfile:)를 돌려준다. 회의록(meetingStore.ts)도 쓴다 */
+export async function uploadTeamFile(folder: string, file: File): Promise<string> {
+  if (file.size > FILE_MAX) throw new Error('20MB 넘는 파일은 올릴 수 없습니다');
+  const ext = (/\.([A-Za-z0-9]{1,8})$/.exec(file.name)?.[1] ?? 'bin').toLowerCase();
+  const d = new Date();
+  const path = `${folder}/${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}/${newId()}.${ext}`;
+  const { error } = await sb().storage.from(FILES).upload(path, file, {
+    contentType: FILE_TYPES.has(file.type) ? file.type : 'application/octet-stream', upsert: false,
+  });
+  if (error) throw new Error(`'${file.name}' 을(를) 올리지 못했습니다. 인터넷 연결을 확인해 주세요.`);
+  return `tmfile:${path}`;
+}
+
+/** tmfile: 주소 → 한 시간짜리 볼 수 있는 주소. 같은 파일은 50분 동안 다시 묻지 않는다 */
+export async function teamFileUrl(src: string): Promise<string> {
+  if (!src.startsWith('tmfile:')) return src;
+  const path = src.slice('tmfile:'.length);
+  const hit = signed.get(path);
+  if (hit && hit.until > Date.now()) return hit.url;
+  const { data, error } = await sb().storage.from(FILES).createSignedUrl(path, 3600);
+  if (error || !data?.signedUrl) throw new Error('파일을 열지 못했습니다');
+  signed.set(path, { url: data.signedUrl, until: Date.now() + 50 * 60 * 1000 });
+  return data.signedUrl;
+}
+
+const uploadBlogFile = (file: File) => uploadTeamFile('blog', file);
+
 function useRemoteBlogStore(opts: StoreOptions): BlogStore {
   const onError = opts.onError;
   const exists = useTablesExist(blogProbe);
@@ -427,28 +454,9 @@ function useRemoteBlogStore(opts: StoreOptions): BlogStore {
     })();
   }, []);
 
-  const upload = useCallback<BlogStore['upload']>(async (file) => {
-    if (file.size > FILE_MAX) throw new Error('20MB 넘는 파일은 올릴 수 없습니다');
-    const ext = (/\.([A-Za-z0-9]{1,8})$/.exec(file.name)?.[1] ?? 'bin').toLowerCase();
-    const d = new Date();
-    const path = `blog/${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}/${newId()}.${ext}`;
-    const { error } = await sb().storage.from(FILES).upload(path, file, {
-      contentType: FILE_TYPES.has(file.type) ? file.type : 'application/octet-stream', upsert: false,
-    });
-    if (error) throw new Error(`'${file.name}' 을(를) 올리지 못했습니다. 인터넷 연결을 확인해 주세요.`);
-    return `tmfile:${path}`;
-  }, []);
-
-  const fileUrl = useCallback<BlogStore['fileUrl']>(async (src) => {
-    if (!src.startsWith('tmfile:')) return src;
-    const path = src.slice('tmfile:'.length);
-    const hit = signed.get(path);
-    if (hit && hit.until > Date.now()) return hit.url;
-    const { data, error } = await sb().storage.from(FILES).createSignedUrl(path, 3600);
-    if (error || !data?.signedUrl) throw new Error('파일을 열지 못했습니다');
-    signed.set(path, { url: data.signedUrl, until: Date.now() + 50 * 60 * 1000 });
-    return data.signedUrl;
-  }, []);
+  // 모듈에 둔 함수라 늘 같다 - 그림 칸이 다시 받지 않는다
+  const upload: BlogStore['upload'] = uploadBlogFile;
+  const fileUrl: BlogStore['fileUrl'] = teamFileUrl;
 
   const flush = useCallback(async () => {
     await Promise.all([ce.flushAll(), pe.flushAll(), le.flushAll(), ne.flushAll()]);

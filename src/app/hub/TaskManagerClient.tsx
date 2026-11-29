@@ -61,6 +61,11 @@ const Blog = dynamic(() => import('./Blog'), {
   ssr: false,
   loading: () => <div className="flex flex-1 items-center justify-center text-[15px] font-semibold text-tm-sub">불러오는 중…</div>,
 });
+/* 문서 > 회의록도 열 때만 받고, 그때 회의록 표에 붙는다 */
+const Meetings = dynamic(() => import('./Meetings'), {
+  ssr: false,
+  loading: () => <div className="flex flex-1 items-center justify-center text-[15px] font-semibold text-tm-sub">불러오는 중…</div>,
+});
 import Memos from './Memos';
 import { isRemote } from './supabase';
 import {
@@ -106,7 +111,7 @@ interface Account {
 }
 
 type View = 'board' | 'list' | 'timeline' | 'calendar' | 'roadmap';
-type Section = 'tasks' | 'org' | 'accounts' | 'drive' | 'builds' | 'docs' | 'memos' | 'daily' | 'weekly' | 'blog';
+type Section = 'tasks' | 'org' | 'accounts' | 'drive' | 'builds' | 'docs' | 'meetings' | 'memos' | 'daily' | 'weekly' | 'blog';
 
 /** 보기 - hint 는 쪽 머리의 설명 줄에 나온다 */
 const VIEWS: { id: View; label: string; key: string; hint: string }[] = [
@@ -492,6 +497,8 @@ function Workspace({ account }: { account?: Account }) {
     if (v === 'daily' || v === 'weekly') setSection(v);
     // 블로그 글 링크(?post=<id>) · ?view=blog - 글은 블로그 화면이 읽는다
     if (v === 'blog' || q.has('post')) setSection('blog');
+    // 회의록 링크(?meeting=<id>) · ?view=meetings - 회의록은 회의록 화면이 읽는다
+    if (v === 'meetings' || q.has('meeting')) setSection('meetings');
     if (q.has('task')) setSection('tasks');
     setPrefsLoaded(true);
   }, [setSection]);
@@ -656,7 +663,7 @@ function Workspace({ account }: { account?: Account }) {
       if (k === '/') {
         e.preventDefault();
         // 문서 · 메모 화면에서는 그 화면의 검색으로. 그 칸이 없거나(좁은 화면) 숨어 있으면 작업 화면으로 가서 그려진 뒤 검색 칸에
-        const docSearch = document.querySelector<HTMLInputElement>('input[aria-label="문서 검색"], input[aria-label="메모 검색"], input[aria-label="드라이브 검색"]');
+        const docSearch = document.querySelector<HTMLInputElement>('input[aria-label="문서 검색"], input[aria-label="회의록 검색"], input[aria-label="메모 검색"],input[aria-label="드라이브 검색"]');
         if (docSearch?.offsetParent) docSearch.focus();
         else if (searchRef.current) searchRef.current.focus();
         else { searchNext.current = true; setSection('tasks'); }
@@ -1062,6 +1069,8 @@ function Workspace({ account }: { account?: Account }) {
         { key: 'builds', label: '빌드 파일', icon: 'build', active: section === 'builds', go: () => setSection('builds') },
         { key: 'docs', label: '팀 위키', icon: 'wiki', alert: newDocCount,
           active: section === 'docs', go: () => setSection('docs') },
+        // 팀이 함께 보는 회의 기록 - 열 때 표를 읽으므로 숫자를 달지 않는다
+        { key: 'meetings', label: '회의록', icon: 'meeting', active: section === 'meetings', go: () => setSection('meetings') },
         // 나만 보는 메모 - 브라우저 저장 모드는 '나'를 바꿔 쓸 수 있어 쓴 사람으로 센다
         { key: 'memos', label: '내 메모', icon: 'memo', count: memoStore.memos.filter((m) => m.owner === me).length,
           active: section === 'memos', go: () => setSection('memos') },
@@ -1344,6 +1353,24 @@ function Workspace({ account }: { account?: Account }) {
             ) : section === 'docs' ? (
               <Docs store={docStore} me={me} tasks={tasksAll}
                 onTaskClick={(key) => {
+                  const hit = tasksAll.find((t) => t.key === key);
+                  if (hit) setSection('tasks', () => setOpenId(hit.id));
+                  else setToast({ text: `${key} 작업을 찾을 수 없습니다`, undo: false });
+                }}
+                onNotice={(text, tone) => setToast({ text, undo: false, tone: tone === 'err' ? 'err' : undefined })} />
+            ) : section === 'meetings' ? (
+              <Meetings me={me} docs={docStore.docs} tasks={teamTasks}
+                /* 남이 쓴 회의록 지우기는 관리자만(DB 도 그렇게 받는다). 브라우저 저장 모드는 계정이 없어 누구나 */
+                admin={!account || account.me.isAdmin === true}
+                onOpenDoc={(id) => {
+                  // 위키는 열 때 주소의 ?doc= 를 읽는다
+                  const url = new URL(window.location.href);
+                  url.searchParams.delete('meeting');
+                  url.searchParams.set('doc', id);
+                  window.history.replaceState(window.history.state, '', url);
+                  setSection('docs');
+                }}
+                onTaskOpen={(key) => {
                   const hit = tasksAll.find((t) => t.key === key);
                   if (hit) setSection('tasks', () => setOpenId(hit.id));
                   else setToast({ text: `${key} 작업을 찾을 수 없습니다`, undo: false });

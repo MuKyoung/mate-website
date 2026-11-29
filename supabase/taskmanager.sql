@@ -2761,6 +2761,104 @@ begin
 end;
 $$;
 
+-- ── 회의록 (2026-11-29) ───────────────────────────────────────
+-- Hub '문서 > 회의록'. 회의한 날 · 시각 · 장소 · 참석자를 칸으로 두고, 안건 · 논의 · 결정 · 할 일은 위키와 같은 마크다운 본문에 적는다.
+-- 승인된 팀원은 모두 읽고 쓰고 고친다(회의록은 여럿이 보탠다). 지우기는 쓴 사람과 관리자.
+-- 그림 · 파일은 위키와 같은 비공개 저장소 tm-files 의 meetings/<연-월>/ 아래에 둔다(위의 '위키 파일' 정책을 그대로 쓴다).
+-- 이 블록만 따로 실행해도 된다(위의 tm_members · tm_is_member · tm_is_admin 이 이미 있으면). 여러 번 실행해도 된다.
+create table if not exists public.tm_meetings (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (char_length(btrim(title)) between 1 and 200),
+  held_on date not null default current_date,                                     -- 회의한 날
+  held_time time,                                                                 -- 시작 시각(정하지 않으면 비운다)
+  place text not null default '' check (char_length(place) <= 200),               -- 장소 · 화상 회의 주소
+  attendees uuid[] not null default '{}' check (cardinality(attendees) <= 100),   -- 참석한 팀원(tm_members.id). 떠난 팀원의 번호는 남는다
+  guests text not null default '' check (char_length(guests) <= 500),             -- 팀 밖에서 온 사람
+  body text not null default '' check (char_length(body) <= 400000),              -- 위키와 같은 마크다운
+  author uuid default auth.uid() references public.tm_members (id) on delete set null,
+  updated_by uuid references public.tm_members (id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists tm_meetings_held_idx on public.tm_meetings (held_on desc);
+create index if not exists tm_meetings_author_idx on public.tm_meetings (author);
+create index if not exists tm_meetings_updated_by_idx on public.tm_meetings (updated_by);
+
+-- 회의록 규칙 - 쓴 사람 · 고친 사람 · 시각은 DB 가 적는다(칸 권한도 주지 않는다)
+create or replace function public.tm_meetings_guard()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    if auth.uid() is not null then
+      new.author := auth.uid();
+      new.created_at := now();
+    end if;
+    new.updated_at := new.created_at;
+    new.updated_by := new.author;
+    return new;
+  end if;
+  -- 팀원 계정을 지울 때 쓴 사람 · 고친 사람을 비우는 연쇄 고침(트리거 깊이 2 이상)은 회의록을 고친 것으로 보지 않는다
+  if pg_trigger_depth() > 1 then
+    new.updated_at := old.updated_at;
+    return new;
+  end if;
+  if auth.uid() is not null and (new.id, new.author, new.created_at) is distinct from (old.id, old.author, old.created_at) then
+    raise exception '바꿀 수 없는 칸입니다';
+  end if;
+  if (new.title, new.held_on, new.held_time, new.place, new.attendees, new.guests, new.body)
+     is distinct from (old.title, old.held_on, old.held_time, old.place, old.attendees, old.guests, old.body) then
+    new.updated_at := now();
+    if auth.uid() is not null then
+      new.updated_by := auth.uid();
+    end if;
+  else
+    new.updated_at := old.updated_at;
+  end if;
+  return new;
+end;
+$$;
+
+create or replace trigger tm_meetings_guard before insert or update on public.tm_meetings
+  for each row execute function public.tm_meetings_guard();
+
+alter table public.tm_meetings enable row level security;
+
+drop policy if exists tm_meetings_read on public.tm_meetings;
+create policy tm_meetings_read on public.tm_meetings
+  for select to authenticated using ((select public.tm_is_member()));
+drop policy if exists tm_meetings_add on public.tm_meetings;
+create policy tm_meetings_add on public.tm_meetings
+  for insert to authenticated with check ((select public.tm_is_member()));
+drop policy if exists tm_meetings_edit on public.tm_meetings;
+create policy tm_meetings_edit on public.tm_meetings
+  for update to authenticated
+  using ((select public.tm_is_member()))
+  with check ((select public.tm_is_member()));
+drop policy if exists tm_meetings_remove on public.tm_meetings;
+create policy tm_meetings_remove on public.tm_meetings
+  for delete to authenticated
+  using ((select public.tm_is_member()) and (author = (select auth.uid()) or (select public.tm_is_admin())));
+
+revoke all on public.tm_meetings from anon, authenticated;
+grant select, insert (id, title, held_on, held_time, place, attendees, guests, body),
+  update (title, held_on, held_time, place, attendees, guests, body), delete
+  on public.tm_meetings to authenticated;
+revoke execute on function public.tm_meetings_guard() from public, anon, authenticated;
+
+-- 실시간 - 다른 사람이 쓰고 고친 회의록이 새로고침 없이 보이게
+do $$
+begin
+  begin
+    alter publication supabase_realtime add table public.tm_meetings;
+  exception when duplicate_object then null;
+  end;
+end;
+$$;
+
 -- ── 첫 관리자 정하기 ─────────────────────────────────────────
 -- 위를 실행하고 첫 계정을 만든 뒤, 아래 줄의 메일을 바꾸고 맨 앞의 -- 를 지워 그 줄만 따로 실행한다.
 -- 관리자 칸이 생기기 전부터 쓰던 프로젝트도 한 번 실행한다(그 전에는 아무도 승인할 수 없다).

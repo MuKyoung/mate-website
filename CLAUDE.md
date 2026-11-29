@@ -29,7 +29,9 @@ Trust this map. Do not scan the file tree to rediscover structure.
 - `src/types/`       — shared TypeScript types (`index.ts`)
 - `public/`          — static assets, images, robots.txt, sitemap.xml
 - `src/app/hub/` — internal Hub, route `/hub` (renamed from `/taskmanager` on
-  2026-11-16; next.config.js redirects the old path). Tasks · wiki · memos ·
+  2026-11-16; next.config.js redirects the old path). Tasks · wiki · meeting minutes
+  (`Meetings.tsx`, `meetingStore.ts`, table `tm_meetings`, loaded only when
+  opened) · memos ·
   daily/weekly reports (`Reports.tsx`, `reportParts.tsx`, `reportStore.ts`,
   `reportRemote.ts`, loaded only when the report screen opens; format follows the
   team's Confluence scrum / weekly pages) · Google Drive tree (`Drive.tsx`,
