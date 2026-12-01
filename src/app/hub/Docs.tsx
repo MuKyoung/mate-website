@@ -144,7 +144,7 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
 
   const [starred, setStarred] = useStoredList(`mate.taskmanager.docs.stars.v1:${me}`);
   const [recent, setRecent, recentLoaded] = useStoredList(`mate.taskmanager.docs.recent.v1:${me}`, 15);
-  const [openList, setOpenList, openLoaded] = useStoredList(`mate.taskmanager.docs.open.v1:${me}`, 400);
+  const [openList, setOpenList, openLoaded] = useStoredList(`mate.taskmanager.docs.open.v1:${me}`, 2000);
   const openSet = useMemo(() => new Set(openList), [openList]);
 
   const wikiOn = store.features.wiki;
@@ -617,17 +617,26 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
     setDialog(null);
   };
 
+  /** id 가 지금 보는 문서의 위 문서이면 그 문서 */
+  const aboveDoc = (id: string) => (doc && doc.id !== id && !hidden.has(doc.id) ? breadcrumb.find((b) => b.id === id) : undefined);
+
   /**
    * 펼치기 · 접기. 지금 보는 문서의 위 문서는 접지 않는다(접어도 지금 문서를 보이려고 바로 다시 펼쳐진다) -
    * 아무 일 없이 끝나지 않게 까닭을 알린다. 막은 동작은 위키의 다른 막힘 알림처럼 빨간 알림
    */
   const toggleOpen = (id: string) => {
-    const above = doc && doc.id !== id && !hidden.has(doc.id) ? breadcrumb.find((b) => b.id === id) : undefined;
+    const above = aboveDoc(id);
     if (above && doc && openSet.has(id)) {
       onNotice?.(`'${titleOf(above)}' 문서는 지금 보는 '${titleOf(doc)}' 문서의 위 문서라 접을 수 없습니다`, 'err');
       return;
     }
     setOpenList((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+  /** 아래까지 한꺼번에(Alt) - 지금 보는 문서의 위 문서는 ids 에 없다. 그래서 누른 줄이 접히지 않았으면 까닭을 알린다 */
+  const toggleAll = (id: string, ids: string[], open: boolean) => {
+    const above = aboveDoc(id);
+    setOpenList((prev) => (open ? [...new Set([...prev, ...ids])] : prev.filter((x) => !ids.includes(x))));
+    if (!open && above && doc) onNotice?.(`'${titleOf(above)}' 아래를 접었습니다. 지금 보는 '${titleOf(doc)}' 문서의 위 문서는 펼쳐 둡니다`, 'ok');
   };
 
   /** 같은 위 문서 아래 문서 - null 이면 카테고리들(맨 위 문서 자신은 빼고) */
@@ -1099,7 +1108,7 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
                   </div>
                 );
               })()}
-              <DocTree roots={tree} activeId={activeId} openSet={openSet} onToggle={toggleOpen} onSelect={select}
+              <DocTree roots={tree} activeId={activeId} openSet={openSet} onToggle={toggleOpen} onToggleAll={toggleAll} onSelect={select}
                 onAfterSelect={inDrawer ? () => closeDrawer() : undefined} topTitle={homeTitle}
                 onAddChild={(id) => setCreatingUnder(id)} onDrop={onDrop} onBlockedDrop={onBlockedDrop} canDrag={!inDrawer} watched={watched} fresh={freshSet} menuFor={rowMenu}
                 onDelete={(id) => { const d = byId.get(id); if (d) void trashFromTree(d); }} />

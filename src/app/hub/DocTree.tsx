@@ -9,7 +9,8 @@ import { IconPlus, NewDot } from './ui';
 /*
  * 문서 트리 - 왼쪽 목록. 줄을 끌어 놓으면 위 · 아래(같은 깊이에서 순서) 또는 가운데(그 문서 아래)로 옮긴다.
  * HTML5 끌기는 터치 기기에서 동작하지 않으므로 같은 일을 줄 메뉴(⋯) · 문서 메뉴의 '옮기기'로도 할 수 있다.
- * 키보드: ↑ ↓ 줄 이동 · → 펼치기 / 첫 하위 문서 · ← 접기 / 위 문서 · Home End · Enter 열기 · Delete 휴지통으로 · Shift+F10 줄 메뉴
+ * 꺾쇠를 Alt 와 함께 누르면 그 문서와 아래 문서를 한꺼번에 펼치거나 접는다(Unity Hierarchy 와 같다).
+ * 키보드: ↑ ↓ 줄 이동 · → 펼치기 / 첫 하위 문서 · ← 접기 / 위 문서 · Alt+→ ← 아래까지 모두 펼치기 · 접기 · Home End · Enter 열기 · Delete 휴지통으로 · Shift+F10 줄 메뉴
  */
 
 export interface TreeNode extends Doc {
@@ -44,6 +45,9 @@ export function buildTree(docs: Doc[]): TreeNode[] {
   return roots;
 }
 
+/** 그 문서와 아래 문서 가운데 꺾쇠가 있는(하위 문서가 있는) 것 */
+const branchesOf = (n: TreeNode): string[] => (n.children.length ? [n.id, ...n.children.flatMap(branchesOf)] : []);
+
 export type DropZone = 'before' | 'after' | 'inside';
 
 interface Props {
@@ -51,6 +55,8 @@ interface Props {
   activeId: string | null;
   openSet: Set<string>;
   onToggle(id: string): void;
+  /** id 줄에서 한꺼번에 펼치거나(open) 접는다 - ids 는 그 문서와 아래 문서 가운데 바뀌는 것만 */
+  onToggleAll(id: string, ids: string[], open: boolean): void;
   onSelect(id: string): void;
   onAddChild(id: string): void;
   /** 끌어 놓았다 - target 이 null 이면 맨 위 문서 바로 아래의 맨 끝 */
@@ -72,7 +78,7 @@ interface Props {
   topTitle?: string;
 }
 
-export default function DocTree({ roots, activeId, openSet, onToggle, onSelect, onAddChild, onDrop, onBlockedDrop, canDrag, watched, fresh, menuFor, onDelete, onAfterSelect, topTitle }: Props) {
+export default function DocTree({ roots, activeId, openSet, onToggle, onToggleAll, onSelect, onAddChild, onDrop, onBlockedDrop, canDrag, watched, fresh, menuFor, onDelete, onAfterSelect, topTitle }: Props) {
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<{ id: string | null; zone: DropZone } | null>(null);
   /* 끄는 문서와 그 아래 문서 - 그 위로는 놓을 수 없다 */
@@ -105,6 +111,20 @@ export default function DocTree({ roots, activeId, openSet, onToggle, onSelect, 
     }
     return out;
   }, [activeId, byId]);
+  /**
+   * 그 문서와 아래 문서를 한꺼번에 - open 을 주지 않으면(Alt+클릭) 누른 줄이 펼쳐져 있으면 접고, 접혀 있으면 펼친다.
+   * lockedOpen 줄은 늘 펼쳐져 있어 그대로 따르면 '모두 펼치기'를 할 길이 없다 → 아래에 접을 것이 남았으면 접고, 없으면 펼친다
+   */
+  const toggleAll = (node: TreeNode, open?: boolean) => {
+    const ids = branchesOf(node);
+    const locked = lockedOpen.has(node.id);
+    const foldable = ids.filter((x) => openSet.has(x) && !lockedOpen.has(x));
+    const want = open ?? (locked ? !foldable.length : !openSet.has(node.id));
+    const changed = want ? ids.filter((x) => !openSet.has(x)) : foldable;
+    if (changed.length) onToggleAll(node.id, changed, want);
+    // 펼칠 것도 접을 것도 없다 - 접지 못하는 까닭을 알리는 일은 onToggle 이 한다
+    else if (locked && !open) onToggle(node.id);
+  };
   /** 아래 어딘가에 아직 안 본 문서가 있는 줄 - 접혀 있으면 그 줄에 빨간 점을 단다 */
   const freshUnder = useMemo(() => {
     const out = new Set<string>();
@@ -212,6 +232,7 @@ export default function DocTree({ roots, activeId, openSet, onToggle, onSelect, 
     else if (e.key === 'ArrowUp') { stop(); focusRow(list[i - 1]); }
     else if (e.key === 'Home') { stop(); focusRow(list[0]); }
     else if (e.key === 'End') { stop(); focusRow(list[list.length - 1]); }
+    else if (e.altKey && hasKids && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { stop(); toggleAll(node, e.key === 'ArrowRight'); }
     else if (e.key === 'ArrowRight') {
       stop();
       if (hasKids && !expanded) onToggle(id);
@@ -258,9 +279,10 @@ export default function DocTree({ roots, activeId, openSet, onToggle, onSelect, 
           {zone === 'after' && <span aria-hidden className="pointer-events-none absolute inset-x-1 -bottom-px h-[3px] rounded-full bg-tm-blue" />}
           {/* 펼치기 · 메뉴 · 새 문서 단추는 마우스 · 손가락용 - 키보드는 화살표 · Shift+F10 으로 같은 일을 한다 */}
           {hasKids ? (
-            <button type="button" tabIndex={-1} onClick={() => onToggle(node.id)}
+            <button type="button" tabIndex={-1} onClick={(e) => { if (e.altKey) toggleAll(node); else onToggle(node.id); }}
               aria-label={expanded ? `${titleOf(node)} 접기` : `${titleOf(node)} 펼치기`}
-              title={expanded && lockedOpen.has(node.id) ? '지금 보는 문서가 이 아래에 있어 접을 수 없습니다' : undefined}
+              title={expanded && lockedOpen.has(node.id) ? '지금 보는 문서가 이 아래에 있어 접을 수 없습니다 (Alt+클릭: 나머지 아래 문서 모두 접기 · 펼치기)'
+                : expanded ? '접기 (Alt+클릭: 아래 문서까지 모두 접기)' : '펼치기 (Alt+클릭: 아래 문서까지 모두 펼치기)'}
               className={`grid h-7 w-7 shrink-0 place-items-center rounded-md transition-colors duration-150
                           [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9 ${
                 active ? 'text-white hover:bg-white/20' : 'text-tm-sub hover:bg-tm-card hover:text-tm-ink'}`}>
