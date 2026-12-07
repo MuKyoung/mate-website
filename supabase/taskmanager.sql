@@ -478,12 +478,17 @@ begin
 end;
 $$;
 
--- 작업을 자기 자신이나 자기 하위 업무 아래에 넣지 못하게 한다(상위 업무 고리). 화면도 막지만 두 사람이 동시에 고칠 때를 위해
+-- 작업을 자기 자신이나 자기 하위 업무 아래에 넣지 못하게 한다(상위 업무 고리). 화면도 막지만 두 사람이 동시에 고칠 때를 위해.
+-- 층은 상위 · 중위 · 하위 세 층까지(2026-12-07) - 새로 잇거나 옮길 때만 본다. 그 전에 네 층 이상으로 이어 둔 것은 그대로 둔다.
+-- 새 줄(지운 작업을 실행 취소로 되살리는 것 포함)은 위쪽 층만 센다 - 되살린 작업 아래 남아 있던 하위 업무로 막히지 않게
 create or replace function public.tm_tasks_guard()
 returns trigger
 language plpgsql
 set search_path = ''
 as $$
+declare
+  above int;
+  below int := 1;
 begin
   if new.parent_id is not null and (tg_op = 'INSERT' or new.parent_id is distinct from old.parent_id) then
     if new.parent_id = new.id or exists (
@@ -495,6 +500,25 @@ begin
       select 1 from up where up.id = new.id
     ) then
       raise exception '작업을 자기 하위 업무 아래에 넣을 수 없습니다';
+    end if;
+    -- 상위 업무가 몇째 층인가(맨 위 = 1). 예전에 생긴 고리가 있어도 멈추게 10 층에서 끊는다
+    with recursive up (id, parent_id, n) as (
+      select t.id, t.parent_id, 1 from public.tm_tasks t where t.id = new.parent_id
+      union all
+      select t.id, t.parent_id, up.n + 1 from public.tm_tasks t join up on t.id = up.parent_id where up.n < 10
+    )
+    select coalesce(max(n), 0) into above from up;
+    -- 옮기는 작업 아래로 몇 층이 딸려 오는가(하위가 없으면 1)
+    if tg_op = 'UPDATE' then
+      with recursive down (id, n) as (
+        select new.id, 1
+        union all
+        select t.id, down.n + 1 from public.tm_tasks t join down on t.parent_id = down.id where down.n < 10
+      )
+      select max(n) into below from down;
+    end if;
+    if above + below > 3 then
+      raise exception '업무는 상위 · 중위 · 하위 세 층까지만 이을 수 있습니다';
     end if;
   end if;
   return new;
@@ -578,13 +602,17 @@ create trigger tm_tasks_touch before update on public.tm_tasks
 create or replace trigger tm_tasks_guard before insert or update of parent_id on public.tm_tasks
   for each row execute function public.tm_tasks_guard();
 
--- 만든 사람(created_by)은 처음 값 그대로 - 남의 공개 작업을 내 것으로 바꿔 나만 보기로 숨기지 못하게
+-- 만든 사람(created_by)은 처음 값 그대로 - 남의 공개 작업을 내 것으로 바꿔 나만 보기로 숨기지 못하게.
+-- 다른 트리거가 바꾸는 것(개인 영역으로 바꿀 때 맡은 사람에게 넘기기 · 계정을 지울 때 비우기)은 그대로 둔다
 create or replace function public.tm_tasks_keep_owner()
 returns trigger
 language plpgsql
 set search_path = ''
 as $$
 begin
+  if pg_trigger_depth() > 1 then
+    return new;
+  end if;
   new.created_by := old.created_by;
   return new;
 end;
@@ -2854,6 +2882,164 @@ do $$
 begin
   begin
     alter publication supabase_realtime add table public.tm_meetings;
+  exception when duplicate_object then null;
+  end;
+end;
+$$;
+
+-- ── 업무 키워드 · 개인 영역 (2026-12-07) ─────────────────────────
+-- 업무 키워드: 작업 번호의 앞머리(JM-123). 영역마다 하나, 영문 대문자로 시작해 대문자 · 숫자 6자까지. 비우면 화면이 MATE 를 쓴다.
+--   번호(num)는 영역과 상관없이 하나라 영역을 옮겨도 번호는 그대로이고 앞머리만 바뀐다. 예전 글의 MATE-123 도 번호로 찾아간다.
+-- 개인 영역: 그 영역의 작업은 늘 나만 보기(private) - 만든 사람만 본다. 영역을 개인 영역으로 바꾸면 그 영역의 작업이 모두
+--   나만 보기가 되고, 맡은 사람이 있으면 그 사람의 것이 된다(그 사람만 본다).
+-- 이 블록만 따로 실행해도 된다(위의 tm_domains · tm_tasks · 나만 보기 칸이 이미 있으면). 여러 번 실행해도 된다.
+alter table public.tm_domains add column if not exists prefix text not null default '';
+alter table public.tm_domains add column if not exists personal boolean not null default false;
+alter table public.tm_domains drop constraint if exists tm_domains_prefix_check;
+alter table public.tm_domains add constraint tm_domains_prefix_check check (prefix = '' or prefix ~ '^[A-Z][A-Z0-9]{0,5}$');
+create unique index if not exists tm_domains_prefix_key on public.tm_domains (prefix) where prefix <> '';
+grant insert (id, label, short, color, sort, prefix, personal), update (label, short, color, sort, prefix, personal)
+  on public.tm_domains to authenticated;
+
+-- 개인 영역의 작업은 늘 나만 보기 - 화면이 막지만, 다른 길(옛 화면 · 위젯)로 들어와도 지킨다
+create or replace function public.tm_tasks_personal()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if exists (select 1 from public.tm_domains d where d.id = new.domain and d.personal) then
+    new.private := true;
+  end if;
+  return new;
+end;
+$$;
+create or replace trigger tm_tasks_personal before insert or update of domain, private on public.tm_tasks
+  for each row execute function public.tm_tasks_personal();
+
+-- 영역을 개인 영역으로 바꾸면 그 영역의 작업을 모두 나만 보기로, 맡은 사람이 있으면 그 사람의 것으로
+create or replace function public.tm_domains_personal()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.personal and (tg_op = 'INSERT' or not old.personal) then
+    update public.tm_tasks t
+       set private = true, created_by = coalesce(t.assignee, t.created_by)
+     where t.domain = new.id
+       and (not t.private or t.created_by is distinct from coalesce(t.assignee, t.created_by));
+  end if;
+  return null;
+end;
+$$;
+create or replace trigger tm_domains_personal after insert or update of personal on public.tm_domains
+  for each row execute function public.tm_domains_personal();
+
+revoke execute on function public.tm_tasks_personal(), public.tm_domains_personal() from public, anon, authenticated;
+
+-- 처음 한 번 - 영역 이름으로 키워드와 개인 영역을 맞춘다. 이미 정한 영역은 건드리지 않는다.
+-- 다시 실행하면 화면에서 거둔 개인 영역이 되살아나므로 처음 한 번만 맨 앞의 -- 를 지워 실행한다
+-- update public.tm_domains set prefix = 'JM' where prefix = '' and replace(label, ' ', '') like '%젤리몰리%' and not exists (select 1 from public.tm_domains where prefix = 'JM');
+-- update public.tm_domains set prefix = 'RA' where prefix = '' and replace(label, ' ', '') like '%로맨틱에이전트%' and not exists (select 1 from public.tm_domains where prefix = 'RA');
+-- update public.tm_domains set personal = true where not personal and replace(label, ' ', '') like '%개인일정%';
+
+-- ── 팀 일정 (2026-12-07) ─────────────────────────────────────
+-- Hub '팀 > 팀 일정'. 회의 · 행사 · 휴가 · 외근 · 납품처럼 날짜가 정해진 팀 일을 올리는 달력. 업무(작업) 캘린더와 따로 둔다.
+-- 승인된 팀원은 모두 읽고 올리고 고친다. 지우기는 올린 사람과 관리자.
+-- 이 블록만 따로 실행해도 된다(위의 tm_members · tm_is_member · tm_is_admin 이 이미 있으면). 여러 번 실행해도 된다.
+create table if not exists public.tm_events (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (char_length(btrim(title)) between 1 and 120),
+  kind text not null default 'etc' check (kind in ('meeting', 'event', 'leave', 'out', 'due', 'etc')),
+  start_date date not null default current_date,
+  end_date date not null default current_date,                                    -- 하루짜리는 시작하는 날과 같다
+  start_time time,                                                                -- 하루 종일이면 비운다
+  end_time time,
+  place text not null default '' check (char_length(place) <= 200),               -- 장소 · 화상 회의 주소
+  people uuid[] not null default '{}' check (cardinality(people) <= 100),         -- 함께하는 팀원(tm_members.id). 비우면 팀 전체
+  note text not null default '' check (char_length(note) <= 2000),
+  author uuid default auth.uid() references public.tm_members (id) on delete set null,
+  updated_by uuid references public.tm_members (id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint tm_events_range check (end_date >= start_date)
+);
+
+create index if not exists tm_events_start_idx on public.tm_events (start_date);
+create index if not exists tm_events_author_idx on public.tm_events (author);
+create index if not exists tm_events_updated_by_idx on public.tm_events (updated_by);
+
+-- 팀 일정 규칙 - 올린 사람 · 고친 사람 · 시각은 DB 가 적는다(칸 권한도 주지 않는다)
+create or replace function public.tm_events_guard()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    if auth.uid() is not null then
+      new.author := auth.uid();
+      new.created_at := now();
+    end if;
+    new.updated_at := new.created_at;
+    new.updated_by := new.author;
+    return new;
+  end if;
+  -- 팀원 계정을 지울 때 올린 사람 · 고친 사람을 비우는 연쇄 고침은 일정을 고친 것으로 보지 않는다
+  if pg_trigger_depth() > 1 then
+    new.updated_at := old.updated_at;
+    return new;
+  end if;
+  if auth.uid() is not null and (new.id, new.author, new.created_at) is distinct from (old.id, old.author, old.created_at) then
+    raise exception '바꿀 수 없는 칸입니다';
+  end if;
+  if (new.title, new.kind, new.start_date, new.end_date, new.start_time, new.end_time, new.place, new.people, new.note)
+     is distinct from (old.title, old.kind, old.start_date, old.end_date, old.start_time, old.end_time, old.place, old.people, old.note) then
+    new.updated_at := now();
+    if auth.uid() is not null then
+      new.updated_by := auth.uid();
+    end if;
+  else
+    new.updated_at := old.updated_at;
+  end if;
+  return new;
+end;
+$$;
+
+create or replace trigger tm_events_guard before insert or update on public.tm_events
+  for each row execute function public.tm_events_guard();
+
+alter table public.tm_events enable row level security;
+
+drop policy if exists tm_events_read on public.tm_events;
+create policy tm_events_read on public.tm_events
+  for select to authenticated using ((select public.tm_is_member()));
+drop policy if exists tm_events_add on public.tm_events;
+create policy tm_events_add on public.tm_events
+  for insert to authenticated with check ((select public.tm_is_member()));
+drop policy if exists tm_events_edit on public.tm_events;
+create policy tm_events_edit on public.tm_events
+  for update to authenticated
+  using ((select public.tm_is_member()))
+  with check ((select public.tm_is_member()));
+drop policy if exists tm_events_remove on public.tm_events;
+create policy tm_events_remove on public.tm_events
+  for delete to authenticated
+  using ((select public.tm_is_member()) and (author = (select auth.uid()) or (select public.tm_is_admin())));
+
+revoke all on public.tm_events from anon, authenticated;
+grant select, insert (id, title, kind, start_date, end_date, start_time, end_time, place, people, note),
+  update (title, kind, start_date, end_date, start_time, end_time, place, people, note), delete
+  on public.tm_events to authenticated;
+revoke execute on function public.tm_events_guard() from public, anon, authenticated;
+
+-- 실시간 - 다른 사람이 올리고 고친 일정이 새로고침 없이 보이게
+do $$
+begin
+  begin
+    alter publication supabase_realtime add table public.tm_events;
   exception when duplicate_object then null;
   end;
 end;

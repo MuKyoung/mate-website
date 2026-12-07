@@ -13,16 +13,16 @@ import { DomainsContext, defaultDomain, domainOf, useDomainStore, type DomainSto
 import { ColorsContext, useColorStore, type ColorStore } from './colorStore';
 import {
   COLOR_BYS, MEMBERS, PRIORITIES, STATUSES,
-  localISO, memberById, parentOf, priorityLabel, visibleTo,
+  doneAge, keyWithPrefix, localISO, memberById, parentOf, priorityLabel, taskFinder, visibleTo,
   type ColorBy, type DomainColor, type DomainKey, type Member, type Priority, type Status, type Task,
 } from './types';
 import {
-  Avatar, DOMAIN_FILL, DomainChip, DueBadge, IconChevron, IconNav, IconPlus, IconSearch, Modal, NewMark, ThemeCycle, ThemeSwitch,
+  Avatar, DOMAIN_FILL, DomainChip, DueBadge, IconArrow, IconChevron, IconNav, IconPlus, IconSearch, Modal, NewMark, ThemeCycle, ThemeSwitch,
   PRIORITY_STYLE, PageHead, ParentLine, PriorityDot, STATUS_STYLE, StatusPill, SubCount, TaskCard, TaskMarks, Toast,
   tmBtn, tmBtnPrimary, tmCallout, tmCount, tmEditBtn, tmGhostBtn, tmIconBtnSm, tmInput, tmSelect, tmTab, tmTextBtn,
   useMediaQuery, type NavIcon,
 } from './ui';
-import { NewTaskDialog, TaskPanel, type Draft, type Extras } from './TaskPanel';
+import { NewTaskDialog, type Draft, type Extras, type Family } from './TaskPanel';
 import Timeline, { useToday } from './Timeline';
 import Calendar from './Calendar';
 import Roadmap from './Roadmap';
@@ -63,6 +63,16 @@ const Blog = dynamic(() => import('./Blog'), {
 });
 /* 문서 > 회의록도 열 때만 받고, 그때 회의록 표에 붙는다 */
 const Meetings = dynamic(() => import('./Meetings'), {
+  ssr: false,
+  loading: () => <div className="flex flex-1 items-center justify-center text-[15px] font-semibold text-tm-sub">불러오는 중…</div>,
+});
+/* 업무 페이지는 위키 편집기를 쓴다 - 작업을 열 때만 받는다 */
+const TaskPage = dynamic(() => import('./TaskPage'), {
+  ssr: false,
+  loading: () => <div className="flex flex-1 items-center justify-center text-[15px] font-semibold text-tm-sub">불러오는 중…</div>,
+});
+/* 팀 > 팀 일정도 열 때만 받고, 그때 팀 일정 표에 붙는다 */
+const Schedule = dynamic(() => import('./Schedule'), {
   ssr: false,
   loading: () => <div className="flex flex-1 items-center justify-center text-[15px] font-semibold text-tm-sub">불러오는 중…</div>,
 });
@@ -110,12 +120,13 @@ interface Account {
   recovery?: boolean;
 }
 
-type View = 'board' | 'list' | 'timeline' | 'calendar' | 'roadmap';
-type Section = 'tasks' | 'org' | 'accounts' | 'drive' | 'builds' | 'docs' | 'meetings' | 'memos' | 'daily' | 'weekly' | 'blog';
+type View = 'backlog' | 'board' | 'list' | 'timeline' | 'calendar' | 'roadmap';
+type Section = 'tasks' | 'org' | 'schedule' | 'accounts' | 'drive' | 'builds' | 'docs' | 'meetings' | 'memos' | 'daily' | 'weekly' | 'blog';
 
 /** 보기 - hint 는 쪽 머리의 설명 줄에 나온다 */
 const VIEWS: { id: View; label: string; key: string; hint: string }[] = [
-  { id: 'board', label: '보드', key: 'b', hint: '카드를 끌어 다른 단계로 옮깁니다. 카드를 누르면 오른쪽에서 자세히 고칩니다.' },
+  { id: 'backlog', label: '백로그', key: 'k', hint: '왼쪽은 아직 시작하지 않은 백로그, 오른쪽은 보드입니다. 카드를 보드로 끌거나 화살표를 누르면 보드 · 타임라인 · 캘린더에 나타납니다.' },
+  { id: 'board', label: '보드', key: 'b', hint: '카드를 끌어 다른 단계로 옮깁니다. 카드를 누르면 업무 페이지가 열립니다. 백로그에 둔 업무는 백로그 탭에 있습니다.' },
   { id: 'list', label: '목록', key: 'l', hint: '열 이름을 누르면 그 순서로 줄을 세웁니다.' },
   { id: 'timeline', label: '타임라인', key: 't', hint: '시작일부터 마감일까지를 막대로 봅니다. 막대를 누르면 작업이 열립니다.' },
   { id: 'calendar', label: '캘린더', key: 'c', hint: '시작일부터 마감일까지 막대로 이어집니다. 빈 칸을 누르면 그날 마감인 작업을 만들고, 막대를 끌어 놓으면 기간째 옮깁니다.' },
@@ -134,6 +145,21 @@ type NavGroup = { label?: string; action?: { text: string; label: string; go(): 
 
 const PREF_KEY = 'mate.taskmanager.prefs.v1';
 
+/** 완료한 업무를 얼마나 남겨 둘까 - 마지막으로 고친 날부터 센 날수. hide 는 완료를 모두 숨기고, all 은 모두 보인다 */
+type DoneKeep = 'hide' | 7 | 14 | 30 | 'all';
+const DONE_KEEPS: { id: DoneKeep; label: string }[] = [
+  { id: 7, label: '완료 7일까지' },
+  { id: 14, label: '완료 14일까지' },
+  { id: 30, label: '완료 30일까지' },
+  { id: 'all', label: '완료 모두 보기' },
+  { id: 'hide', label: '완료 숨기기' },
+];
+const DONE_KEEP_DEFAULT: DoneKeep = 14;
+const isDoneKeep = (v: unknown): v is DoneKeep => DONE_KEEPS.some((k) => k.id === v);
+/** 보드의 칸 - 백로그는 백로그 탭에만 둔다 */
+const BOARD_STATUSES = STATUSES.filter((s) => s.id !== 'backlog');
+const BACKLOG_STATUS = STATUSES.find((s) => s.id === 'backlog') ?? STATUSES[0];
+
 /** 보고 화면의 '보고 단축키 S · W'를 끈 사람인가 - Reports.tsx 의 REPORT_KEYS_KEY 와 같은 이름(보고 코드를 첫 짐에 싣지 않으려고 따로 적는다) */
 function reportKeysOff(): boolean {
   try {
@@ -147,7 +173,9 @@ function reportKeysOff(): boolean {
 type AssigneeFilter = 'all' | 'none' | string;
 
 type Prefs = {
-  section: Section; view: View; scope: Scope; priority: Priority | 'all'; hideDone: boolean;
+  section: Section; view: View; scope: Scope; priority: Priority | 'all';
+  /** 완료 업무 보관 기간 - 예전 저장본의 hideDone(완료 숨기기)은 읽을 때 옮긴다 */
+  doneKeep: DoneKeep; hideDone?: boolean;
   assignee: AssigneeFilter; colorBy: ColorBy;
   /** 넓은 화면의 왼쪽 메뉴를 아이콘 줄로 접었는지 */
   rail: boolean;
@@ -402,7 +430,7 @@ function Workspace({ account }: { account?: Account }) {
   const [scope, setScope] = useState<Scope>({ kind: 'all' });
   const [query, setQuery] = useState('');
   const [priorityFilter, setPriorityFilter] = useState<Priority | 'all'>('all');
-  const [hideDone, setHideDone] = useState(false);
+  const [doneKeep, setDoneKeep] = useState<DoneKeep>(DONE_KEEP_DEFAULT);
   /** 상위 작업만 - 다른 작업의 하위 업무는 숨긴다 */
   const [topOnly, setTopOnly] = useState(false);
   const [assigneeFilter, setAssigneeFilter] = useState<AssigneeFilter>('all');
@@ -417,7 +445,24 @@ function Workspace({ account }: { account?: Account }) {
   /* 나만 보기 작업은 만든 사람에게만 - Supabase 는 RLS 가 이미 빼고 주지만, 브라우저 저장 모드('나'를 바꿔 씀) · 늦은 알림에도 지킨다.
      조직도 · 위키 · 블로그 · 보고처럼 팀이 함께 보는 화면에는 내 나만 보기 작업도 넘기지 않는다 */
   const [favs, toggleFav] = useFavDomains(me);
-  const tasksAll = useMemo(() => store.tasks.filter((t) => visibleTo(t, me)), [store.tasks, me]);
+  /* 작업 번호의 앞머리는 그 작업이 든 영역의 업무 키워드(JM-123). 키워드가 없는 영역은 MATE. 번호는 영역과 상관없이 하나라
+     영역을 옮겨도 번호는 그대로이고 앞머리만 바뀐다 */
+  const rekeyed = useRef(new WeakMap<Task, Task>());
+  const tasksAll = useMemo(() => {
+    const prefix = new Map(domains.map((d) => [d.id, d.prefix]));
+    const cache = rekeyed.current;
+    return store.tasks.filter((t) => visibleTo(t, me)).map((t) => {
+      const key = keyWithPrefix(t.key, prefix.get(t.domain));
+      if (key === t.key) return t;
+      const hit = cache.get(t);
+      if (hit && hit.key === key) return hit;
+      const out = { ...t, key };
+      cache.set(t, out);
+      return out;
+    });
+  }, [store.tasks, me, domains]);
+  /** 글 속 작업 번호로 작업 찾기 - 예전 번호(MATE-123)나 옮기기 전 영역의 앞머리로 적은 것도 번호로 찾는다 */
+  const findTask = useMemo(() => taskFinder(tasksAll), [tasksAll]);
   const teamTasks = useMemo(() => tasksAll.filter((t) => !t.private), [tasksAll]);
 
   const [openId, setOpenId] = useState<string | null>(null);
@@ -480,7 +525,8 @@ function Workspace({ account }: { account?: Account }) {
       if (p.view) setView(p.view);
       if (p.scope) setScope(p.scope);
       if (p.priority) setPriorityFilter(p.priority);
-      if (typeof p.hideDone === 'boolean') setHideDone(p.hideDone);
+      if (isDoneKeep(p.doneKeep)) setDoneKeep(p.doneKeep);
+      else if (p.hideDone === true) setDoneKeep('hide');
       if (typeof p.topOnly === 'boolean') setTopOnly(p.topOnly);
       if (typeof p.assignee === 'string' && p.assignee) setAssigneeFilter(p.assignee);
       if (COLOR_BYS.some((c) => c.id === p.colorBy)) setColorBy(p.colorBy as ColorBy);
@@ -499,7 +545,10 @@ function Workspace({ account }: { account?: Account }) {
     if (v === 'blog' || q.has('post')) setSection('blog');
     // 회의록 링크(?meeting=<id>) · ?view=meetings - 회의록은 회의록 화면이 읽는다
     if (v === 'meetings' || q.has('meeting')) setSection('meetings');
-    if (q.has('task')) setSection('tasks');
+    // 팀 일정 링크(?view=schedule)
+    if (v === 'schedule') setSection('schedule');
+    // 업무 페이지 링크(?task=<id>) - 주소에 그대로 두고 그 작업을 연다
+    if (q.has('task')) { setSection('tasks'); setOpenId(q.get('task')); }
     setPrefsLoaded(true);
   }, [setSection]);
 
@@ -507,9 +556,9 @@ function Workspace({ account }: { account?: Account }) {
     if (!prefsLoaded) return;
     try {
       window.localStorage.setItem(PREF_KEY, JSON.stringify(
-        { section, view, scope, priority: priorityFilter, hideDone, assignee: assigneeFilter, colorBy, rail, topOnly } satisfies Prefs));
+        { section, view, scope, priority: priorityFilter, doneKeep, assignee: assigneeFilter, colorBy, rail, topOnly } satisfies Prefs));
     } catch { /* noop */ }
-  }, [prefsLoaded, section, view, scope, priorityFilter, hideDone, assigneeFilter, colorBy, rail, topOnly]);
+  }, [prefsLoaded, section, view, scope, priorityFilter, doneKeep, assigneeFilter, colorBy, rail, topOnly]);
 
   const pickMe = (id: string) => {
     setLocalMe(id);
@@ -575,6 +624,19 @@ function Workspace({ account }: { account?: Account }) {
       undo: false,
     });
     return true;
+  };
+
+  /* 영역 고치기 - 개인 영역으로 바꾸면 그 영역의 작업은 모두 나만 보기가 된다(맡은 사람, 없으면 만든 사람만 본다).
+     Supabase 모드는 DB 가 한 번에 바꾸므로 저장이 끝난 뒤 작업을 다시 읽고, 브라우저 저장 모드는 여기서 바꾼다 */
+  const updateDomain: DomainStore['update'] = (id, patch) => {
+    domainStore.update(id, patch);
+    if (patch.personal === undefined) return;
+    if (isRemote) {
+      void Promise.resolve(domainStore.flush?.()).then(() => store.reload?.());
+    } else if (patch.personal) {
+      store.tasks.filter((t) => t.domain === id && !t.private)
+        .forEach((t) => store.update(t.id, { private: true, owner: t.assignee ?? t.owner ?? me }));
+    }
   };
 
   /* 비밀번호 재설정 링크로 들어왔으면 팀원 창(새 비밀번호 칸)을 연다 */
@@ -669,7 +731,7 @@ function Workspace({ account }: { account?: Account }) {
         else { searchNext.current = true; setSection('tasks'); }
       }
       const v = VIEWS.find((x) => x.key === k);
-      if (v) setSection('tasks', () => setView(v.id));
+      if (v) setSection('tasks', () => { setView(v.id); setOpenId(null); });
       if (k === 'd') setSection('docs');
       if (k === 'm') setSection('memos');
       // 보고 - S 는 스크럼(일간), W 는 주간
@@ -705,12 +767,19 @@ function Workspace({ account }: { account?: Account }) {
   }, [view, section, store.ready]);
 
   /* ── 필터 ── */
-  const visible = useMemo(() => {
+  const { visible, doneHidden } = useMemo(() => {
     const q = query.trim().toLowerCase();
+    /* 완료 보관 기간은 보드 · 백로그 · 목록 · 타임라인에만 건다 - 캘린더 · 로드맵은 날짜로 지난 일을 보는 화면이라 그대로 둔다.
+       찾는 중에는 오래된 완료 업무도 나온다 */
+    const dated = view === 'calendar' || view === 'roadmap';
+    const now = Date.now();
+    let doneHidden = 0;
     // 상위 작업만 - 상위 업무 칸이 있을 때만. 지운 작업을 가리키는 하위는 맨 위 업무로 본다
     const byId = topOnly && store.hierarchy ? new Map(tasksAll.map((t) => [t.id, t])) : null;
-    return tasksAll
+    const list = tasksAll
       .filter((t) => {
+        // 백로그에 둔 업무는 백로그 탭과 목록에만 - 보드로 옮겨야 다른 보기에 나타난다
+        if (t.status === 'backlog' && view !== 'backlog' && view !== 'list') return false;
         if (byId && parentOf(t, byId)) return false;
         if (scope.kind === 'mine' && t.assignee !== me) return false;
         if (scope.kind === 'domain' && t.domain !== scope.id) return false;
@@ -718,15 +787,18 @@ function Workspace({ account }: { account?: Account }) {
         // '내 작업'에서는 담당자 걸러 보기를 쓰지 않는다(칸도 숨긴다)
         if (scope.kind !== 'mine' && assigneeFilter !== 'all'
           && t.assignee !== (assigneeFilter === 'none' ? null : assigneeFilter)) return false;
-        if (hideDone && t.status === 'done') return false;
         if (q) {
           const hay = `${t.key} ${t.title} ${t.description} ${t.labels.join(' ')}`.toLowerCase();
           if (!hay.includes(q)) return false;
+        } else if (t.status === 'done' && (doneKeep === 'hide' || (!dated && typeof doneKeep === 'number' && doneAge(t, now) > doneKeep))) {
+          doneHidden += 1;
+          return false;
         }
         return true;
       })
       .sort((a, b) => a.order - b.order);
-  }, [tasksAll, scope, me, priorityFilter, assigneeFilter, hideDone, query, topOnly, store.hierarchy]);
+    return { visible: list, doneHidden };
+  }, [tasksAll, scope, me, priorityFilter, assigneeFilter, doneKeep, view, query, topOnly, store.hierarchy]);
 
   /** 목록 보기 정렬 - 열 이름을 누르면 그 열 기준으로 선다 */
   const members = useMembers();
@@ -844,19 +916,44 @@ function Workspace({ account }: { account?: Account }) {
   /* 위젯에서 누른 작업(?task=<id>)을 연다 - 목록을 읽은 뒤 한 번만. ?task · ?view 는 주소에서 지워
      새로고침하거나 다른 보기로 옮겨도 다시 열리지 않게 한다 */
   const linkDone = useRef(false);
+  /** 링크로 들어왔지만 없는 작업 - 아래 '지워졌습니다' 알림을 겹쳐 띄우지 않는다 */
+  const linkMiss = useRef<string | null>(null);
   useEffect(() => {
     if (!store.ready || store.loadError || linkDone.current) return;
     linkDone.current = true;
     const url = new URL(window.location.href);
     const id = url.searchParams.get('task');
-    if (!id && !url.searchParams.has('view')) return;
-    url.searchParams.delete('task');
-    url.searchParams.delete('view');
-    window.history.replaceState(window.history.state, '', url);
-    if (!id) return;
-    if (tasksAll.some((t) => t.id === id)) setOpenId(id);
-    else setToast({ text: '위젯에서 고른 작업을 찾지 못했습니다. 그사이 지워졌을 수 있습니다.', undo: false });
+    if (url.searchParams.has('view')) {
+      url.searchParams.delete('view');
+      window.history.replaceState(window.history.state, '', url);
+    }
+    if (!id || tasksAll.some((t) => t.id === id)) return;
+    linkMiss.current = id;
+    setToast({ text: '링크의 작업을 찾지 못했습니다. 그사이 지워졌거나 볼 수 없는 작업입니다.', undo: false });
   }, [store.ready, store.loadError, tasksAll]);
+
+  /* 업무 페이지를 열면 주소에 ?task=<id> 를 달아 둔다 - 새로 고쳐도 그 업무가 열리고, 주소를 복사해 보낼 수 있고,
+     브라우저의 뒤로 가기로 목록에 돌아온다 */
+  const shownTask = section === 'tasks' ? openId : null;
+  useEffect(() => {
+    if (!prefsLoaded) return;
+    const url = new URL(window.location.href);
+    const cur = url.searchParams.get('task');
+    if (cur === shownTask) return;
+    if (shownTask) url.searchParams.set('task', shownTask);
+    else url.searchParams.delete('task');
+    if (shownTask && !cur) window.history.pushState(window.history.state, '', url);
+    else window.history.replaceState(window.history.state, '', url);
+  }, [prefsLoaded, shownTask]);
+  useEffect(() => {
+    const onPop = () => {
+      const id = new URLSearchParams(window.location.search).get('task');
+      setOpenId(id);
+      if (id) setSectionNow('tasks');
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   /* 열어 둔 작업이 다른 곳에서 지워지면 창을 닫고 알린다. openId 도 비워 나중에 되살아나도 저절로 열리지 않게 한다 */
   const openMissing = !!openId && store.ready && !open;
@@ -864,6 +961,7 @@ function Workspace({ account }: { account?: Account }) {
   useEffect(() => {
     if (!openMissing || !openId) return;
     setOpenId(null);
+    if (linkMiss.current === openId) { linkMiss.current = null; return; }
     // Supabase 모드에서 지운 기록이 없으면 서버가 만들기를 받지 않은 줄이다 - 저장소가 이미 알렸다
     if (isRemote && !deletedElsewhere?.has(openId)) return;
     setToast({
@@ -920,11 +1018,11 @@ function Workspace({ account }: { account?: Account }) {
   /* 범위(왼쪽 메뉴)는 걸러 보기가 아니라 지금 있는 곳이라 초기화에 넣지 않는다 */
   const assigneeOn = scope.kind !== 'mine' && assigneeFilter !== 'all';
   const topOn = topOnly && !!store.hierarchy;
-  const filtersOn = query.trim() !== '' || priorityFilter !== 'all' || assigneeOn || hideDone || topOn;
+  const filtersOn = query.trim() !== '' || priorityFilter !== 'all' || assigneeOn || topOn;
   /** 휴대폰의 '걸러 보기' 단추에 적는 켜진 수(검색 말고 고르기 칸) */
-  const filterCount = Number(priorityFilter !== 'all') + Number(assigneeOn) + Number(hideDone) + Number(topOn);
+  const filterCount = Number(priorityFilter !== 'all') + Number(assigneeOn) + Number(topOn);
   const clearFilters = () => {
-    setQuery(''); setPriorityFilter('all'); setAssigneeFilter('all'); setHideDone(false); setTopOnly(false);
+    setQuery(''); setPriorityFilter('all'); setAssigneeFilter('all'); setTopOnly(false);
   };
 
   /** 담당자로 고를 수 있는 사람 - 승인된 팀원, 그리고 승인이 풀렸어도 작업을 맡고 있는 사람 */
@@ -1025,7 +1123,7 @@ function Workspace({ account }: { account?: Account }) {
   const currentView = VIEWS.find((v) => v.id === view) ?? VIEWS[0];
 
   /* ── 메뉴 ── */
-  const goTasks = (s: Scope) => setSection('tasks', () => setScope(s));
+  const goTasks = (s: Scope) => setSection('tasks', () => { setScope(s); setOpenId(null); });
   const nav: NavGroup[] = [
     {
       items: [
@@ -1057,6 +1155,8 @@ function Workspace({ account }: { account?: Account }) {
       label: '팀',
       items: [
         { key: 'org', label: '조직도', icon: 'org', active: section === 'org', go: () => setSection('org') },
+        // 팀이 함께 보는 일정 달력(회의 · 행사 · 휴가) - 업무 캘린더와 따로 둔다
+        { key: 'schedule', label: '팀 일정', icon: 'schedule', active: section === 'schedule', go: () => setSection('schedule') },
         { key: 'accounts', label: '공용계정', icon: 'key', active: section === 'accounts', go: () => setSection('accounts') },
       ],
     },
@@ -1181,6 +1281,131 @@ function Workspace({ account }: { account?: Account }) {
     `flex min-h-[54px] flex-col items-center justify-center gap-[3px] rounded-tm-sm text-[12.5px]
      [@media(max-height:500px)]:min-h-10 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:gap-1.5 ${
       active ? 'bg-tm-tint font-bold text-tm-blue' : 'font-semibold text-tm-sub'}`;
+
+  /** 보드 칸 하나 - 보드 탭과 백로그 탭이 함께 쓴다. width 는 칸 폭 */
+  const column = (s: (typeof STATUSES)[number], width: string) => {
+    const items = byStatus[s.id];
+    const active = dropAt?.status === s.id;
+    const backlog = s.id === 'backlog';
+    return (
+      <section key={s.id} aria-label={s.label}
+        onDragOver={(e) => onColumnDragOver(e, s.id, null)}
+        onDrop={(e) => onDrop(e, s.id, null)}
+        className={`flex h-full min-h-0 shrink-0 flex-col rounded-tm border shadow-tm transition-colors duration-150 ${width} ${
+          active ? 'border-tm-blue bg-tm-tint' : backlog ? 'border-tm-line bg-tm-bg' : 'border-tm-line bg-tm-card'
+        }`}>
+        <div className="flex flex-none items-center gap-2.5 py-3 pl-4 pr-2.5">
+          <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${STATUS_STYLE[s.id].dot}`} aria-hidden />
+          <h2 className="text-[16px] font-extrabold text-tm-deep">{s.label}</h2>
+          <span className={tmCount}>{items.length}</span>
+          <button type="button" onClick={() => setCreating(s.id)}
+            aria-label={`${s.label}에 작업 추가`}
+            className={`ml-auto ${tmIconBtnSm}`}>
+            <IconPlus size={17} />
+          </button>
+        </div>
+
+        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-2.5 pb-3 pt-1">
+          {items.map((t, i) => (
+            /* 삽입 표시선은 absolute 로 띄운다 - 레이아웃을 밀면 드롭 직전에
+               커서 아래 요소가 바뀌어 drop 이 취소된다 */
+            <div key={t.id} className="relative"
+              onDragOver={(e) => { e.stopPropagation(); onColumnDragOver(e, s.id, t.id); }}
+              onDrop={(e) => onDrop(e, s.id, t.id)}>
+              {active && dropAt?.beforeId === t.id && (
+                <span className="pointer-events-none absolute -top-[7px] left-1 right-1 h-[3px] rounded-full bg-tm-blue" />
+              )}
+              <TaskCard task={t} dragging={dragId === t.id}
+                mine={t.assignee === me} unread={newTaskIds.has(t.id)}
+                parent={parentFor(t)} sub={kin.sub.get(t.id)}
+                onMove={(st, keyboard) => {
+                  store.move(t.id, st, null);
+                  // 키보드로 옮겼으면 옮겨 간 카드에 초점을 다시 둔다 - 이어서 또 옮길 수 있게
+                  if (keyboard) setRefocus({ id: t.id, alt: (items[i + 1] ?? items[i - 1])?.id ?? null });
+                }}
+                onOpen={() => setOpenId(t.id)}
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', t.id);
+                  setDragId(t.id);
+                }}
+                onDragEnd={() => { setDragId(null); setDropAt(null); }} />
+              {/* 백로그 카드는 끌지 않아도 단추 하나로 보드(할 일)에 올린다 */}
+              {backlog && (
+                <div className="mt-1 flex justify-end">
+                  <button type="button" onClick={() => store.move(t.id, 'todo', null)}
+                    aria-label={`${t.key} ${t.title} 보드의 할 일로 옮기기`}
+                    className="inline-flex min-h-[30px] items-center gap-1 rounded-md px-2 text-[12.5px] font-bold text-tm-blue transition-colors duration-150
+                               hover:bg-tm-tint [@media(pointer:coarse)]:min-h-10">
+                    보드로 옮기기 <IconArrow dir="right" size={13} />
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+
+          {/* 걸러 보기로 비었으면 '작업 추가' 대신 그렇다고만 적는다 - 정말 빈 칸처럼 보이지 않게 */}
+          {items.length === 0 && !active && hiddenIn.has(s.id) && (
+            <p className="rounded-tm-btn border-2 border-dashed border-tm-edge/50 px-3 py-6 text-center text-[13.5px] font-semibold text-tm-sub">
+              조건에 맞는 작업 없음
+            </p>
+          )}
+          {items.length === 0 && !active && !hiddenIn.has(s.id) && !(s.id === 'done' && doneHidden > 0) && (
+            <button type="button" onClick={() => setCreating(s.id)}
+              className="flex w-full flex-col items-center gap-1.5 rounded-tm-btn border-2 border-dashed border-tm-edge/50 px-3 py-6 text-center
+                         transition-colors duration-150 hover:border-tm-blue hover:bg-tm-tint">
+              <span className="mb-1 grid h-8 w-8 place-items-center rounded-full bg-tm-blue text-white">
+                <IconPlus size={16} />
+              </span>
+              <span className="text-[14.5px] font-bold text-tm-blue">작업 추가</span>
+              <span className="text-[13px] text-tm-sub">{s.hint}</span>
+            </button>
+          )}
+          {/* 완료 칸 - 보관 기간이 지나 숨긴 수를 알린다(지워진 것이 아니다) */}
+          {s.id === 'done' && doneHidden > 0 && (
+            <p className="rounded-tm-btn bg-tm-bg px-3 py-2.5 text-center text-[13px] font-semibold leading-[1.55] text-tm-sub">
+              {doneKeep === 'hide' ? `완료 ${doneHidden}건을 숨겼습니다` : `끝낸 지 ${doneKeep}일이 지난 완료 ${doneHidden}건을 숨겼습니다`}
+              <span className="block text-[12.5px] font-medium">검색하거나 위의 보관 기간을 바꾸면 보입니다</span>
+            </p>
+          )}
+
+          {/* 칼럼 끝에 놓을 자리 - 항상 자리를 차지해 레이아웃이 흔들리지 않는다 */}
+          <div className="relative h-6"
+            onDragOver={(e) => { e.stopPropagation(); onColumnDragOver(e, s.id, null); }}
+            onDrop={(e) => onDrop(e, s.id, null)}>
+            {active && dropAt?.beforeId === null && (
+              <span className="pointer-events-none absolute left-1 right-1 top-1 h-[3px] rounded-full bg-tm-blue" />
+            )}
+          </div>
+        </div>
+      </section>
+    );
+  };
+
+  /* 상위 · 하위 업무 - 업무 페이지의 하위 업무 칸 */
+  const family: Family | undefined = hierarchy && open ? {
+    tasks: tasksAll,
+    open: setOpenId,
+    update: (id, patch) => store.update(id, patch),
+    // 새 하위 업무는 상위 업무의 영역으로, 할 일 칸에. 페이지는 상위 업무에 그대로 둬 이어서 여러 개를 적게 한다
+    // 담당자는 상위 업무의 담당자를 그대로 물려받는다(업무 페이지에서 바꿀 수 있다)
+    // 나만 보기 업무의 하위도 나만 보기(남에게 상위 없이 보이지 않게)
+    create: (title) => {
+      store.create({
+        title, parentId: open.id, domain: open.domain, status: 'todo', owner: me, assignee: open.assignee ?? null,
+        ...(open.private ? { private: true, assignee: me } : {}),
+      });
+    },
+  } : undefined;
+
+  /* 업무 페이지의 '위키 문서 만들어 잇기' - 작업 중에 정한 팀 규칙 같은 것을 팀 위키에 새 문서로 적고, 이 업무의 참고자료에 잇는다 */
+  const newTaskDoc = open && taskExtras ? () => {
+    const title = open.title.trim() || '제목 없는 문서';
+    const doc = docStore.create({ title, body: `${open.key} 업무를 하다 정한 내용입니다.\n\n`, parentId: null, author: me });
+    store.update(open.id, { refs: [...(open.refs ?? []), { kind: 'wiki', title, target: doc.id }] });
+    taskExtras.onOpenDoc?.(doc.id);
+    setToast({ text: `팀 위키에 '${title}' 문서를 만들어 이 업무의 참고자료에 이었습니다. 제목과 내용을 고쳐 쓰세요.`, undo: false });
+  } : undefined;
 
   /* 영역도 받은 뒤에 그린다 - 바꾼 영역 이름 대신 처음 이름이 잠깐 보이지 않게. 작업을 못 읽었으면 그 안내를 먼저 */
   if (!store.ready || (!domainStore.ready && !store.loadError)) {
@@ -1346,6 +1571,10 @@ function Workspace({ account }: { account?: Account }) {
                 onRole={account ? (id, role) => account.update(id, { role }) : undefined}
                 onTasks={(id) => setSection('tasks', () => { setScope({ kind: 'all' }); setAssigneeFilter(id); })}
                 onNotice={(text, tone) => setToast({ text, undo: false, tone: tone === 'err' ? 'err' : undefined })} />
+            ) : section === 'schedule' ? (
+              /* 남이 올린 일정 지우기는 관리자만(DB 도 그렇게 받는다). 브라우저 저장 모드는 계정이 없어 누구나 */
+              <Schedule me={me} admin={!account || account.me.isAdmin === true}
+                onNotice={(text, tone) => setToast({ text, undo: false, tone: tone === 'err' ? 'err' : undefined })} />
             ) : section === 'accounts' ? (
               /* '관리자만' 계정과 남이 등록한 계정 지우기는 관리자만(DB 도 그렇게 받는다). 브라우저 저장 모드에서는 화면이 꺼 둔다 */
               <Accounts me={me} admin={!!account && account.me.isAdmin === true}
@@ -1353,7 +1582,7 @@ function Workspace({ account }: { account?: Account }) {
             ) : section === 'docs' ? (
               <Docs store={docStore} me={me} tasks={tasksAll}
                 onTaskClick={(key) => {
-                  const hit = tasksAll.find((t) => t.key === key);
+                  const hit = findTask(key);
                   if (hit) setSection('tasks', () => setOpenId(hit.id));
                   else setToast({ text: `${key} 작업을 찾을 수 없습니다`, undo: false });
                 }}
@@ -1371,7 +1600,7 @@ function Workspace({ account }: { account?: Account }) {
                   setSection('docs');
                 }}
                 onTaskOpen={(key) => {
-                  const hit = tasksAll.find((t) => t.key === key);
+                  const hit = findTask(key);
                   if (hit) setSection('tasks', () => setOpenId(hit.id));
                   else setToast({ text: `${key} 작업을 찾을 수 없습니다`, undo: false });
                 }}
@@ -1391,7 +1620,7 @@ function Workspace({ account }: { account?: Account }) {
                   setSection('docs');
                 }}
                 onTaskOpen={(key) => {
-                  const hit = tasksAll.find((t) => t.key === key);
+                  const hit = findTask(key);
                   if (hit) setSection('tasks', () => setOpenId(hit.id));
                   else setToast({ text: `${key} 작업을 찾을 수 없습니다`, undo: false });
                 }}
@@ -1402,6 +1631,20 @@ function Workspace({ account }: { account?: Account }) {
                 canEditPeople={!account || account.me.isAdmin === true}
                 onTaskOpen={(id) => setSection('tasks', () => setOpenId(id))}
                 onNotice={(text, tone) => setToast({ text, undo: false, tone: tone === 'err' ? 'err' : undefined })} />
+            ) : open ? (
+              /* 업무 페이지 - 목록 자리에 연다. 뒤로 가기 · Esc · 왼쪽 단추로 목록에 돌아온다 */
+              <TaskPage task={open} tasks={tasksAll} backLabel={`${scopeTitle} · ${currentView.label}`}
+                knownLabels={knownLabels} unsaved={sync === 'error'}
+                family={family} extras={taskExtras} times={store.times}
+                onUpdate={(patch) => store.update(open.id, patch)}
+                onRemove={() => { store.remove(open.id); setOpenId(null); }}
+                onClose={() => setOpenId(null)}
+                onOpenTask={(ref) => {
+                  const hit = findTask(ref);
+                  if (hit) setOpenId(hit.id);
+                  else setToast({ text: `${ref} 작업을 찾을 수 없습니다`, undo: false });
+                }}
+                onNewDoc={newTaskDoc} />
             ) : (
               <>
                 <PageHead
@@ -1477,9 +1720,13 @@ function Workspace({ account }: { account?: Account }) {
                     </>
                   )}
 
-                  <button type="button" onClick={() => setHideDone(!hideDone)} aria-pressed={hideDone} className={tmTab}>
-                    완료 숨기기
-                  </button>
+                  <label className="sr-only" htmlFor="tm-done-keep">완료한 업무를 얼마나 남겨 둘지</label>
+                  <select id="tm-done-keep" value={String(doneKeep)}
+                    title="완료한 업무는 마지막으로 고친 날부터 이 기간이 지나면 보드 · 목록 · 타임라인에서 숨깁니다. 캘린더 · 로드맵과 검색에는 그대로 나옵니다"
+                    onChange={(e) => { const hit = DONE_KEEPS.find((k) => String(k.id) === e.target.value); if (hit) setDoneKeep(hit.id); }}
+                    className={`${tmSelect} min-w-0 flex-[0_1_176px] max-[720px]:flex-[1_1_140px]`}>
+                    {DONE_KEEPS.map((k) => <option key={k.id} value={String(k.id)}>{k.label}</option>)}
+                  </select>
                   {hierarchy && (
                     <button type="button" onClick={() => setTopOnly(!topOnly)} aria-pressed={topOnly} className={tmTab}
                       title="다른 작업의 하위 업무는 숨기고 상위 작업만 봅니다">
@@ -1559,95 +1806,36 @@ function Workspace({ account }: { account?: Account }) {
                 {/* ── 로드맵 ── */}
                 {slot === 'roadmap' && <Roadmap tasks={visible} onOpen={setOpenId} />}
 
-                {/* ── 보드 - 걸러 보기에 맞는 것이 하나도 없으면 칸마다 '작업 추가'를 늘어놓지 않고 한 번만 알린다 ── */}
-                {slot === 'board' && filtersOn && visible.length === 0 && (
+                {/* ── 보드 · 백로그 - 걸러 보기에 맞는 것이 하나도 없으면 칸마다 '작업 추가'를 늘어놓지 않고 한 번만 알린다 ── */}
+                {(slot === 'board' || slot === 'backlog') && filtersOn && visible.length === 0 && (
                   <div className="min-h-0 flex-1 overflow-auto rounded-tm border border-tm-line bg-tm-card shadow-tm">{emptyState}</div>
                 )}
                 {slot === 'board' && !(filtersOn && visible.length === 0) && (
                   <div className="-mx-1 -mb-1 min-h-0 flex-1 overflow-x-auto overflow-y-hidden px-1 pb-1
                                   max-[900px]:snap-x max-[900px]:snap-mandatory max-[900px]:scroll-px-1">
-                    {/* 넓은 화면(1280~)에서는 다섯 칸을 나눠 채운다 - 1366 노트북에서도 가로 스크롤 없이 다 보이게 */}
+                    {/* 넓은 화면(1280~)에서는 네 칸을 나눠 채운다 - 1366 노트북에서도 가로 스크롤 없이 다 보이게 */}
                     <div className="flex h-full min-w-max items-stretch gap-3 xl:min-w-0">
-                      {STATUSES.map((s) => {
-                        const items = byStatus[s.id];
-                        const active = dropAt?.status === s.id;
-                        return (
-                          <section key={s.id} aria-label={s.label}
-                            onDragOver={(e) => onColumnDragOver(e, s.id, null)}
-                            onDrop={(e) => onDrop(e, s.id, null)}
-                            className={`flex h-full min-h-0 w-[288px] shrink-0 flex-col rounded-tm border shadow-tm transition-colors duration-150
-                                        max-[900px]:w-[272px] max-[900px]:snap-start max-[560px]:w-[calc(100vw-72px)] xl:w-auto xl:min-w-[196px] xl:flex-1 ${
-                              active ? 'border-tm-blue bg-tm-tint' : 'border-tm-line bg-tm-card'
-                            }`}>
-                            <div className="flex flex-none items-center gap-2.5 py-3 pl-4 pr-2.5">
-                              <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${STATUS_STYLE[s.id].dot}`} aria-hidden />
-                              <h2 className="text-[16px] font-extrabold text-tm-deep">{s.label}</h2>
-                              <span className={tmCount}>{items.length}</span>
-                              <button type="button" onClick={() => setCreating(s.id)}
-                                aria-label={`${s.label}에 작업 추가`}
-                                className={`ml-auto ${tmIconBtnSm}`}>
-                                <IconPlus size={17} />
-                              </button>
-                            </div>
-
-                            <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-2.5 pb-3 pt-1">
-                              {items.map((t, i) => (
-                                /* 삽입 표시선은 absolute 로 띄운다 - 레이아웃을 밀면 드롭 직전에
-                                   커서 아래 요소가 바뀌어 drop 이 취소된다 */
-                                <div key={t.id} className="relative"
-                                  onDragOver={(e) => { e.stopPropagation(); onColumnDragOver(e, s.id, t.id); }}
-                                  onDrop={(e) => onDrop(e, s.id, t.id)}>
-                                  {active && dropAt?.beforeId === t.id && (
-                                    <span className="pointer-events-none absolute -top-[7px] left-1 right-1 h-[3px] rounded-full bg-tm-blue" />
-                                  )}
-                                  <TaskCard task={t} dragging={dragId === t.id}
-                                    mine={t.assignee === me} unread={newTaskIds.has(t.id)}
-                                    parent={parentFor(t)} sub={kin.sub.get(t.id)}
-                                    onMove={(st, keyboard) => {
-                                      store.move(t.id, st, null);
-                                      // 키보드로 옮겼으면 옮겨 간 카드에 초점을 다시 둔다 - 이어서 또 옮길 수 있게
-                                      if (keyboard) setRefocus({ id: t.id, alt: (items[i + 1] ?? items[i - 1])?.id ?? null });
-                                    }}
-                                    onOpen={() => setOpenId(t.id)}
-                                    onDragStart={(e) => {
-                                      e.dataTransfer.effectAllowed = 'move';
-                                      e.dataTransfer.setData('text/plain', t.id);
-                                      setDragId(t.id);
-                                    }}
-                                    onDragEnd={() => { setDragId(null); setDropAt(null); }} />
-                                </div>
-                              ))}
-
-                              {/* 걸러 보기로 비었으면 '작업 추가' 대신 그렇다고만 적는다 - 정말 빈 칸처럼 보이지 않게 */}
-                              {items.length === 0 && !active && hiddenIn.has(s.id) && (
-                                <p className="rounded-tm-btn border-2 border-dashed border-tm-edge/50 px-3 py-6 text-center text-[13.5px] font-semibold text-tm-sub">
-                                  {s.id === 'done' && hideDone ? '완료 숨기기가 켜져 있습니다' : '조건에 맞는 작업 없음'}
-                                </p>
-                              )}
-                              {items.length === 0 && !active && !hiddenIn.has(s.id) && (
-                                <button type="button" onClick={() => setCreating(s.id)}
-                                  className="flex w-full flex-col items-center gap-1.5 rounded-tm-btn border-2 border-dashed border-tm-edge/50 px-3 py-6 text-center
-                                             transition-colors duration-150 hover:border-tm-blue hover:bg-tm-tint">
-                                  <span className="mb-1 grid h-8 w-8 place-items-center rounded-full bg-tm-blue text-white">
-                                    <IconPlus size={16} />
-                                  </span>
-                                  <span className="text-[14.5px] font-bold text-tm-blue">작업 추가</span>
-                                  <span className="text-[13px] text-tm-sub">{s.hint}</span>
-                                </button>
-                              )}
-
-                              {/* 칼럼 끝에 놓을 자리 - 항상 자리를 차지해 레이아웃이 흔들리지 않는다 */}
-                              <div className="relative h-6"
-                                onDragOver={(e) => { e.stopPropagation(); onColumnDragOver(e, s.id, null); }}
-                                onDrop={(e) => onDrop(e, s.id, null)}>
-                                {active && dropAt?.beforeId === null && (
-                                  <span className="pointer-events-none absolute left-1 right-1 top-1 h-[3px] rounded-full bg-tm-blue" />
-                                )}
-                              </div>
-                            </div>
-                          </section>
-                        );
-                      })}
+                      {BOARD_STATUSES.map((s) => column(s,
+                        'w-[288px] max-[900px]:w-[272px] max-[900px]:snap-start max-[560px]:w-[calc(100vw-72px)] xl:w-auto xl:min-w-[196px] xl:flex-1'))}
+                    </div>
+                  </div>
+                )}
+                {/* 백로그 - 왼쪽 백로그, 오른쪽 보드. 보드 쪽으로 옮긴 업무부터 보드 · 타임라인 · 캘린더 · 로드맵에 나타난다 */}
+                {slot === 'backlog' && !(filtersOn && visible.length === 0) && (
+                  <div className="flex min-h-0 flex-1 gap-4 max-[900px]:flex-col max-[900px]:gap-3">
+                    <div className="flex min-h-0 w-[360px] flex-none flex-col max-[1180px]:w-[300px] max-[900px]:h-[46%] max-[900px]:w-full">
+                      {column(BACKLOG_STATUS, 'w-full')}
+                    </div>
+                    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                      <p className="mb-2 flex flex-none items-center gap-2 px-1 text-[13.5px] font-bold text-tm-sub">
+                        <IconArrow dir="right" size={15} />
+                        보드로 옮긴 업무부터 보드 · 타임라인 · 캘린더에 나타납니다
+                      </p>
+                      <div className="-mx-1 -mb-1 min-h-0 flex-1 overflow-x-auto overflow-y-hidden px-1 pb-1">
+                        <div className="flex h-full min-w-max items-stretch gap-3 min-[1600px]:min-w-0">
+                          {BOARD_STATUSES.map((s) => column(s, 'w-[232px] min-[1600px]:w-auto min-[1600px]:min-w-[180px] min-[1600px]:flex-1'))}
+                        </div>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -1807,28 +1995,6 @@ function Workspace({ account }: { account?: Account }) {
         </nav>
       </div>
 
-      {open && (
-        <TaskPanel task={open} knownLabels={knownLabels} unsaved={sync === 'error'}
-          family={hierarchy ? {
-            tasks: tasksAll,
-            open: setOpenId,
-            update: (id, patch) => store.update(id, patch),
-            // 새 하위 업무는 상위 업무의 영역으로, 할 일 칸에. 창은 상위 업무에 그대로 둬 이어서 여러 개를 적게 한다
-            // 담당자는 상위 업무의 담당자를 그대로 물려받는다(상세 창에서 바꿀 수 있다)
-            // 나만 보기 업무의 하위도 나만 보기(남에게 상위 없이 보이지 않게)
-            create: (title) => {
-              store.create({
-                title, parentId: open.id, domain: open.domain, status: 'todo', owner: me, assignee: open.assignee ?? null,
-                ...(open.private ? { private: true, assignee: me } : {}),
-              });
-            },
-          } : undefined}
-          extras={taskExtras} times={store.times}
-          onUpdate={(patch) => store.update(open.id, patch)}
-          onRemove={() => { store.remove(open.id); setOpenId(null); }}
-          onClose={() => setOpenId(null)} />
-      )}
-
       <Toast
         text={toast?.text ?? null}
         tone={toast?.tone}
@@ -1876,7 +2042,9 @@ function Workspace({ account }: { account?: Account }) {
       {/* 맡은 사람에서 빠지면(다른 창에서 바뀌면) 창도 닫힌다 */}
       {domainsOpen && canEditDomains && (
         <DomainDialog domains={domains} tasks={store.tasks} local={!isRemote}
-          onCreate={domainStore.create} onUpdate={domainStore.update} onRemove={removeDomain}
+          /* 업무 키워드 · 개인 영역 칸 - 그 칸(SQL)이 아직 없는 DB 에서는 숨긴다. 개인 영역은 나만 보기 칸도 있어야 한다 */
+          extras={domainStore.extras && !!store.extras}
+          onCreate={domainStore.create} onUpdate={updateDomain} onRemove={removeDomain}
           onClose={() => setDomainsOpen(false)} />
       )}
     </div>

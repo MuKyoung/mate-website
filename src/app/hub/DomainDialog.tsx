@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { DOMAIN_COLORS, type Domain, type DomainKey, type Task } from './types';
+import { DOMAIN_COLORS, KEY_FALLBACK, KEY_PREFIX_MAX, cleanKeyPrefix, type Domain, type DomainKey, type Task } from './types';
 import { defaultDomain, leastUsedColor, reorder, type DomainStore } from './domainStore';
 import {
-  Chip, DOMAIN_FILL, DOMAIN_STYLE, IconArrow, IconPlus, Modal, useConfirm,
+  Chip, DOMAIN_FILL, DOMAIN_STYLE, IconArrow, IconLock, IconPlus, Modal, useConfirm,
   tmBtn, tmCallout, tmFieldBase, tmGhostBtn, tmGhostDanger, tmIconBtn, tmLabel, tmSelect,
 } from './ui';
 
@@ -24,13 +24,15 @@ const field = `${tmFieldBase} h-11 w-full px-3 text-[16px]`;
  * check 가 문제를 돌려주면 치는 동안 알리고, 그대로 떠나면 저장하지 않고 저장된 값으로 돌린다.
  * 치는 동안 들어온 다른 곳의 고침은 칸을 떠난 뒤에 따른다
  */
-export function CommitInput({ id, value, max, placeholder, autoFocus, check, onSave }: {
+export function CommitInput({ id, value, max, placeholder, autoFocus, check, clean, onSave }: {
   id: string;
   value: string;
   max: number;
   placeholder?: string;
   autoFocus?: boolean;
   check?(v: string): string | null;
+  /** 치는 대로 다듬는다(업무 키워드 - 영문 대문자 · 숫자만) */
+  clean?(v: string): string;
   onSave(v: string): void;
 }) {
   const [text, setText] = useState(value);
@@ -63,7 +65,7 @@ export function CommitInput({ id, value, max, placeholder, autoFocus, check, onS
           if (pick.current) e.currentTarget.select();
           pick.current = false;
         }}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => setText(clean ? clean(e.target.value) : e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
             e.preventDefault();
@@ -82,8 +84,10 @@ export function CommitInput({ id, value, max, placeholder, autoFocus, check, onS
 }
 
 export function DomainDialog({
-  domains, tasks, local, onCreate, onUpdate, onRemove, onClose,
+  domains, tasks, local, extras, onCreate, onUpdate, onRemove, onClose,
 }: {
+  /** 업무 키워드 · 개인 영역 칸을 보일까(그 칸이 있는 DB) */
+  extras?: boolean;
   /** 메뉴 순서대로 */
   domains: Domain[];
   /** 영역마다 작업 수를 센다 */
@@ -113,6 +117,26 @@ export function DomainDialog({
 
   const move = (id: DomainKey, dir: -1 | 1) => {
     reorder(domains, id, dir).forEach((p) => onUpdate(p.id, { order: p.order }));
+  };
+
+  /* 개인 영역으로 바꾸면 그 영역의 작업이 모두 나만 보기가 된다 - 팀에 보이던 작업이 사라지니 먼저 묻는다 */
+  const togglePersonal = async (d: Domain, on: boolean) => {
+    const n = count(d.id);
+    const yes = await confirm(on ? {
+      title: `'${d.label}' 을(를) 개인 영역으로 바꿀까요?`,
+      body: (
+        <>
+          이 영역의 작업{n ? <> <b>{n}건</b></> : ''}은 담당자(담당자가 없으면 만든 사람) 본인에게만 보이게 됩니다.
+          다른 팀원의 보드 · 캘린더 · 보고에는 나오지 않습니다. 앞으로 이 영역에 만드는 작업도 늘 나만 보기입니다.
+        </>
+      ),
+      ok: '개인 영역으로',
+    } : {
+      title: `'${d.label}' 을(를) 팀 영역으로 되돌릴까요?`,
+      body: <>앞으로 만드는 작업은 팀 공개가 기본입니다. 이미 나만 보기인 작업은 그대로 두니, 공개하려면 작업마다 바꿔 주세요.</>,
+      ok: '팀 영역으로',
+    });
+    if (yes) onUpdate(d.id, { personal: on });
   };
 
   const remove = async (d: Domain) => {
@@ -174,7 +198,26 @@ export function DomainDialog({
                     <CommitInput id={`${uid}-${d.id}-short`} value={d.short} max={SHORT_MAX} placeholder={d.label}
                       onSave={(v) => onUpdate(d.id, { short: v })} />
                   </div>
+                  {extras && (
+                    <div className="w-[120px] flex-none max-[480px]:flex-[1_1_120px]">
+                      <label className={small} htmlFor={`${uid}-${d.id}-prefix`}>업무 키워드</label>
+                      <CommitInput id={`${uid}-${d.id}-prefix`} value={d.prefix ?? ''} max={KEY_PREFIX_MAX} placeholder={KEY_FALLBACK}
+                        clean={cleanKeyPrefix}
+                        check={(v) => (v && domains.some((o) => o.id !== d.id && (o.prefix ?? '') === v) ? '다른 영역이 쓰는 키워드입니다' : null)}
+                        onSave={(v) => onUpdate(d.id, { prefix: v })} />
+                    </div>
+                  )}
                 </div>
+
+                {extras && (
+                  <label className="mt-2.5 flex min-h-[32px] cursor-pointer items-center gap-2.5 text-[14px] font-semibold text-tm-ink [@media(pointer:coarse)]:min-h-11">
+                    <input type="checkbox" checked={!!d.personal} disabled={off}
+                      onChange={(e) => void togglePersonal(d, e.target.checked)}
+                      className="h-[18px] w-[18px] flex-none cursor-pointer accent-tm-blue" />
+                    <span className="inline-flex items-center gap-1.5"><IconLock /> 개인 영역</span>
+                    <span className="text-[13px] font-medium text-tm-sub">이 영역의 작업은 각자 본인에게만 보입니다</span>
+                  </label>
+                )}
 
                 <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-2">
                   <div role="group" aria-label={`${d.label} 색`} className="flex items-center">
@@ -222,6 +265,7 @@ export function DomainDialog({
           <p className="min-w-0">
             이름은 칸을 떠나거나 Enter 를 누르면 저장되고, 메뉴 · 보드 · 타임라인 · 캘린더 · 로드맵에 바로 반영됩니다.
             짧은 이름은 보드 카드의 알약에 쓰고, 비워 두면 이름을 씁니다.
+            {extras ? ` 업무 키워드는 작업 번호의 앞머리입니다(JM 이면 JM-123). 영문 대문자 · 숫자 ${KEY_PREFIX_MAX}자까지, 비워 두면 ${KEY_FALLBACK} 입니다.` : ''}
             {local ? '' : ' 팀원 모두에게 같은 영역이 보입니다.'}
           </p>
         </div>

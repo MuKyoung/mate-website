@@ -789,6 +789,8 @@ const wikiProbe = () => [
 ];
 /** 영역 표 */
 const domainProbe = () => [sb().from('tm_domains').select('id').limit(1)];
+/** 업무 키워드 · 개인 영역 칸(SQL 의 tm_domains.prefix · personal) */
+const domainExtrasProbe = () => [sb().from('tm_domains').select('prefix,personal').limit(1)];
 
 /**
  * 뒤에 SQL 로 더한 표 · 칸이 있는가. 앱을 먼저 배포하고 SQL 을 나중에 실행해도 예전처럼
@@ -1001,7 +1003,13 @@ export function useRemoteDomainStore(opts: StoreOptions = {}): DomainStore {
     return d;
   }, [eng]);
 
-  const update = useCallback<DomainStore['update']>((id, patch) => eng.patch(id, patch), [eng]);
+  /* 업무 키워드 · 개인 영역은 그 칸이 있을 때만 보낸다 - 모르는 칸이 섞이면 그 저장이 통째로 실패한다 */
+  const extras = useTablesExist(domainExtrasProbe) === true;
+  const update = useCallback<DomainStore['update']>((id, given) => {
+    const patch = { ...given };
+    if (!extras) { delete patch.prefix; delete patch.personal; }
+    if (Object.keys(patch).length) eng.patch(id, patch);
+  }, [eng, extras]);
 
   const remove = useCallback<DomainStore['remove']>(async (id, moveTo) => {
     // 기다리는 고치기를 먼저 보낸다 - 지운 뒤에 그 영역을 고치러 가지 않게
@@ -1019,7 +1027,7 @@ export function useRemoteDomainStore(opts: StoreOptions = {}): DomainStore {
   const flush = useCallback(() => eng.flushAll(), [eng]);
 
   return {
-    domains, ready: table === false || (table === true && ready), editable: table === true, sync,
+    domains, ready: table === false || (table === true && ready), editable: table === true, extras: table === true && extras, sync,
     create, update, remove, flush,
   };
 }

@@ -6,7 +6,7 @@ import {
   openReportFile, reportFileInfo, reportFileUrl, reportFilesVersion, sizeLabel, subscribeReportFiles, type FileScope,
 } from './reportFiles';
 import { RichCell } from './reportEditor';
-import { STATUSES, initialOf, type Member, type Task } from './types';
+import { STATUSES, initialOf, taskFinder, type Member, type Task } from './types';
 import { Avatar, IconArrow, IconClose, IconPlus, tmGhostBtn, tmIconBtn } from './ui';
 
 /*
@@ -73,7 +73,8 @@ const chip =
 
 function KeyChip({ k }: { k: string }) {
   const env = useContext(Env);
-  const task = env.tasks.find((t) => t.key === k);
+  // 영역 키워드가 바뀌기 전에 적은 번호(MATE-123)도 숫자로 같은 작업을 찾는다
+  const task = useMemo(() => taskFinder(env.tasks), [env.tasks])(k);
   if (task) {
     const st = STATUSES.find((s) => s.id === task.status)?.label ?? '';
     return (

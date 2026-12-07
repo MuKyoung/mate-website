@@ -1,18 +1,18 @@
 'use client';
 
-import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  PRIORITIES, STATUSES, ancestorsOf, descendantIds, localDay, statusLabel,
+  DEPTH_LABEL, PRIORITIES, STATUSES, TASK_DEPTH_MAX, ancestorsOf, depthOf, heightOf, statusLabel,
   type Doc, type DomainKey, type Priority, type Status, type Task, type TaskRef,
 } from './types';
 import { TaskRefs } from './TaskRefs';
 import { TaskTreeSelect } from './TaskTree';
-import { assignable, useMember, useMembers } from './members';
+import { assignable, useMembers } from './members';
 import { useDomains } from './domainStore';
 import {
-  Avatar, DomainChip, IconClose, IconLock, Modal, PriorityDot, STATUS_STYLE, SubCount,
-  tmBtn, tmBtnPrimary, tmCallout, tmFieldBase, tmGhostBtn, tmGhostDanger, tmIconBtn, tmIconBtnSm, tmInput, tmLabel, tmSelect, tmTab, tmTextarea,
-  useConfirm, useFocusTrap, type Confirm,
+  Avatar, IconClose, IconLock, Modal, STATUS_STYLE,
+  tmBtn, tmBtnPrimary, tmCallout, tmGhostBtn, tmIconBtnSm, tmInput, tmLabel, tmSelect, tmTab, tmTextarea,
+  useConfirm, type Confirm,
 } from './ui';
 
 /* ── 폼 입력 ──────────────────────────────────────── */
@@ -80,7 +80,7 @@ export interface Family {
 const settled = (v: string) => v >= '1000';
 
 /** 세종 관리자 수정 창의 칸 배치 - 두 줄씩, 좁은 화면에서는 한 줄 */
-function Fields({ draft, set, knownLabels = [], parents, privacy, times }: {
+export function Fields({ draft, set, knownLabels = [], parents, privacy, times }: {
   draft: Draft;
   set: (p: Partial<Draft>) => void;
   /** 마감 시각 칸 - 거짓이면(그 칸이 없는 DB) 숨긴다 */
@@ -99,6 +99,12 @@ function Fields({ draft, set, knownLabels = [], parents, privacy, times }: {
   const [moved, setMoved] = useState<'start' | 'due' | null>(null);
   const people = assignable(useMembers(), draft.assignee);
   const domains = useDomains();
+  /* 개인 영역 - 그 영역의 작업은 늘 나만 보기(나만 보기 칸이 있는 DB 에서만). 남이 만든 작업은 개인 영역으로 옮기지 못한다 */
+  const personal = !!privacy && domains.find((d) => d.id === draft.domain)?.personal === true;
+  const setDomain = (id: DomainKey) => {
+    const to = domains.find((d) => d.id === id);
+    set(privacy && to?.personal ? { domain: id, private: true, assignee: privacy.me } : { domain: id });
+  };
   const listId = useId();
   const suggest = knownLabels.filter((l) => !draft.labels.includes(l));
 
@@ -146,7 +152,7 @@ function Fields({ draft, set, knownLabels = [], parents, privacy, times }: {
           <div role="group" aria-labelledby="tm-privacy-head" className="flex flex-wrap gap-1.5">
             {([false, true] as const).map((v) => (
               <button key={String(v)} type="button"
-                disabled={!privacy.can && draft.private !== v}
+                disabled={(!privacy.can || (personal && !v)) && draft.private !== v}
                 onClick={() => set(v ? { private: true, assignee: privacy.me } : { private: false })}
                 className={`${tmTab} inline-flex items-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-50`} aria-pressed={draft.private === v}>
                 {v && <IconLock />}
@@ -155,7 +161,7 @@ function Fields({ draft, set, knownLabels = [], parents, privacy, times }: {
             ))}
           </div>
           <p className="mt-1.5 text-[13px] leading-[1.5] text-tm-sub">
-            {draft.private
+            {personal ? '개인 영역의 작업은 늘 나에게만 보입니다. 팀에 보이려면 영역을 바꿔 주세요.' : draft.private
               ? '나에게만 보입니다. 팀원 화면 · 캘린더 · 주간보고에는 나오지 않습니다.'
               : privacy.can ? '팀원 모두가 봅니다. 혼자 기록할 개발 메모 같은 것은 나만 보기로 두세요.' : '나만 보기는 작업을 만든 사람만 바꿀 수 있습니다.'}
           </p>
@@ -178,8 +184,12 @@ function Fields({ draft, set, knownLabels = [], parents, privacy, times }: {
       <div>
         <label className={tmLabel} htmlFor="tm-domain">영역</label>
         <select id="tm-domain" className={`${tmSelect} w-full`}
-          value={draft.domain} onChange={(e) => set({ domain: e.target.value })}>
-          {domains.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+          value={draft.domain} onChange={(e) => setDomain(e.target.value)}>
+          {domains.map((d) => (
+            <option key={d.id} value={d.id} disabled={!!privacy && !!d.personal && !privacy.can && d.id !== draft.domain}>
+              {d.label}{d.personal ? ' (개인)' : ''}
+            </option>
+          ))}
           {/* 방금 지워진 영역 - 고르기 칸이 엉뚱한 영역을 보이지 않게 */}
           {!domains.some((d) => d.id === draft.domain) && <option value={draft.domain} disabled>영역 없음</option>}
         </select>
@@ -301,9 +311,18 @@ export function NewTaskDialog({
   onCreate(d: Draft): void;
   onClose(): void;
 }) {
+  const domains = useDomains();
   const [draft, setDraft] = useState<Draft>(() => ({
     ...emptyDraft(defaultStatus, defaultDomain), assignee: defaultAssignee, due: defaultDue ?? null,
+    // 개인 영역에서 만들면 처음부터 나만 보기 · 담당 나
+    ...(extras && domains.find((d) => d.id === defaultDomain)?.personal ? { private: true, assignee: extras.me } : {}),
   }));
+  /* 상위 업무로 고를 수 있는 것 - 세 층(상위 · 중위 · 하위)까지라 맨 아래 층의 작업은 뺀다 */
+  const parents = useMemo(() => {
+    if (!tasks) return undefined;
+    const byId = new Map(tasks.map((t) => [t.id, t]));
+    return tasks.filter((t) => depthOf(t, byId) < TASK_DEPTH_MAX);
+  }, [tasks]);
   const titleRef = useRef<HTMLInputElement>(null);
   const formId = useId();
   const [confirm, confirmNode] = useConfirm();
@@ -364,12 +383,15 @@ export function NewTaskDialog({
               placeholder="배경, 완료 조건, 참고 링크"
               value={draft.description}
               onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
+            <p className="mt-1.5 text-[13px] leading-[1.5] text-tm-sub">
+              만들면 업무 페이지가 열립니다. 그림 · 표 · 체크 목록은 거기서 넣습니다.
+            </p>
           </div>
           {extras && (
             <TaskRefs idPrefix="tm-new-ref" refs={draft.refs} docs={extras.docs} onNotice={extras.onNotice}
               onChange={(refs) => setDraft((d) => ({ ...d, refs }))} />
           )}
-          <Fields draft={draft} set={(p) => setDraft((d) => ({ ...d, ...p }))} knownLabels={knownLabels} parents={tasks}
+          <Fields draft={draft} set={(p) => setDraft((d) => ({ ...d, ...p }))} knownLabels={knownLabels} parents={parents}
             privacy={extras ? { me: extras.me, can: true } : undefined} times={times} />
         </form>
       </Modal>
@@ -382,8 +404,12 @@ export function NewTaskDialog({
    진행 막대 · 목록(체크로 완료) · 바로 만들기 · 이미 있는 작업 잇기.
    상태는 저절로 바꾸지 않는다 - 하위가 모두 끝났거나, 이 업무를 끝냈는데 하위가 남았을 때 한 번에 맞추는 단추만 보인다 */
 
-function Subtasks({ task, family, confirm }: { task: Task; family: Family; confirm: Confirm }) {
+export function Subtasks({ task, family, confirm }: { task: Task; family: Family; confirm: Confirm }) {
   const [title, setTitle] = useState('');
+  /* 세 층(상위 · 중위 · 하위)까지 - 맨 아래 층의 작업에는 하위 업무를 더 달지 않는다 */
+  const depth = useMemo(() => depthOf(task, new Map(family.tasks.map((t) => [t.id, t]))), [family.tasks, task]);
+  const full = depth >= TASK_DEPTH_MAX;
+  const kidLabel = `${DEPTH_LABEL[Math.min(depth, TASK_DEPTH_MAX - 1)]} 업무`;
   const kids = useMemo(
     () => family.tasks
       .filter((t) => t.parentId === task.id && t.id !== task.id)
@@ -396,8 +422,11 @@ function Subtasks({ task, family, confirm }: { task: Task; family: Family; confi
      다른 작업의 하위인 것은 이 작업 아래로 옮겨 온다 */
   const linkable = useMemo(() => {
     const above = new Set(ancestorsOf(task, new Map(family.tasks.map((t) => [t.id, t]))).map((t) => t.id));
-    return family.tasks.filter((t) => t.id !== task.id && t.parentId !== task.id && !above.has(t.id));
-  }, [family.tasks, task]);
+    if (full) return [];
+    // 이어 붙였을 때 그 작업의 하위까지 세 층을 넘지 않는 것만
+    return family.tasks.filter((t) => t.id !== task.id && t.parentId !== task.id && !above.has(t.id)
+      && depth + heightOf(t.id, family.tasks) <= TASK_DEPTH_MAX);
+  }, [family.tasks, task, depth, full]);
 
   const add = () => {
     const v = title.trim();
@@ -422,9 +451,9 @@ function Subtasks({ task, family, confirm }: { task: Task; family: Family; confi
   };
 
   return (
-    <section aria-labelledby="tm-sub-head" className="mt-6 border-t border-tm-line pt-[18px]">
+    <section aria-labelledby="tm-sub-head">
       <div className="mb-2.5 flex items-center gap-2.5">
-        <h3 id="tm-sub-head" className="text-[14px] font-bold text-tm-ink">하위 업무</h3>
+        <h3 id="tm-sub-head" className="text-[14px] font-bold text-tm-ink">{full ? '하위 업무' : kidLabel}</h3>
         {kids.length > 0 && (
           <span className="text-[13px] font-semibold tabular-nums text-tm-sub">{kids.length}개 중 {done}개 완료</span>
         )}
@@ -487,9 +516,14 @@ function Subtasks({ task, family, confirm }: { task: Task; family: Family; confi
         </div>
       )}
 
+      {full ? (
+        <p className="text-[13.5px] leading-[1.6] text-tm-sub">
+          업무는 상위 · 중위 · 하위 세 층까지 나눕니다. 이 업무는 맨 아래 층이라 그 아래로는 더 만들지 않습니다.
+        </p>
+      ) : (
       <div className="flex items-center gap-2">
-        <label className="sr-only" htmlFor="tm-sub-new">새 하위 업무 제목</label>
-        <input id="tm-sub-new" className={tmInput} placeholder="새 하위 업무 제목 입력 후 Enter"
+        <label className="sr-only" htmlFor="tm-sub-new">새 {kidLabel} 제목</label>
+        <input id="tm-sub-new" className={tmInput} placeholder={`새 ${kidLabel} 제목 입력 후 Enter`}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); add(); } }} />
@@ -497,6 +531,7 @@ function Subtasks({ task, family, confirm }: { task: Task; family: Family; confi
           추가
         </button>
       </div>
+      )}
       {linkable.length > 0 && (
         <div className="mt-2.5">
           <label className="sr-only" htmlFor="tm-sub-link">이미 있는 작업을 하위 업무로 잇기</label>
@@ -509,223 +544,6 @@ function Subtasks({ task, family, confirm }: { task: Task; family: Family; confi
   );
 }
 
-/* ── 상세 패널 ────────────────────────────────────────
-   보드를 보면서 고치도록 오른쪽에 붙는 패널. 고치는 즉시 저장된다.
-   머리 · 본문 · 바닥의 짜임은 세종 관리자의 수정 창과 같다. */
-
-export function TaskPanel({
-  task, knownLabels, unsaved, family, extras, times, onUpdate, onRemove, onClose,
-}: {
-  task: Task;
-  /** 마감 시각 칸을 보일까(그 칸이 있는 DB) */
-  times?: boolean;
-  /** 이미 쓰인 라벨 - 라벨 칸 추천 목록 */
-  knownLabels?: string[];
-  /** 서버에 아직 보내지 못한 변경이 있다 - 바닥 줄도 쪽 머리 알약과 같은 말을 한다 */
-  unsaved?: boolean;
-  /** 상위 · 하위 업무 - 주지 않으면 그 칸들을 숨긴다 */
-  family?: Family;
-  /** 나만 보기 · 참고자료 - 주지 않으면 그 칸들을 숨긴다 */
-  extras?: Extras;
-  onUpdate(patch: Partial<Task>): void;
-  onRemove(): void;
-  onClose(): void;
-}) {
-  const trapRef = useFocusTrap<HTMLElement>();
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const [confirm, confirmNode] = useConfirm();
-  const owner = useMember(task.assignee);
-  /* 확인 창이 떠 있는 동안의 Esc 는 확인 창 몫이다 */
-  const asking = useRef(false);
-  asking.current = confirmNode !== null;
-
-  /* 상위 업무 줄(맨 위부터) · 상위로 고를 수 있는 작업(자기 자신과 자기 하위 업무를 빼야 고리가 생기지 않는다) */
-  const all = family?.tasks;
-  const chain = useMemo(() => (all ? ancestorsOf(task, new Map(all.map((t) => [t.id, t]))).reverse() : []), [all, task]);
-  const parents = useMemo(() => {
-    if (!all) return undefined;
-    const below = descendantIds(task.id, all);
-    return all.filter((t) => t.id !== task.id && !below.has(t.id));
-  }, [all, task.id]);
-  const kids = all ? all.filter((t) => t.parentId === task.id && t.id !== task.id) : [];
-  const kidCount = kids.length;
-  const kidDone = kids.filter((t) => t.status === 'done').length;
-
-  /* 상위 · 하위 업무를 눌러 다른 작업으로 넘어가면 맨 위부터 보이고, 누른 단추가 사라져 잃은 초점을 창으로 되돌린다 */
-  const shown = useRef(task.id);
-  useEffect(() => {
-    if (shown.current === task.id) return;
-    shown.current = task.id;
-    bodyRef.current?.scrollTo({ top: 0 });
-    if (!trapRef.current?.contains(document.activeElement)) trapRef.current?.focus({ preventScroll: true });
-  }, [task.id, trapRef]);
-
-  /* 제목은 빈 채로 저장하지 않는다. 칸의 글자는 따로 들고, 비어 있는 동안은 저장을 건너뛰고
-     칸을 떠나면 마지막 제목으로 돌린다 */
-  const [title, setTitle] = useState(task.title);
-  const titleFocused = useRef(false);
-  const titleFor = useRef(task.id);
-  useEffect(() => {
-    // 다른 작업을 열었거나, 치고 있지 않을 때 들어온 제목(다른 팀원의 수정)은 그대로 따른다
-    if (titleFor.current !== task.id || !titleFocused.current) setTitle(task.title);
-    titleFor.current = task.id;
-  }, [task.id, task.title]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || asking.current) return;
-      // 칸에서 먼저 빠져나와 치던 라벨을 붙이고 빈 제목을 되돌린 뒤 닫는다
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-      onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
-  const remove = async () => {
-    const yes = await confirm({
-      title: '이 작업을 삭제할까요?',
-      body: (
-        <>
-          <b>{task.key} {task.title}</b> 작업이 지워집니다. 지운 직후에는 화면 아래 알림의 실행 취소로 되돌릴 수 있습니다.
-          {kidCount > 0 && ` 하위 업무 ${kidCount}개는 지우지 않고 맨 위 업무로 남깁니다(실행 취소하면 다시 이어집니다).`}
-        </>
-      ),
-      ok: '삭제',
-      tone: 'danger',
-    });
-    if (yes) onRemove();
-  };
-
-  const draft: Draft = {
-    title: task.title,
-    description: task.description,
-    status: task.status,
-    priority: task.priority,
-    domain: task.domain,
-    assignee: task.assignee,
-    start: task.start,
-    due: task.due,
-    dueTime: task.dueTime ?? null,
-    labels: task.labels,
-    parentId: task.parentId ?? null,
-    private: !!task.private,
-    refs: task.refs ?? [],
-  };
-
-  return (
-    <>
-      <div className="fixed inset-0 z-[60] animate-tm-fade bg-[rgba(15,26,41,0.4)] lg:bg-transparent" onClick={onClose} aria-hidden />
-      <aside ref={trapRef} role="dialog" aria-modal="true" aria-label={`${task.key} 상세`} tabIndex={-1}
-        className="fixed inset-y-0 right-0 z-[60] flex w-full max-w-[480px] animate-tm-slide flex-col border-l border-tm-line bg-tm-card text-[15.5px] leading-[1.6] shadow-tm-pop outline-none">
-
-        <header className="flex flex-none items-center gap-2.5 border-b border-tm-line py-[18px] pl-[26px] pr-5 max-[720px]:py-3.5 max-[720px]:pl-4 max-[720px]:pr-3">
-          <PriorityDot p={task.priority} />
-          <span className="text-[16px] font-extrabold tabular-nums text-tm-deep">{task.key}</span>
-          <DomainChip id={task.domain} />
-          {task.private && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-tm-bg px-2 py-0.5 text-[12.5px] font-bold text-tm-sub ring-1 ring-inset ring-tm-line">
-              <IconLock size={13} /> 나만 보기
-            </span>
-          )}
-          {/* 하위 업무 칸은 아래에 있어 머리에서 알리고, 누르면 그리로 내려간다 */}
-          {family && kidCount > 0 && (
-            <button type="button" aria-label={`하위 업무 ${kidCount}개 중 ${kidDone}개 완료, 하위 업무 칸으로`}
-              onClick={() => document.getElementById('tm-sub-head')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-              className="grid min-h-[30px] place-items-center rounded-lg px-1.5 transition-colors duration-150 hover:bg-tm-tint">
-              <SubCount done={kidDone} total={kidCount} />
-            </button>
-          )}
-          <button type="button" onClick={onClose} aria-label="닫기" className={`ml-auto ${tmIconBtn}`}>
-            <IconClose />
-          </button>
-        </header>
-
-        <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto p-[26px] max-[720px]:px-4 max-[720px]:py-[18px]">
-          {family && chain.length > 0 && (
-            <nav aria-label="상위 업무" className="mb-3 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[13.5px] leading-[1.5]">
-              <span className="font-bold text-tm-sub">상위</span>
-              {chain.map((p, i) => (
-                <Fragment key={p.id}>
-                  {i > 0 && <span aria-hidden className="text-tm-sub">›</span>}
-                  <button type="button" onClick={() => family.open(p.id)}
-                    className="max-w-full truncate rounded py-1 font-semibold text-tm-blue underline-offset-[3px] hover:underline">
-                    <span className="tabular-nums">{p.key}</span> {p.title || '제목 없음'}
-                  </button>
-                </Fragment>
-              ))}
-            </nav>
-          )}
-
-          <label className={tmLabel} htmlFor="tm-edit-title">제목</label>
-          <input id="tm-edit-title"
-            className={`${tmFieldBase} mb-[18px] block h-auto w-full px-3.5 py-2.5 text-[19px] font-bold leading-[1.4]`}
-            aria-invalid={!title.trim() || undefined}
-            aria-describedby={title.trim() ? undefined : 'tm-edit-title-hint'}
-            value={title}
-            onFocus={() => { titleFocused.current = true; }}
-            onChange={(e) => {
-              const v = e.target.value;
-              setTitle(v);
-              if (v.trim()) onUpdate({ title: v });
-            }}
-            onBlur={() => { titleFocused.current = false; setTitle(task.title); }} />
-          {!title.trim() && (
-            <p id="tm-edit-title-hint" className="-mt-3 mb-[18px] text-[13.5px] font-semibold leading-[1.5] text-tm-red-deep">
-              제목은 비워 둘 수 없습니다. 칸을 떠나면 마지막으로 저장된 제목으로 돌아갑니다.
-            </p>
-          )}
-
-          <label className={tmLabel} htmlFor="tm-edit-desc">설명</label>
-          <textarea id="tm-edit-desc" rows={5}
-            className={`${tmTextarea} mb-6`}
-            placeholder="배경, 완료 조건, 참고 링크"
-            value={task.description}
-            onChange={(e) => onUpdate({ description: e.target.value })} />
-
-          {extras && (
-            <div className="mb-6">
-              <TaskRefs refs={task.refs ?? []} docs={extras.docs} onOpenDoc={extras.onOpenDoc} onNotice={extras.onNotice}
-                onChange={(refs) => onUpdate({ refs })} />
-            </div>
-          )}
-
-          {/* 다른 작업으로 넘어가면 칸 상태(연 시간 칸 · 치던 라벨)를 새로 */}
-          <Fields key={task.id} draft={draft} set={(p) => onUpdate(p as Partial<Task>)} knownLabels={knownLabels} parents={parents}
-            privacy={extras ? { me: extras.me, can: task.owner === extras.me } : undefined} times={times} />
-
-          {family && <Subtasks task={task} family={family} confirm={confirm} />}
-
-          <dl className="mt-6 grid grid-cols-[96px_minmax(0,1fr)] gap-x-4 gap-y-2.5 border-t border-tm-line pt-[18px] text-[14.5px] leading-[1.6]">
-            <dt className="font-bold text-tm-sub">담당</dt>
-            <dd className="flex min-w-0 items-center gap-2 text-tm-ink">
-              <Avatar id={task.assignee} size={22} />
-              {owner?.name ?? '미배정'}
-            </dd>
-            <dt className="font-bold text-tm-sub">만든 날</dt>
-            <dd className="tabular-nums text-tm-ink">{localDay(task.createdAt)}</dd>
-            <dt className="font-bold text-tm-sub">마지막 수정</dt>
-            <dd className="tabular-nums text-tm-ink">{localDay(task.updatedAt)}</dd>
-          </dl>
-        </div>
-
-        <footer className="flex flex-none flex-wrap items-center gap-2.5 border-t border-tm-line bg-tm-bg px-[26px] py-4 max-[720px]:px-4 max-[720px]:py-3">
-          <button type="button" onClick={() => void remove()} className={tmGhostDanger}>
-            작업 삭제
-          </button>
-          <span className="flex-1" />
-          <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-tm-sub max-[480px]:hidden">
-            <i className={`h-2 w-2 rounded-full ${unsaved ? 'bg-tm-red' : 'bg-tm-ok'}`} aria-hidden />
-            {unsaved ? '저장하지 못한 변경이 있습니다' : '고치면 바로 저장됩니다'}
-          </span>
-          <button type="button" onClick={onClose} className={tmBtn}>
-            닫기
-          </button>
-        </footer>
-      </aside>
-      {confirmNode}
-    </>
-  );
-}
+/* 상세 화면(업무 페이지)은 TaskPage.tsx - 위키 편집기를 쓰므로 작업을 열 때만 받는다 */
 
 export type { Draft };

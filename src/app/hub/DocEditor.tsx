@@ -29,7 +29,7 @@ import {
 } from './pasteImages';
 import TableTools from './TableTools';
 import { TableKeys } from './tableOps';
-import { localToday, statusLabel, type Status } from './types';
+import { TASK_REF_RE, localToday, statusLabel, taskFinder, type Status } from './types';
 import { Avatar } from './ui';
 
 /*
@@ -847,19 +847,21 @@ function Ico({ n, size = 18 }: { n: IcoName; size?: number }) {
 /* ── 작업 번호(MATE-123) ──────────────────────────────── */
 
 const TASK_KEY = new PluginKey<DecorationSet>('tmTaskRefs');
-const TASK_RE = /(?<![\w-])MATE-\d+(?!\d)/g;
+const TASK_RE = TASK_REF_RE;
 
-/** 본문의 MATE-### 를 작업 칩으로 보여 준다. 글자는 그대로 두고 꾸밈만 얹는다 */
+/** 본문의 작업 번호(JM-### · MATE-###)를 작업 칩으로 보여 준다. 글자는 그대로 두고 꾸밈만 얹는다 */
 function taskRefs(get: () => WikiRefs | null) {
   const build = (doc: PMNode) => {
     // 공유 링크 화면은 작업을 열 수 없으니 작업 번호를 그냥 글로 둔다
     if (get()?.shared) return DecorationSet.empty;
-    const tasks = new Map((get()?.tasks ?? []).map((t) => [t.key, t]));
+    const find = taskFinder(get()?.tasks ?? []);
     const decos: Decoration[] = [];
     doc.descendants((node, pos) => {
       if (!node.isText || node.marks.some((m) => m.type.name === 'code' || m.type.name === 'link')) return;
       for (const m of node.text?.matchAll(TASK_RE) ?? []) {
-        const t = tasks.get(m[0]);
+        const t = find(m[0]);
+        // 앞머리가 영역 키워드가 아니면(UTF-8 같은 글자) 작업 번호가 아니다
+        if (t === undefined) continue;
         decos.push(Decoration.inline(pos + m.index!, pos + m.index! + m[0].length, {
           class: 'tm-taskref',
           'data-task': m[0],

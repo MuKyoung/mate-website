@@ -34,6 +34,62 @@ export interface Domain {
   color: DomainColor;
   /** 메뉴 순서. 작을수록 위 */
   order: number;
+  /**
+   * 업무 키워드 - 이 영역 작업 번호의 앞머리(젤리몰리 = JM → JM-123). 비어 있으면 MATE.
+   * 예전 저장본 · 칸이 없는 DB 에서는 비어 있다
+   */
+  prefix?: string;
+  /**
+   * 개인 영역 - 이 영역의 작업은 늘 나만 보기(만든 사람만 본다). 개인 일정처럼 남에게 보일 필요가 없는 갈래.
+   * 예전 저장본 · 칸이 없는 DB 에서는 비어 있다
+   */
+  personal?: boolean;
+}
+
+/* ── 업무 키워드(작업 번호의 앞머리) ── 번호(숫자)는 영역과 상관없이 하나뿐이라, 영역을 옮겨 앞머리가 바뀌어도
+   문서에 적어 둔 예전 번호(MATE-123 · 옛 영역의 JM-123)는 숫자로 같은 작업을 찾는다 */
+
+/** 키워드를 정하지 않은 영역의 앞머리 */
+export const KEY_FALLBACK = 'MATE';
+export const KEY_PREFIX_MAX = 6;
+/** 키워드로 쓸 수 있는 꼴 - 영문 대문자로 시작하는 영문 · 숫자 */
+export const isKeyPrefix = (v: string) => new RegExp(`^[A-Z][A-Z0-9]{0,${KEY_PREFIX_MAX - 1}}$`).test(v);
+/** 친 글자를 키워드 꼴로 다듬는다 */
+export const cleanKeyPrefix = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^[0-9]+/, '').slice(0, KEY_PREFIX_MAX);
+
+/** 번호의 앞머리를 영역 키워드로 바꾼다 - 'MATE-123' + 'JM' → 'JM-123'. 저장 중인 새 작업('MATE-…')도 같다 */
+export function keyWithPrefix(key: string, prefix: string | undefined): string {
+  const p = prefix && isKeyPrefix(prefix) ? prefix : KEY_FALLBACK;
+  const at = key.indexOf('-');
+  return at < 0 ? key : `${p}${key.slice(at)}`;
+}
+
+/** 본문에서 작업 번호일 수 있는 글자 - 앞머리가 아는 키워드일 때만 작업 번호로 본다(UTF-8 같은 글자를 건드리지 않게) */
+export const TASK_REF_RE = /(?<![\w-])[A-Z][A-Z0-9]{0,5}-\d+(?!\d)/g;
+
+/**
+ * 적힌 번호 → 작업. 지금 번호와 똑같으면 그 작업, 아니면 앞머리가 아는 키워드(MATE · 지금 쓰이는 키워드)일 때 숫자로 찾는다.
+ * 돌려주는 값: 작업 · null(작업 번호 꼴인데 없는 작업) · undefined(작업 번호가 아닌 글자)
+ */
+export function taskFinder<T extends { key: string }>(tasks: readonly T[]): (ref: string) => T | null | undefined {
+  const byKey = new Map<string, T>();
+  const byNum = new Map<string, T>();
+  const known = new Set<string>([KEY_FALLBACK]);
+  tasks.forEach((t) => {
+    byKey.set(t.key, t);
+    const at = t.key.indexOf('-');
+    if (at < 0) return;
+    known.add(t.key.slice(0, at));
+    const num = t.key.slice(at + 1);
+    if (/^\d+$/.test(num)) byNum.set(num, t);
+  });
+  return (ref) => {
+    const hit = byKey.get(ref);
+    if (hit) return hit;
+    const at = ref.indexOf('-');
+    if (at < 0 || !known.has(ref.slice(0, at))) return undefined;
+    return byNum.get(ref.slice(at + 1)) ?? null;
+  };
 }
 
 /** 이름에서 아바타 글자를 만든다 - 한글은 이름 두 글자(박무경 → 무경), 영문은 머리글자 */
@@ -176,6 +232,38 @@ export function descendantIds(id: string, tasks: readonly Task[]): Set<string> {
     });
   }
   return out;
+}
+
+/* ── 업무 층 ── 상위 · 중위 · 하위 세 층까지. 화면이 넘치는 잇기를 막고 DB(tm_tasks_guard)가 다시 막는다.
+   그 전에 더 깊이 이어 둔 것은 그대로 보인다 */
+
+export const TASK_DEPTH_MAX = 3;
+export const DEPTH_LABEL = ['상위', '중위', '하위'] as const;
+
+/** 이 작업의 층 - 맨 위 업무가 1 */
+export function depthOf(t: Task, byId: ReadonlyMap<string, Task>): number {
+  return ancestorsOf(t, byId).length + 1;
+}
+
+/** 이 작업 아래로 이어진 층 수 - 하위 업무가 없으면 1 */
+export function heightOf(id: string, tasks: readonly Task[]): number {
+  const kids = new Map<string, string[]>();
+  tasks.forEach((t) => {
+    if (t.parentId && t.parentId !== t.id) kids.set(t.parentId, [...(kids.get(t.parentId) ?? []), t.id]);
+  });
+  const seen = new Set<string>();
+  const walk = (cur: string): number => {
+    if (seen.has(cur)) return 0;
+    seen.add(cur);
+    return 1 + Math.max(0, ...(kids.get(cur) ?? []).map(walk));
+  };
+  return walk(id);
+}
+
+/** 완료한 지(마지막으로 고친 지) 며칠 지났는가 - 완료 작업을 보드에서 내리는 기준 */
+export function doneAge(t: Pick<Task, 'updatedAt'>, now = Date.now()): number {
+  const at = Date.parse(t.updatedAt);
+  return Number.isNaN(at) ? 0 : Math.floor((now - at) / 86400000);
 }
 
 export const STATUSES: { id: Status; label: string; hint: string }[] = [

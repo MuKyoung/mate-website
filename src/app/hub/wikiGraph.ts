@@ -3,7 +3,7 @@
  * 규칙은 마인드맵(WikiMap 의 buildMap)과 같다: 카테고리 = 맨 위 문서, 본문의 문서 링크 = 문서 사이 선,
  * 본문의 작업 번호(MATE-123) = 그 문서가 다루는 작업, 제목이 팀원 이름과 같은 문서 = 그 사람의 문서.
  */
-import type { Doc, Member, Task } from './types';
+import { TASK_REF_RE, taskFinder, type Doc, type Member, type Task } from './types';
 import type { TreeNode } from './DocTree';
 import { titleOf } from './DocPanels';
 import { docLinkIds, plainText } from './docMarkdown';
@@ -11,7 +11,7 @@ import { docLinkIds, plainText } from './docMarkdown';
 /** '전체' - 가운데(맨 위 문서 = 팀 위키 자체)에 카테고리를 모두 둔다. 맨 위 문서가 아직 없으면 가운데는 문서가 아니다 */
 export const ALL = '__all__';
 /** 본문의 작업 번호 - 편집기(DocEditor)의 작업 링크와 같은 규칙 */
-export const TASK_RE = /(?<![\w-])MATE-\d+(?!\d)/g;
+export const TASK_RE = TASK_REF_RE;
 export const MENTION_RE = /\]\(mention:([^)\s]+)\)/g;
 
 /** 작업 상태 점 - tailwind tm 색과 같다(백로그 · 할 일 · 진행 · 리뷰 · 완료) */
@@ -81,7 +81,7 @@ export function buildGraph({ roots, home, cat, tasks, members, palette }: {
   palette: [string, string][];
 }): WikiGraph {
   const catRoot = cat === ALL ? null : roots.find((r) => r.id === cat) ?? null;
-  const byKey = new Map(tasks.map((t) => [t.key, t]));
+  const findTask = taskFinder(tasks);
   const byName = new Map(members.map((m) => [m.name.trim(), m]));
   const memberById = new Map(members.map((m) => [m.id, m]));
 
@@ -90,7 +90,7 @@ export function buildGraph({ roots, home, cat, tasks, members, palette }: {
   const rawLinks: [string, string[]][] = [];
 
   const tasksOf = (d: Doc) =>
-    [...new Set([...d.body.matchAll(TASK_RE)].map((m) => m[0]))].map((k) => byKey.get(k)).filter((t): t is Task => !!t);
+    [...new Set([...d.body.matchAll(TASK_RE)].map((m) => findTask(m[0])).filter((t): t is Task => !!t))];
   const peopleOf = (d: Doc, self: Member | null) =>
     [...new Set([...d.body.matchAll(MENTION_RE)].map((m) => m[1]))]
       .map((id) => memberById.get(id))

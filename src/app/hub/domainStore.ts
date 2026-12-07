@@ -19,8 +19,10 @@ export interface DomainStore {
   ready: boolean;
   /** 고칠 수 있는 저장소인가 - Supabase 에 영역 표가 아직 없으면(SQL 을 다시 실행하기 전) 거짓 */
   editable: boolean;
+  /** 업무 키워드 · 개인 영역을 쓸 수 있는가 - Supabase 에 그 칸(SQL)이 아직 없으면 거짓이라 관리 창이 그 칸들을 숨긴다 */
+  extras: boolean;
   create(input: { label: string; short?: string; color: DomainColor }): Domain;
-  update(id: DomainKey, patch: Partial<Pick<Domain, 'label' | 'short' | 'color' | 'order'>>): void;
+  update(id: DomainKey, patch: Partial<Pick<Domain, 'label' | 'short' | 'color' | 'order' | 'prefix' | 'personal'>>): void;
   /**
    * 영역을 지운다. 됐으면 참.
    * Supabase 모드는 그 영역의 작업을 moveTo 로 옮기는 것까지 DB 가 한 번에 한다. 브라우저 저장 모드는 부르는 쪽이 먼저 옮긴다
@@ -88,7 +90,10 @@ function parse(raw: string): Domain[] | null {
   if (!Array.isArray(v)) return null;
   const list = v.flatMap((d): Domain[] =>
     d && typeof d.id === 'string' && typeof d.label === 'string' && d.label.trim() && typeof d.order === 'number' && isDomainColor(d.color)
-      ? [{ id: d.id, label: d.label, short: typeof d.short === 'string' ? d.short : '', color: d.color, order: d.order }]
+      ? [{
+        id: d.id, label: d.label, short: typeof d.short === 'string' ? d.short : '', color: d.color, order: d.order,
+        prefix: typeof d.prefix === 'string' ? d.prefix : '', personal: d.personal === true,
+      }]
       : []);
   return list.length ? list : null;
 }
@@ -163,5 +168,5 @@ export function useDomainStore(_opts?: StoreOptions): DomainStore {
   }, [commit]);
 
   const domains = useMemo(() => list.slice().sort(byOrder), [list]);
-  return { domains, ready, editable: true, create, update, remove };
+  return { domains, ready, editable: true, extras: true, create, update, remove };
 }

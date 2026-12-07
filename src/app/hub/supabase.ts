@@ -142,6 +142,9 @@ export interface DomainRow {
   short: string;
   color: string;
   sort: number;
+  /** 업무 키워드 · 개인 영역 - SQL 로 뒤에 더한 칸이라 아직 없는 DB 에서는 오지 않는다 */
+  prefix?: string;
+  personal?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -308,7 +311,10 @@ export function memoToRow(p: Partial<Memo>): Partial<MemoRow> {
 }
 
 export function domainFromRow(r: DomainRow): Domain {
-  return { id: r.id, label: r.label, short: r.short, color: isDomainColor(r.color) ? r.color : 'gray', order: r.sort };
+  return {
+    id: r.id, label: r.label, short: r.short, color: isDomainColor(r.color) ? r.color : 'gray', order: r.sort,
+    prefix: r.prefix ?? '', personal: r.personal === true,
+  };
 }
 
 /** 바뀐 칸만 옮긴다. id 는 만들 때 한 번만 보낸다 */
@@ -318,6 +324,8 @@ export function domainToRow(p: Partial<Domain>): Partial<DomainRow> {
   if (p.short !== undefined) r.short = p.short;
   if (p.color !== undefined) r.color = p.color;
   if (p.order !== undefined) r.sort = p.order;
+  if (p.prefix !== undefined) r.prefix = p.prefix;
+  if (p.personal !== undefined) r.personal = p.personal;
   return r;
 }
 

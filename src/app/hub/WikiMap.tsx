@@ -22,7 +22,7 @@ import MindElixir from 'mind-elixir';
 import type { MindElixirData, NodeObj, Operation, SubLineParams, Theme, Topic } from 'mind-elixir';
 import 'mind-elixir/style.css';
 import './wikimap.css';
-import { TASK_COLORS, statusLabel, type Doc, type Member, type Task } from './types';
+import { TASK_COLORS, statusLabel, taskFinder, type Doc, type Member, type Task } from './types';
 import { WIKI_HOME_ID, WIKI_HOME_TITLE } from './docStore';
 import { buildTree, type TreeNode } from './DocTree';
 import { titleOf } from './DocPanels';
@@ -113,7 +113,8 @@ interface BuildInput {
   /** 맨 위 문서 - '전체'의 가운데. 아직 없으면 이름만 있는 가운데 */
   home: Doc | null;
   cat: string;
-  tasksByKey: Map<string, Task>;
+  /** 적힌 번호 → 작업. 영역 키워드가 바뀐 예전 번호(MATE-123)도 숫자로 찾는다 */
+  tasksByKey: { get(key: string): Task | null | undefined };
   tasks: Task[];
   members: Member[];
   paint: Painter;
@@ -173,9 +174,7 @@ function buildMap(x: BuildInput): Built {
 
   /** 문서가 가리키는 작업 - 있는 작업만 */
   const tasksOf = (d: Doc) =>
-    [...new Set([...d.body.matchAll(TASK_RE)].map((m) => m[0]))]
-      .map((k) => x.tasksByKey.get(k))
-      .filter((t): t is Task => !!t);
+    [...new Set([...d.body.matchAll(TASK_RE)].map((m) => x.tasksByKey.get(m[0])).filter((t): t is Task => !!t))];
 
   /**
    * 문서 노드 안에 그릴 것 - 아이콘(없으면 가지 색 점) · 제목 · 한 줄 요약 · 언급한 사람.
@@ -667,7 +666,7 @@ export default function WikiMap({
   const homeTitle = home ? titleOf(home) : WIKI_HOME_TITLE;
   const roots = useMemo(() => buildTree(docs.filter((d) => d.id !== WIKI_HOME_ID)), [docs]);
   const byId = useMemo(() => new Map(docs.map((d) => [d.id, d])), [docs]);
-  const tasksByKey = useMemo(() => new Map(tasks.map((t) => [t.key, t])), [tasks]);
+  const tasksByKey = useMemo(() => ({ get: taskFinder(tasks) }), [tasks]);
 
   /* ── 고른 카테고리 · 켠 것 · 보기 방식 - 이 브라우저에 사람마다 ── */
   const prefKey = `mate.taskmanager.docs.map.v1:${me}`;

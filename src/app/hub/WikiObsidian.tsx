@@ -18,7 +18,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import ForceGraph from 'force-graph';
-import type { Doc, Task } from './types';
+import { taskFinder, type Doc, type Task } from './types';
 import { docLinkIds } from './docMarkdown';
 import { titleOf } from './DocPanels';
 import { TASK_RE, type CanvasApi } from './wikiGraph';
@@ -234,7 +234,7 @@ function build(docs: Doc[], all: Map<string, Doc>, tasks: Task[], s: Settings, l
     });
   }
   if (s.attachments) {
-    const byKey = new Map(tasks.map((t) => [t.key, t]));
+    const byKey = { get: taskFinder(tasks) };
     docs.forEach((d) => {
       if (!nodes.has(d.id)) return;
       new Set([...d.body.matchAll(TASK_RE)].map((m) => m[0])).forEach((k) => {
