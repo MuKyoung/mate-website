@@ -78,6 +78,12 @@ const Schedule = dynamic(() => import('./Schedule'), {
   ssr: false,
   loading: () => <div className="flex flex-1 items-center justify-center text-[15px] font-semibold text-tm-sub">불러오는 중…</div>,
 });
+/* 커뮤니티 > AI 소식도 열 때만 받고, 그때 소식 파일을 읽는다(메뉴 숫자용 작은 파일은 newsFeed.ts 가 따로) */
+const AiNews = dynamic(() => import('./AiNews'), {
+  ssr: false,
+  loading: () => <div className="flex flex-1 items-center justify-center text-[15px] font-semibold text-tm-sub">불러오는 중…</div>,
+});
+import { useNewsMarks } from './newsFeed';
 import Memos from './Memos';
 import { isRemote } from './supabase';
 import {
@@ -123,7 +129,7 @@ interface Account {
 }
 
 type View = 'backlog' | 'board' | 'list' | 'timeline' | 'calendar' | 'roadmap';
-type Section = 'tasks' | 'org' | 'schedule' | 'accounts' | 'drive' | 'builds' | 'docs' | 'meetings' | 'memos' | 'daily' | 'weekly' | 'blog';
+type Section = 'tasks' | 'org' | 'schedule' | 'accounts' | 'drive' | 'builds' | 'docs' | 'meetings' | 'memos' | 'daily' | 'weekly' | 'blog' | 'news';
 
 /** 보기 - hint 는 쪽 머리의 설명 줄에 나온다 */
 const VIEWS: { id: View; label: string; key: string; hint: string }[] = [
@@ -550,6 +556,8 @@ function Workspace({ account }: { account?: Account }) {
     if (v === 'meetings' || q.has('meeting')) setSection('meetings');
     // 팀 일정 링크(?view=schedule)
     if (v === 'schedule') setSection('schedule');
+    // AI 소식 링크(?view=news)
+    if (v === 'news') setSection('news');
     // 업무 페이지 링크(?task=<id>) - 주소에 그대로 두고 그 작업을 연다
     if (q.has('task')) { setSection('tasks'); setOpenId(q.get('task')); }
     setPrefsLoaded(true);
@@ -928,6 +936,10 @@ function Workspace({ account }: { account?: Account }) {
   const newTaskIds = useMemo(() => new Set(newTasks.map((t) => t.id)), [newTasks]);
   const newDocCount = useMemo(() => freshDocs(docStore.docs, me, docUnread).length, [docStore.docs, me, docUnread]);
   const newPostCount = useMemo(() => freshPosts(blogFeed, me, blogUnread).length, [blogFeed, me, blogUnread]);
+  /* AI 소식 - 최근 7일에 모은 소식 중 아직 AI 소식 화면에서 보지 않은 것 */
+  const newsUnread = useUnread(me, 'news');
+  const newsMarks = useNewsMarks();
+  const newNewsCount = useMemo(() => newsMarks.filter((m) => newsUnread(m.id, m.at)).length, [newsMarks, newsUnread]);
   /* 연 작업은 읽은 것 - 열어 둔 사이에 남이 바꾼 것도 */
   useEffect(() => {
     if (open && taskUnread(open.id, open.updatedAt)) markRead(me, 'task', { id: open.id, at: open.updatedAt });
@@ -1214,6 +1226,8 @@ function Workspace({ account }: { account?: Account }) {
       label: '커뮤니티',
       items: [
         { key: 'blog', label: '블로그', icon: 'blog', alert: newPostCount, active: section === 'blog', go: () => setSection('blog') },
+        // 매일 아침 Claude 가 모은 새 클로드 스킬 · AI 모델 소식 - 숫자는 아직 안 본 소식
+        { key: 'news', label: 'AI 소식', icon: 'news', alert: newNewsCount, active: section === 'news', go: () => setSection('news') },
       ],
     },
   ];
@@ -1646,6 +1660,8 @@ function Workspace({ account }: { account?: Account }) {
                 onNotice={(text, tone) => setToast({ text, undo: false, tone: tone === 'err' ? 'err' : undefined })} />
             ) : section === 'memos' ? (
               <Memos store={memoStore} me={me} />
+            ) : section === 'news' ? (
+              <AiNews me={me} />
             ) : section === 'blog' ? (
               <Blog me={me} docs={docStore.docs} tasks={teamTasks}
                 /* 공지 · 카테고리 · 남의 글 지우기는 관리자만(DB 도 그렇게 받는다). 브라우저 저장 모드는 계정이 없어 누구나 */

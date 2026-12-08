@@ -12,16 +12,17 @@ import { isRemote, sb } from './supabase';
  *   · 내 작업: 나에게 맡겨진 작업(완료 빼고) 중 남이 만들거나 고친 뒤 아직 열어 보지 않은 것
  *   · 팀 위키: 남이 만들거나 고친 문서(휴지통 빼고) 중 그 뒤로 아직 열어 보지 않은 것
  *   · 블로그: 남이 쓴 새 글 중 아직 열어 보지 않은 것
+ *   · AI 소식: 최근 7일에 모은 소식 중 아직 AI 소식 화면에서 보지 않은 것(newsFeed.ts)
  *
  * 사람마다 이 브라우저(localStorage)에 적는다 - 다른 기기와는 맞추지 않는다.
  * 처음 쓰는 사람은 위키 · 블로그는 최근 7일 것부터, 작업은 지금부터 센다
  * (작업에는 누가 고쳤는지 칸이 없어 지난 변경이 내 것인지 남의 것인지 가리지 못한다). 30일이 넘은 것은 알리지 않는다.
  */
 
-export type ReadKind = 'task' | 'doc' | 'blog';
+export type ReadKind = 'task' | 'doc' | 'blog' | 'news';
 
 const DAY = 24 * 3600 * 1000;
-const FIRST_BACK: Record<ReadKind, number> = { task: 0, doc: 7 * DAY, blog: 7 * DAY };
+const FIRST_BACK: Record<ReadKind, number> = { task: 0, doc: 7 * DAY, blog: 7 * DAY, news: 3 * DAY };
 const KEEP = 30 * DAY;
 const KEY = 'mate.hub.reads.v1';
 

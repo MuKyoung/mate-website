@@ -338,7 +338,7 @@ export function useMediaQuery(query: string): boolean {
 }
 
 /** 메뉴 아이콘 */
-export type NavIcon = 'star' | 'board' | 'mine' | 'drive' | 'build' | 'wiki' | 'meeting' | 'schedule' | 'memo' | 'home' | 'menu' | 'phone' | 'monitor' | 'sidebar' | 'filter' | 'mindmap' | 'daily' | 'weekly' | 'org' | 'key' | 'blog' | 'sun' | 'moon';
+export type NavIcon = 'star' | 'board' | 'mine' | 'drive' | 'build' | 'wiki' | 'meeting' | 'schedule' | 'memo' | 'home' | 'menu' | 'phone' | 'monitor' | 'sidebar' | 'filter' | 'mindmap' | 'daily' | 'weekly' | 'org' | 'key' | 'blog' | 'news' | 'sun' | 'moon';
 export function IconNav({ name, size = 20 }: { name: NavIcon; size?: number }) {
   const paths: Record<NavIcon, React.ReactNode> = {
     /* 모든 작업 - 보드의 칸 */
@@ -436,6 +436,14 @@ export function IconNav({ name, size = 20 }: { name: NavIcon; size?: number }) {
       <>
         <path d="M3.5 16.5h6" />
         <path d="M12.8 3.7a1.6 1.6 0 0 1 2.3 0l1.2 1.2a1.6 1.6 0 0 1 0 2.3L9 14.5l-3.6.9.9-3.6z" />
+      </>
+    ),
+    /* AI 소식 - 신문(왼쪽 사진 칸과 기사 줄) */
+    news: (
+      <>
+        <rect x="2.5" y="3.5" width="15" height="13" rx="1.8" />
+        <rect x="5.5" y="6.5" width="4" height="4" rx=".6" />
+        <path d="M12 7h3M12 10h3M5.5 13.5h9.5" />
       </>
     ),
     home: <path d="M3.5 9.5L10 4l6.5 5.5V16a.5.5 0 01-.5.5h-3.5v-4.5h-5v4.5H4a.5.5 0 01-.5-.5z" />,
