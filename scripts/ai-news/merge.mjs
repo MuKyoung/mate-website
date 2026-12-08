@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Hub 'AI 소식' 데이터 정리 도구 - 매일 도는 클라우드 예약 작업(ROUTINE.md)이 쓴다.
+ * Hub 'AI 소식' 데이터 정리 도구 - 매일 도는 GitHub Actions(.github/workflows/ai-news.yml)가 collect.mjs 다음에 쓴다.
  *
  * 데이터는 저장소의 데이터 전용 가지 claude/ai-news 에만 있다(사이트 코드와 섞지 않는다).
  *   news.json   - 모은 소식 전부(최근 60일). Hub 의 AI 소식 화면이 읽는다
@@ -168,8 +168,14 @@ function known(dir) {
 function add(file, dir, opts) {
   const now = Date.now();
   const today = seoulDate(now);
-  const picked = readJson(file, null);
-  if (!Array.isArray(picked)) fail(`${file} 는 소식 배열(JSON)이어야 합니다`);
+  const raw = readJson(file, null);
+  // 소식 배열, 또는 collect.mjs 가 쓰는 { items, searched, note } - 찾아본 곳 · 한 줄은 옵션이 없을 때 이 값으로
+  const picked = Array.isArray(raw) ? raw : raw && Array.isArray(raw.items) ? raw.items : null;
+  if (!picked) fail(`${file} 는 소식 배열 또는 { items: [...] } JSON 이어야 합니다`);
+  if (!Array.isArray(raw)) {
+    if (opts.searched === undefined && Array.isArray(raw.searched)) opts.searched = raw.searched.join(',');
+    if (opts.note === undefined && typeof raw.note === 'string') opts.note = raw.note;
+  }
 
   const feed = load(dir);
   const seen = new Set(feed.items.map((i) => i.url));
@@ -202,8 +208,8 @@ function add(file, dir, opts) {
   writeFileSync(join(dir, 'latest.json'), `${JSON.stringify(latest)}\n`);
   writeFileSync(join(dir, 'vercel.json'), `${JSON.stringify({ $schema: 'https://openapi.vercel.sh/vercel.json', git: { deploymentEnabled: false } }, null, 2)}\n`);
   writeFileSync(join(dir, 'README.md'),
-    '# MATE Hub AI 소식 데이터\n\n매일 도는 클라우드 예약 작업이 채우는 데이터 전용 가지입니다. 사이트 코드는 없습니다.\n'
-    + '만드는 법은 main 가지의 `scripts/ai-news/ROUTINE.md`, 보는 곳은 Hub > 커뮤니티 > AI 소식.\n');
+    '# MATE Hub AI 소식 데이터\n\n매일 07:00(서울) GitHub Actions 가 Claude API 로 채우는 데이터 전용 가지입니다. 사이트 코드는 없습니다.\n'
+    + '만드는 법은 main 가지의 `.github/workflows/ai-news.yml` · `scripts/ai-news/`, 보는 곳은 Hub > 커뮤니티 > AI 소식.\n');
 
   console.log(`합침: 새 소식 ${added.length}건, 뺀 것 ${rejected.length}건, 남은 소식 ${items.length}건(최근 ${KEEP_DAYS}일)`);
   for (const r of rejected) console.log(`  뺌 - ${r}`);

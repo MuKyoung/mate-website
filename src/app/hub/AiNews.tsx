@@ -9,7 +9,7 @@ import { markRead, useUnread } from './reads';
 import { IconSearch, NewMark, PageHead, tmFieldBase, tmGhostBtn } from './ui';
 
 /*
- * 커뮤니티 > AI 소식 - 매일 아침 7시(서울) 클라우드 예약 작업의 Claude 가 모은 새 클로드 스킬 · AI 모델 소식(newsFeed.ts).
+ * 커뮤니티 > AI 소식 - 매일 아침 7시(서울) Claude API 가 웹 검색으로 모은 새 클로드 스킬 · AI 모델 소식(newsFeed.ts).
  * 날짜별로 묶어 중요한 것부터 보여 주고, 주제 · 종류 · 출처로 거른다. 제목을 누르면 원문이 새 창에 열린다.
  * 이 화면에서 본 소식은 읽은 것으로 적어(reads.ts) 메뉴의 빨간 숫자가 줄고, 이번에 처음 본 소식에는 N 표시를 남긴다.
  */

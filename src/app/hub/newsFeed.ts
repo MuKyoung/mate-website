@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 
 /*
- * AI 소식(2026-12-09) - 매일 아침 7시(서울) 클라우드 예약 작업의 Claude 가 SNS · 공식 발표를 찾아 모은 소식.
- * 수집은 scripts/ai-news/ROUTINE.md(지시서) · merge.mjs(검사 · 합치기)가 하고, 결과는 저장소의 데이터 전용 가지
+ * AI 소식(2026-12-09) - 매일 아침 7시(서울) GitHub Actions 가 Claude API(웹 검색)로 SNS · 공식 발표를 찾아 모은 소식.
+ * 수집은 scripts/ai-news/collect.mjs(prompt.md 지시) · merge.mjs(검사 · 합치기)가 하고, 결과는 저장소의 데이터 전용 가지
  * claude/ai-news 에 news.json · latest.json 으로 올라간다(그 가지는 Vercel 이 배포하지 않는다).
  * Hub 는 GitHub 원본 파일을 그대로 읽는다 - 팀 DB 를 쓰지 않는다. 원본 파일은 5분 캐시라 올라온 뒤 늦어도 몇 분이면 보인다.
  */

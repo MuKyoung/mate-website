@@ -1,0 +1,9 @@
+{
+  "name": "mate-ai-news",
+  "private": true,
+  "type": "module",
+  "description": "Hub 'AI 소식' 매일 수집 - GitHub Actions(.github/workflows/ai-news.yml)에서만 쓴다",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0"
+  }
+}
