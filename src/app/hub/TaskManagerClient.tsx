@@ -13,12 +13,12 @@ import { DomainsContext, defaultDomain, domainOf, useDomainStore, type DomainSto
 import { ColorsContext, useColorStore, type ColorStore } from './colorStore';
 import {
   COLOR_BYS, MEMBERS, PRIORITIES, STATUSES,
-  doneAge, keyWithPrefix, localISO, memberById, parentOf, priorityLabel, taskFinder, visibleTo,
-  type ColorBy, type DomainColor, type DomainKey, type Member, type Priority, type Status, type Task,
+  doneAge, domainPrefix, involves, keyWithPrefix, levelOf, localISO, memberById, parentOf, priorityLabel, taskFinder, visibleTo,
+  type ColorBy, type DomainColor, type DomainKey, type Member, type Priority, type Status, type Task, type TaskLevel,
 } from './types';
 import {
   Avatar, DOMAIN_FILL, DomainChip, DueBadge, IconArrow, IconChevron, IconNav, IconPlus, IconSearch, Modal, NewMark, ThemeCycle, ThemeSwitch,
-  PRIORITY_STYLE, PageHead, ParentLine, PriorityDot, STATUS_STYLE, StatusPill, SubCount, TaskCard, TaskMarks, Toast,
+  PRIORITY_STYLE, PageHead, ParentLine, People, PriorityDot, STATUS_STYLE, StatusPill, SubCount, TaskCard, TaskMarks, Toast,
   tmBtn, tmBtnPrimary, tmCallout, tmCount, tmEditBtn, tmGhostBtn, tmIconBtnSm, tmInput, tmSelect, tmTab, tmTextBtn,
   useMediaQuery, type NavIcon,
 } from './ui';
@@ -26,6 +26,8 @@ import { NewTaskDialog, type Draft, type Extras, type Family } from './TaskPanel
 import Timeline, { useToday } from './Timeline';
 import Calendar from './Calendar';
 import Roadmap from './Roadmap';
+import { useSprintStore, sprintInScope } from './sprintStore';
+import { Backlog, SprintBar, type PlanEnv } from './Sprints';
 /* 위키 편집기(TipTap)는 크다 - 위키를 열 때만 받아 작업 보드의 첫 로딩을 가볍게 둔다 */
 const Docs = dynamic(() => import('./Docs'), {
   ssr: false,
@@ -125,8 +127,8 @@ type Section = 'tasks' | 'org' | 'schedule' | 'accounts' | 'drive' | 'builds' | 
 
 /** 보기 - hint 는 쪽 머리의 설명 줄에 나온다 */
 const VIEWS: { id: View; label: string; key: string; hint: string }[] = [
-  { id: 'backlog', label: '백로그', key: 'k', hint: '왼쪽은 아직 시작하지 않은 백로그, 오른쪽은 보드입니다. 카드를 보드로 끌거나 화살표를 누르면 보드 · 타임라인 · 캘린더에 나타납니다.' },
-  { id: 'board', label: '보드', key: 'b', hint: '카드를 끌어 다른 단계로 옮깁니다. 카드를 누르면 업무 페이지가 열립니다. 백로그에 둔 업무는 백로그 탭에 있습니다.' },
+  { id: 'backlog', label: '백로그', key: 'k', hint: '위는 스프린트, 아래는 백로그입니다. 스프린트를 만들어 업무를 끌어 넣고 시작하면 보드 탭에 그 업무만 보입니다.' },
+  { id: 'board', label: '보드', key: 'b', hint: '카드를 끌어 다른 단계로 옮깁니다. 카드를 누르면 업무 페이지가 열립니다. 진행 중인 스프린트가 있으면 그 업무만 보입니다.' },
   { id: 'list', label: '목록', key: 'l', hint: '열 이름을 누르면 그 순서로 줄을 세웁니다.' },
   { id: 'timeline', label: '타임라인', key: 't', hint: '시작일부터 마감일까지를 막대로 봅니다. 막대를 누르면 작업이 열립니다.' },
   { id: 'calendar', label: '캘린더', key: 'c', hint: '시작일부터 마감일까지 막대로 이어집니다. 빈 칸을 누르면 그날 마감인 작업을 만들고, 막대를 끌어 놓으면 기간째 옮깁니다.' },
@@ -158,7 +160,6 @@ const DONE_KEEP_DEFAULT: DoneKeep = 14;
 const isDoneKeep = (v: unknown): v is DoneKeep => DONE_KEEPS.some((k) => k.id === v);
 /** 보드의 칸 - 백로그는 백로그 탭에만 둔다 */
 const BOARD_STATUSES = STATUSES.filter((s) => s.id !== 'backlog');
-const BACKLOG_STATUS = STATUSES.find((s) => s.id === 'backlog') ?? STATUSES[0];
 
 /** 보고 화면의 '보고 단축키 S · W'를 끈 사람인가 - Reports.tsx 의 REPORT_KEYS_KEY 와 같은 이름(보고 코드를 첫 짐에 싣지 않으려고 따로 적는다) */
 function reportKeysOff(): boolean {
@@ -391,6 +392,8 @@ function Workspace({ account }: { account?: Account }) {
   const memoStore = useMemos({ onError: notify });
   const domainStore = useDomainList({ onError: notify });
   const domains = domainStore.domains;
+  /** 스프린트 - 백로그 탭에서 만들고 시작한다. 진행 중인 스프린트가 있으면 보드는 그 업무만 */
+  const sprintStore = useSprintStore({ onError: notify });
   const colorStore = useColorList({ onError: notify });
 
   const [section, setSectionNow] = useState<Section>('tasks');
@@ -449,7 +452,7 @@ function Workspace({ account }: { account?: Account }) {
      영역을 옮겨도 번호는 그대로이고 앞머리만 바뀐다 */
   const rekeyed = useRef(new WeakMap<Task, Task>());
   const tasksAll = useMemo(() => {
-    const prefix = new Map(domains.map((d) => [d.id, d.prefix]));
+    const prefix = new Map(domains.map((d) => [d.id, domainPrefix(d)]));
     const cache = rekeyed.current;
     return store.tasks.filter((t) => visibleTo(t, me)).map((t) => {
       const key = keyWithPrefix(t.key, prefix.get(t.domain));
@@ -766,8 +769,20 @@ function Workspace({ account }: { account?: Account }) {
     else if (b.right > r.right) row.scrollLeft += b.right - r.right;
   }, [view, section, store.ready]);
 
+  /* ── 스프린트 ── 영역 화면은 그 영역 것과 영역 없는 것, 그 밖의 화면은 모든 스프린트.
+     스프린트 표 · 칸(SQL)이 없으면 쓰지 않는다 */
+  const scopeDomain = scope.kind === 'domain' ? scope.id : null;
+  const sprintsOn = !!store.sprints && sprintStore.ready && !sprintStore.missing;
+  const scopeSprints = useMemo(
+    () => (sprintsOn ? sprintStore.sprints.filter((s) => sprintInScope(s, scopeDomain)) : []),
+    [sprintsOn, sprintStore.sprints, scopeDomain],
+  );
+  /** 진행 중인 스프린트 - 있으면 보드는 그 업무만 보인다 */
+  const activeSprints = useMemo(() => scopeSprints.filter((s) => s.state === 'active'), [scopeSprints]);
+
   /* ── 필터 ── */
   const { visible, doneHidden } = useMemo(() => {
+    const sprintIds = view === 'board' && activeSprints.length ? new Set(activeSprints.map((s) => s.id)) : null;
     const q = query.trim().toLowerCase();
     /* 완료 보관 기간은 보드 · 백로그 · 목록 · 타임라인에만 건다 - 캘린더 · 로드맵은 날짜로 지난 일을 보는 화면이라 그대로 둔다.
        찾는 중에는 오래된 완료 업무도 나온다 */
@@ -780,13 +795,16 @@ function Workspace({ account }: { account?: Account }) {
       .filter((t) => {
         // 백로그에 둔 업무는 백로그 탭과 목록에만 - 보드로 옮겨야 다른 보기에 나타난다
         if (t.status === 'backlog' && view !== 'backlog' && view !== 'list') return false;
+        // 진행 중인 스프린트가 있으면 보드에는 그 스프린트의 업무만
+        if (sprintIds && !sprintIds.has(t.sprintId ?? '')) return false;
         if (byId && parentOf(t, byId)) return false;
-        if (scope.kind === 'mine' && t.assignee !== me) return false;
+        // 내 작업 - 책임자이거나 담당자인 업무
+        if (scope.kind === 'mine' && !involves(t, me)) return false;
         if (scope.kind === 'domain' && t.domain !== scope.id) return false;
         if (priorityFilter !== 'all' && t.priority !== priorityFilter) return false;
         // '내 작업'에서는 담당자 걸러 보기를 쓰지 않는다(칸도 숨긴다)
         if (scope.kind !== 'mine' && assigneeFilter !== 'all'
-          && t.assignee !== (assigneeFilter === 'none' ? null : assigneeFilter)) return false;
+          && (assigneeFilter === 'none' ? !!t.assignee || !!t.assignees?.length : !involves(t, assigneeFilter))) return false;
         if (q) {
           const hay = `${t.key} ${t.title} ${t.description} ${t.labels.join(' ')}`.toLowerCase();
           if (!hay.includes(q)) return false;
@@ -798,7 +816,7 @@ function Workspace({ account }: { account?: Account }) {
       })
       .sort((a, b) => a.order - b.order);
     return { visible: list, doneHidden };
-  }, [tasksAll, scope, me, priorityFilter, assigneeFilter, doneKeep, view, query, topOnly, store.hierarchy]);
+  }, [tasksAll, scope, me, priorityFilter, assigneeFilter, doneKeep, view, query, topOnly, store.hierarchy, activeSprints]);
 
   /** 목록 보기 정렬 - 열 이름을 누르면 그 열 기준으로 선다 */
   const members = useMembers();
@@ -818,7 +836,7 @@ function Workspace({ account }: { account?: Account }) {
         case 'domain': return domainRank.get(t.domain) ?? domains.length;
         // 마감일 없는 것은 항상 뒤로. 같은 날은 시각 순, 시각 없는 것은 그날 끝으로
         case 'due': return t.due ? `${t.due} ${t.dueTime ?? '99:99'}` : '9999-12-31';
-        // 담당자 이름 순. 미배정 · 없어진 계정은 뒤로
+        // 책임자 이름 순. 없음 · 없어진 계정은 뒤로
         case 'assignee': return (t.assignee && members.find((m) => m.id === t.assignee)?.name) || '￿';
       }
     };
@@ -867,10 +885,12 @@ function Workspace({ account }: { account?: Account }) {
     return { byId, sub };
   }, [tasksAll, hierarchy]);
   const parentFor = (t: Task) => (hierarchy ? parentOf(t, kin.byId) : null);
+  /** 업무의 층(에픽 · 태스크 · 서브태스크) - 상위 업무 칸이 없는 DB 에서는 그리지 않는다 */
+  const levelFor = (t: Task): TaskLevel | null => (hierarchy ? levelOf(t, kin.byId, kin.sub.has(t.id)) : null);
   /** 목록 줄의 상위 업무 한 줄 · 하위 업무 진행 - 없으면 그리지 않는다 */
   const parentLine = (t: Task, className?: string) => {
     const p = parentFor(t);
-    return p ? <ParentLine parent={p} className={className} /> : null;
+    return p ? <ParentLine parent={p} level={levelFor(p) ?? 0} className={className} /> : null;
   };
   const subCount = (t: Task) => {
     const s = kin.sub.get(t.id);
@@ -882,7 +902,7 @@ function Workspace({ account }: { account?: Account }) {
   const counts = useMemo(() => {
     /* 왼쪽 메뉴의 숫자(모든 작업 · 내 작업 · 영역)는 기간이 지난 작업(마감일이 오늘보다 앞)을 빼고 센다. 오늘 마감은 센다 */
     const counted = (t: Task) => t.status !== 'done' && !(t.due && t.due < todayKey);
-    const mine = tasksAll.filter((t) => t.assignee === me && counted(t)).length;
+    const mine = tasksAll.filter((t) => involves(t, me) && counted(t)).length;
     const perDomain = new Map<DomainKey, number>();
     tasksAll.forEach((t) => {
       if (counted(t)) perDomain.set(t.domain, (perDomain.get(t.domain) ?? 0) + 1);
@@ -981,12 +1001,17 @@ function Workspace({ account }: { account?: Account }) {
     (card(refocus.id) ?? card(refocus.alt))?.focus();
   }, [refocus]);
 
+  /* 새 업무의 스프린트 - 백로그 탭의 스프린트 칸에서 만들면 그 스프린트, 진행 중인 스프린트 하나를 보는 보드에서 만들면
+     그 스프린트(아니면 만들자마자 보드에서 사라진다) */
+  const [creatingSprint, setCreatingSprint] = useState<string | null>(null);
+  const boardSprint = view === 'board' && activeSprints.length === 1 ? activeSprints[0].id : null;
   const handleCreate = useCallback((d: Draft) => {
-    const t = store.create({ ...d, owner: me });
+    const t = store.create({ ...d, owner: me, sprintId: creatingSprint ?? boardSprint });
     setCreating(null);
     setCreatingDue(null);
+    setCreatingSprint(null);
     setOpenId(t.id);
-  }, [store, me]);
+  }, [store, me, creatingSprint, boardSprint]);
 
   /** 캘린더에서 날짜를 눌러 만들 때 - 그 날을 마감일로 미리 채운다 */
   const createAt = useCallback((dueISO: string) => {
@@ -1286,13 +1311,12 @@ function Workspace({ account }: { account?: Account }) {
   const column = (s: (typeof STATUSES)[number], width: string) => {
     const items = byStatus[s.id];
     const active = dropAt?.status === s.id;
-    const backlog = s.id === 'backlog';
     return (
       <section key={s.id} aria-label={s.label}
         onDragOver={(e) => onColumnDragOver(e, s.id, null)}
         onDrop={(e) => onDrop(e, s.id, null)}
         className={`flex h-full min-h-0 shrink-0 flex-col rounded-tm border shadow-tm transition-colors duration-150 ${width} ${
-          active ? 'border-tm-blue bg-tm-tint' : backlog ? 'border-tm-line bg-tm-bg' : 'border-tm-line bg-tm-card'
+          active ? 'border-tm-blue bg-tm-tint' : 'border-tm-line bg-tm-card'
         }`}>
         <div className="flex flex-none items-center gap-2.5 py-3 pl-4 pr-2.5">
           <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${STATUS_STYLE[s.id].dot}`} aria-hidden />
@@ -1316,8 +1340,9 @@ function Workspace({ account }: { account?: Account }) {
                 <span className="pointer-events-none absolute -top-[7px] left-1 right-1 h-[3px] rounded-full bg-tm-blue" />
               )}
               <TaskCard task={t} dragging={dragId === t.id}
-                mine={t.assignee === me} unread={newTaskIds.has(t.id)}
+                mine={involves(t, me)} unread={newTaskIds.has(t.id)}
                 parent={parentFor(t)} sub={kin.sub.get(t.id)}
+                level={levelFor(t)} parentLevel={(() => { const p = parentFor(t); return p ? levelFor(p) ?? 0 : undefined; })()}
                 onMove={(st, keyboard) => {
                   store.move(t.id, st, null);
                   // 키보드로 옮겼으면 옮겨 간 카드에 초점을 다시 둔다 - 이어서 또 옮길 수 있게
@@ -1330,17 +1355,6 @@ function Workspace({ account }: { account?: Account }) {
                   setDragId(t.id);
                 }}
                 onDragEnd={() => { setDragId(null); setDropAt(null); }} />
-              {/* 백로그 카드는 끌지 않아도 단추 하나로 보드(할 일)에 올린다 */}
-              {backlog && (
-                <div className="mt-1 flex justify-end">
-                  <button type="button" onClick={() => store.move(t.id, 'todo', null)}
-                    aria-label={`${t.key} ${t.title} 보드의 할 일로 옮기기`}
-                    className="inline-flex min-h-[30px] items-center gap-1 rounded-md px-2 text-[12.5px] font-bold text-tm-blue transition-colors duration-150
-                               hover:bg-tm-tint [@media(pointer:coarse)]:min-h-10">
-                    보드로 옮기기 <IconArrow dir="right" size={13} />
-                  </button>
-                </div>
-              )}
             </div>
           ))}
 
@@ -1388,12 +1402,13 @@ function Workspace({ account }: { account?: Account }) {
     open: setOpenId,
     update: (id, patch) => store.update(id, patch),
     // 새 하위 업무는 상위 업무의 영역으로, 할 일 칸에. 페이지는 상위 업무에 그대로 둬 이어서 여러 개를 적게 한다
-    // 담당자는 상위 업무의 담당자를 그대로 물려받는다(업무 페이지에서 바꿀 수 있다)
+    // 책임자 · 담당자 · 스프린트는 상위 업무의 것을 그대로 물려받는다(업무 페이지에서 바꿀 수 있다)
     // 나만 보기 업무의 하위도 나만 보기(남에게 상위 없이 보이지 않게)
     create: (title) => {
       store.create({
         title, parentId: open.id, domain: open.domain, status: 'todo', owner: me, assignee: open.assignee ?? null,
-        ...(open.private ? { private: true, assignee: me } : {}),
+        assignees: open.assignees ?? [], sprintId: open.sprintId ?? null,
+        ...(open.private ? { private: true, assignee: me, assignees: [] } : {}),
       });
     },
   } : undefined;
@@ -1415,6 +1430,30 @@ function Workspace({ account }: { account?: Account }) {
       </div>
     );
   }
+
+  /* 백로그 탭 · 보드 위 스프린트 막대가 쓰는 것 */
+  const planEnv: PlanEnv = {
+    tasks: visible,
+    all: tasksAll,
+    sprints: scopeSprints,
+    store: sprintStore,
+    on: sprintsOn,
+    me,
+    admin: !account || account.me.isAdmin === true,
+    domain: scopeDomain,
+    prefix: scopeDomain ? domainPrefix(domains.find((d) => d.id === scopeDomain)) : undefined,
+    hierarchy,
+    unread: newTaskIds,
+    onOpen: setOpenId,
+    onUpdate: (id, patch) => store.update(id, patch),
+    onMove: (id, st) => store.move(id, st, null),
+    onAdd: (sprintId) => {
+      setCreatingDue(null);
+      setCreatingSprint(sprintId);
+      setCreating(sprintId ? 'todo' : 'backlog');
+    },
+    onNotice: (text) => setToast({ text, undo: false }),
+  };
 
   const page = (
     <div className={`grid h-[100dvh] grid-rows-[minmax(0,1fr)] overflow-hidden bg-tm-bg text-[15.5px] leading-[1.6] text-tm-ink
@@ -1635,7 +1674,7 @@ function Workspace({ account }: { account?: Account }) {
               /* 업무 페이지 - 목록 자리에 연다. 뒤로 가기 · Esc · 왼쪽 단추로 목록에 돌아온다 */
               <TaskPage task={open} tasks={tasksAll} backLabel={`${scopeTitle} · ${currentView.label}`}
                 knownLabels={knownLabels} unsaved={sync === 'error'}
-                family={family} extras={taskExtras} times={store.times}
+                family={family} extras={taskExtras} times={store.times} crew={!!store.crew}
                 onUpdate={(patch) => store.update(open.id, patch)}
                 onRemove={() => { store.remove(open.id); setOpenId(null); }}
                 onClose={() => setOpenId(null)}
@@ -1794,7 +1833,7 @@ function Workspace({ account }: { account?: Account }) {
 
                 {/* ── 타임라인 ── */}
                 {slot === 'timeline' && (
-                  <Timeline tasks={visible} onOpen={setOpenId} colorBy={colorBy} onColorBy={setColorBy} onEditColors={editColors} />
+                  <Timeline tasks={visible} onOpen={setOpenId} colorBy={colorBy} onColorBy={setColorBy} onEditColors={editColors} levelOf={levelFor} />
                 )}
 
                 {/* ── 캘린더 ── */}
@@ -1806,8 +1845,12 @@ function Workspace({ account }: { account?: Account }) {
                 {/* ── 로드맵 ── */}
                 {slot === 'roadmap' && <Roadmap tasks={visible} onOpen={setOpenId} />}
 
-                {/* ── 보드 · 백로그 - 걸러 보기에 맞는 것이 하나도 없으면 칸마다 '작업 추가'를 늘어놓지 않고 한 번만 알린다 ── */}
-                {(slot === 'board' || slot === 'backlog') && filtersOn && visible.length === 0 && (
+                {/* ── 보드 - 걸러 보기에 맞는 것이 하나도 없으면 칸마다 '작업 추가'를 늘어놓지 않고 한 번만 알린다.
+                       진행 중인 스프린트가 있으면 위에 그 스프린트 막대 ── */}
+                {slot === 'board' && activeSprints.length > 0 && (
+                  <SprintBar env={planEnv} active={activeSprints} onBacklog={() => setView('backlog')} />
+                )}
+                {slot === 'board' && filtersOn && visible.length === 0 && (
                   <div className="min-h-0 flex-1 overflow-auto rounded-tm border border-tm-line bg-tm-card shadow-tm">{emptyState}</div>
                 )}
                 {slot === 'board' && !(filtersOn && visible.length === 0) && (
@@ -1820,25 +1863,8 @@ function Workspace({ account }: { account?: Account }) {
                     </div>
                   </div>
                 )}
-                {/* 백로그 - 왼쪽 백로그, 오른쪽 보드. 보드 쪽으로 옮긴 업무부터 보드 · 타임라인 · 캘린더 · 로드맵에 나타난다 */}
-                {slot === 'backlog' && !(filtersOn && visible.length === 0) && (
-                  <div className="flex min-h-0 flex-1 gap-4 max-[900px]:flex-col max-[900px]:gap-3">
-                    <div className="flex min-h-0 w-[360px] flex-none flex-col max-[1180px]:w-[300px] max-[900px]:h-[46%] max-[900px]:w-full">
-                      {column(BACKLOG_STATUS, 'w-full')}
-                    </div>
-                    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                      <p className="mb-2 flex flex-none items-center gap-2 px-1 text-[13.5px] font-bold text-tm-sub">
-                        <IconArrow dir="right" size={15} />
-                        보드로 옮긴 업무부터 보드 · 타임라인 · 캘린더에 나타납니다
-                      </p>
-                      <div className="-mx-1 -mb-1 min-h-0 flex-1 overflow-x-auto overflow-y-hidden px-1 pb-1">
-                        <div className="flex h-full min-w-max items-stretch gap-3 min-[1600px]:min-w-0">
-                          {BOARD_STATUSES.map((s) => column(s, 'w-[232px] min-[1600px]:w-auto min-[1600px]:min-w-[180px] min-[1600px]:flex-1'))}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
+                {/* 백로그 - 위에 스프린트 칸, 아래에 백로그(Sprints.tsx) */}
+                {slot === 'backlog' && <Backlog env={planEnv} missing={!!isRemote && sprintStore.missing} />}
 
                 {/* ── 목록 ── */}
                 {slot === 'list' && (
@@ -1852,7 +1878,7 @@ function Workspace({ account }: { account?: Account }) {
                             ['priority', '우선순위', 'w-[110px]'],
                             ['domain', '영역', 'w-[132px]'],
                             ['due', '마감', 'w-[118px]'],
-                            ['assignee', '담당', 'w-[72px] text-center'],
+                            ['assignee', '책임 · 담당', 'w-[96px] text-center'],
                           ] as const).map(([by, label, cls]) => (
                             <th key={by}
                               className={`sticky top-0 z-10 bg-tm-bg px-4 py-3 font-bold shadow-[inset_0_-1px_0_rgb(var(--tm-line))] ${cls}`}
@@ -1907,7 +1933,7 @@ function Workspace({ account }: { account?: Account }) {
                               <DueBadge due={t.due} time={t.dueTime} done={t.status === 'done'} />
                             </td>
                             <td className="px-4 py-3.5 text-center">
-                              <span className="inline-flex"><Avatar id={t.assignee} size={28} /></span>
+                              <span className="inline-flex"><People task={t} size={28} max={3} /></span>
                             </td>
                           </tr>
                         ))}
@@ -1933,7 +1959,7 @@ function Workspace({ account }: { account?: Account }) {
                         <option value="priority:1">우선순위 높은 순</option>
                         <option value="title:1">제목 가나다순</option>
                         <option value="domain:1">영역 순</option>
-                        <option value="assignee:1">담당자 이름 순</option>
+                        <option value="assignee:1">책임자 이름 순</option>
                       </select>
                       <span className="flex-none text-[14px] font-semibold tabular-nums text-tm-sub">{visible.length}건</span>
                     </div>
@@ -1952,7 +1978,7 @@ function Workspace({ account }: { account?: Account }) {
                                   </span>
                                   {parentLine(t, 'mt-0.5')}
                                 </span>
-                                <Avatar id={t.assignee} size={28} />
+                                <People task={t} size={28} max={3} />
                               </span>
                               <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                                 <StatusPill s={t.status} />
@@ -2008,10 +2034,10 @@ function Workspace({ account }: { account?: Account }) {
 
       {creating && (
         <NewTaskDialog defaultStatus={creating} defaultDomain={newDomain} defaultAssignee={newAssignee}
-          defaultDue={creatingDue} knownLabels={knownLabels} extras={taskExtras} times={store.times}
+          defaultDue={creatingDue} knownLabels={knownLabels} extras={taskExtras} times={store.times} crew={!!store.crew}
           tasks={hierarchy ? tasksAll : undefined}
           onCreate={handleCreate}
-          onClose={() => { setCreating(null); setCreatingDue(null); }} />
+          onClose={() => { setCreating(null); setCreatingDue(null); setCreatingSprint(null); }} />
       )}
 
       {menu && (

@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  COLOR_BYS, STATUSES, statusLabel,
-  type ColorBy, type DomainColor, type DomainKey, type Priority, type Status, type Task, type TaskColor,
+  COLOR_BYS, DEPTH_LABEL, KEY_FALLBACK, STATUSES, peopleOf, statusLabel,
+  type ColorBy, type DomainColor, type DomainKey, type Priority, type Status, type Task, type TaskColor, type TaskLevel,
 } from './types';
 import { useMember } from './members';
 import { useDomain } from './domainStore';
@@ -241,6 +241,29 @@ export function IconSubtasks({ size = 14 }: { size?: number }) {
     </svg>
   );
 }
+/* 업무 층 아이콘 - 에픽(보라 · 번개) · 태스크(파랑 · 체크) · 서브태스크(청록 · 이어진 두 칸) */
+const LEVEL_STYLE = ['bg-tm-violet', 'bg-tm-blue', 'bg-tm-teal'] as const;
+export function LevelIcon({ level, size = 16, className = '' }: { level: TaskLevel; size?: number; className?: string }) {
+  const inner = Math.round(size * 0.78);
+  return (
+    <span role="img" aria-label={DEPTH_LABEL[level]} title={DEPTH_LABEL[level]}
+      className={`inline-grid flex-none place-items-center rounded-[4px] text-white ${LEVEL_STYLE[level]} ${className}`}
+      style={{ width: size, height: size }}>
+      <svg viewBox="0 0 16 16" width={inner} height={inner} aria-hidden fill="none" stroke="currentColor"
+        strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        {level === 0 && <path d="M9.3 1.8L4 9h3.6l-1 5.2L12 7H8.4z" fill="currentColor" strokeWidth={1} />}
+        {level === 1 && <path d="M3.8 8.4l2.7 2.7L12.3 5" />}
+        {level === 2 && (
+          <>
+            <rect x="2.6" y="2.6" width="5.6" height="5.6" rx="1.2" strokeWidth={1.7} />
+            <rect x="7.8" y="7.8" width="5.6" height="5.6" rx="1.2" strokeWidth={1.7} fill="currentColor" />
+          </>
+        )}
+      </svg>
+    </span>
+  );
+}
+
 /** 아직 안 본 변경 - 빨간 점(읽음 표시, reads.ts). 줄이 좁은 위키 트리에 쓴다 */
 export function NewDot({ title = '아직 안 본 변경', className = '' }: { title?: string; className?: string }) {
   return <span role="img" aria-label="새 소식" title={title} className={`inline-block h-2 w-2 flex-none rounded-full bg-tm-red-deep ${className}`} />;
@@ -522,6 +545,29 @@ export function Avatar({ id, size = 24 }: { id: string | null; size?: number }) 
     );
   }
   return <MemberAvatar id={m.id} initial={m.initial} photo={m.avatar} title={`${m.name} · ${m.role}`} size={size} />;
+}
+
+/** 책임자 · 담당자 아바타 줄 - 책임자가 맨 앞, 넘치면 +n. 아무도 없으면 빈 동그라미 */
+export function People({ task, size = 24, max = 3 }: { task: Pick<Task, 'assignee' | 'assignees'>; size?: number; max?: number }) {
+  const ids = peopleOf(task);
+  if (!ids.length) return <Avatar id={null} size={size} />;
+  const more = ids.length - max;
+  return (
+    <span className="inline-flex flex-none items-center">
+      {ids.slice(0, max).map((id, i) => (
+        <span key={id} className={`inline-flex rounded-full ring-2 ring-tm-card ${i ? '-ml-1.5' : ''}`}>
+          <Avatar id={id} size={size} />
+        </span>
+      ))}
+      {more > 0 && (
+        <span title={`그 밖의 담당자 ${more}명`}
+          className="-ml-1.5 inline-grid flex-none place-items-center rounded-full bg-tm-bg text-[11px] font-bold tabular-nums text-tm-sub ring-2 ring-tm-card"
+          style={{ width: size, height: size }}>
+          +{more}
+        </span>
+      )}
+    </span>
+  );
 }
 
 /**
@@ -920,7 +966,7 @@ export function Toast({
  * 메뉴는 body 에 띄워 버튼 자리에 맞춘다(아래가 모자라면 위로). 카드 안에 두면 아래 카드에
  * 덮이고 칸의 스크롤에 잘려, 아래쪽 항목을 누를 수 없었다.
  */
-function StatusMenu({ task, onMove }: { task: Task; onMove(s: Status, keyboard: boolean): void }) {
+export function StatusMenu({ task, onMove }: { task: Task; onMove(s: Status, keyboard: boolean): void }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement | null>(null);
@@ -1053,12 +1099,12 @@ export function SubCount({ done, total }: { done: number; total: number }) {
   );
 }
 
-/** 상위 업무 한 줄 - 보드 카드 · 목록의 제목 곁. 긴 제목은 한 줄로 자른다 */
-export function ParentLine({ parent, className = '' }: { parent: Task; className?: string }) {
+/** 상위 업무 한 줄 - 보드 카드 · 목록의 제목 곁. 긴 제목은 한 줄로 자른다. level 은 상위 업무의 층(에픽 · 태스크) */
+export function ParentLine({ parent, level = 0, className = '' }: { parent: Task; level?: TaskLevel; className?: string }) {
   return (
-    <span title={`상위 업무 ${parent.key} ${parent.title}`}
+    <span title={`${DEPTH_LABEL[level]} ${parent.key} ${parent.title}`}
       className={`flex min-w-0 items-center gap-1 text-[12.5px] font-semibold leading-[1.4] text-tm-sub ${className}`}>
-      <span className="flex-none">상위</span>
+      <LevelIcon level={level} size={14} />
       <span className="flex-none tabular-nums">{parent.key}</span>
       <span className="min-w-0 truncate">{parent.title}</span>
     </span>
@@ -1077,14 +1123,19 @@ interface CardProps {
   mine?: boolean;
   /** 상위 업무 - 있으면 제목 위에 한 줄 */
   parent?: Task | null;
+  /** 이 업무의 층 · 상위 업무의 층 - 주면 번호 앞에 아이콘 */
+  level?: TaskLevel | null;
+  parentLevel?: TaskLevel;
   /** 하위 업무 진행 - 있으면 마감 곁에 */
   sub?: { done: number; total: number } | null;
   /** 남이 만들거나 고친 뒤 아직 열어 보지 않은 내 작업 - 번호 곁에 빨간 점 */
   unread?: boolean;
 }
 
-export function TaskCard({ task, onOpen, onDragStart, onDragEnd, dragging, onMove, mine, parent, sub, unread }: CardProps) {
+export function TaskCard({ task, onOpen, onDragStart, onDragEnd, dragging, onMove, mine, parent, sub, unread, level, parentLevel }: CardProps) {
   const done = task.status === 'done';
+  /* 번호 앞머리가 영역 키워드(JM-123)면 영역은 번호로 알 수 있어 영역 알약을 또 달지 않는다 */
+  const keyed = !task.key.startsWith(`${KEY_FALLBACK}-`);
   const idx = STATUSES.findIndex((s) => s.id === task.status);
   const kin = `${unread ? ', 새 소식' : ''}${parent ? `, 상위 업무 ${parent.key}` : ''}${sub ? `, 하위 업무 ${sub.total}개 중 ${sub.done}개 완료` : ''}`;
   return (
@@ -1124,6 +1175,7 @@ export function TaskCard({ task, onOpen, onDragStart, onDragEnd, dragging, onMov
     >
       <div className="mb-1.5 flex items-center gap-2">
         <PriorityDot p={task.priority} />
+        {level != null && <LevelIcon level={level} size={16} />}
         <span className="whitespace-nowrap text-[13px] font-bold tabular-nums text-tm-sub">{task.key}</span>
         {unread && <NewMark />}
         <TaskMarks task={task} />
@@ -1131,7 +1183,7 @@ export function TaskCard({ task, onOpen, onDragStart, onDragEnd, dragging, onMov
         <StatusMenu task={task} onMove={onMove} />
       </div>
 
-      {parent && <ParentLine parent={parent} className="mb-1" />}
+      {parent && <ParentLine parent={parent} level={parentLevel} className="mb-1" />}
       <p
         className={`mb-3 text-[15.5px] font-bold leading-[1.45] [overflow-wrap:anywhere] ${
           done ? 'text-tm-sub line-through' : 'text-tm-ink'
@@ -1141,19 +1193,21 @@ export function TaskCard({ task, onOpen, onDragStart, onDragEnd, dragging, onMov
       </p>
 
       {/* 영역 알약을 맨 앞에 두고 라벨을 잇는다 - 좁은 칸에서도 번호 줄이 넘치지 않는다 */}
+      {(!keyed || task.labels.length > 0) && (
       <div className="mb-3 flex flex-wrap gap-1.5">
-        <DomainChip id={task.domain} short />
+        {!keyed && <DomainChip id={task.domain} short />}
         {task.labels.map((l) => (
           <span key={l} className="rounded-full bg-tm-bg px-2.5 py-[3px] text-[12.5px] font-semibold leading-[1.35] text-tm-sub">
             {l}
           </span>
         ))}
       </div>
+      )}
 
       <div className="flex min-h-[26px] items-center justify-between gap-2">
         <DueBadge due={task.due} time={task.dueTime} done={done} />
         {sub && <SubCount done={sub.done} total={sub.total} />}
-        <span className="ml-auto"><Avatar id={task.assignee} size={26} /></span>
+        <span className="ml-auto"><People task={task} size={26} /></span>
       </div>
     </article>
   );

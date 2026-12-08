@@ -159,7 +159,7 @@ export default function Roadmap({
         <select id="rm-group" value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)}
           className={tmSelect}>
           <option value="domain">영역별</option>
-          <option value="assignee">담당자별</option>
+          <option value="assignee">책임자별</option>
         </select>
         {hiddenDone > 0 && (
           <span className="ml-auto text-[13.5px] text-tm-sub">

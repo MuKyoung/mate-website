@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { localToday, type ColorBy, type Task } from './types';
+import { localToday, type ColorBy, type Task, type TaskLevel } from './types';
 import { useMembers } from './members';
 import { useDomains } from './domainStore';
 import { usePainter } from './colorStore';
 import {
-  Avatar, ColorByPicker, IconArrow, IconChevron, PAINT, PriorityDot, tmCount, tmGhostBtn, tmIconBtn, tmSelect, tmTab, useMediaQuery,
+  Avatar, ColorByPicker, IconArrow, IconChevron, LevelIcon, PAINT, PriorityDot, tmCount, tmGhostBtn, tmIconBtn, tmSelect, tmTab, useMediaQuery,
 } from './ui';
 
 const DAY = 86400000;
@@ -64,9 +64,11 @@ const MIN_COL = 36;
  * 막대는 고른 색 기준(사람 · 라벨 · 영역)의 색이고, 담당자 · 라벨이 없으면 흰 막대다.
  */
 export default function Timeline({
-  tasks, onOpen, colorBy, onColorBy, onEditColors,
+  tasks, onOpen, colorBy, onColorBy, onEditColors, levelOf,
 }: {
   tasks: Task[];
+  /** 업무의 층(에픽 · 태스크 · 서브태스크) - 주면 줄 앞에 아이콘 */
+  levelOf?(t: Task): TaskLevel | null;
   onOpen(id: string): void;
   colorBy: ColorBy;
   onColorBy(v: ColorBy): void;
@@ -237,7 +239,7 @@ export default function Timeline({
         <select id="tl-group" value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)}
           className={tmSelect}>
           <option value="domain">영역별</option>
-          <option value="assignee">담당자별</option>
+          <option value="assignee">책임자별</option>
         </select>
         <div role="group" aria-label="보이는 기간" className="flex items-center gap-1.5">
           {[4, 6, 10].map((w) => (
@@ -304,6 +306,7 @@ export default function Timeline({
                     <button type="button" onClick={() => onOpen(t.id)} title={t.title}
                       className="flex h-full min-w-0 flex-1 items-center gap-2 text-left">
                       <PriorityDot p={t.priority} />
+                      {(() => { const lv = levelOf?.(t); return lv != null ? <LevelIcon level={lv} size={15} /> : null; })()}
                       <span className={`truncate max-[640px]:text-[13.5px] ${kids > 0 ? 'text-[14.5px] font-bold' : depth > 0 ? 'text-[14px] font-medium' : 'text-[14.5px] font-semibold'} ${
                         t.status === 'done' ? 'text-tm-sub line-through' : 'text-tm-ink'}`}>
                         {t.title}

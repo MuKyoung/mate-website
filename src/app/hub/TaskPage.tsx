@@ -1,19 +1,21 @@
 'use client';
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import type { Editor } from '@tiptap/react';
 import DocEditor, { type WikiRefs } from './DocEditor';
+import { docToMd } from './docMarkdown';
 import { localUpload, teamFileUrl, uploadTeamFile } from './blogStore';
 import { isRemote } from './supabase';
 import {
   DEPTH_LABEL, TASK_DEPTH_MAX, ancestorsOf, depthOf, descendantIds, heightOf, localDay,
-  type Task,
+  type Task, type TaskLevel,
 } from './types';
 import { TaskRefs } from './TaskRefs';
 import { Fields, Subtasks, type Draft, type Extras, type Family } from './TaskPanel';
-import { useMember } from './members';
+import { useMember, useMembers } from './members';
 import {
-  Avatar, DomainChip, IconArrow, IconLock, PriorityDot, StatusPill, SubCount,
-  tmCard, tmFieldBase, tmGhostBtn, tmGhostDanger, tmLabel, useConfirm,
+  Avatar, DomainChip, IconArrow, IconLock, LevelIcon, PriorityDot, StatusPill, SubCount,
+  tmBtn, tmBtnPrimary, tmCard, tmFieldBase, tmGhostBtn, tmGhostDanger, tmLabel, useConfirm,
 } from './ui';
 
 /*
@@ -32,7 +34,7 @@ const fileUrl = isRemote ? teamFileUrl : passThrough;
 const sectionHead = 'mb-3 text-[15px] font-extrabold text-tm-deep';
 
 export default function TaskPage({
-  task, tasks, backLabel, knownLabels, unsaved, family, extras, times, onUpdate, onRemove, onClose, onOpenTask, onNewDoc,
+  task, tasks, backLabel, knownLabels, unsaved, family, extras, times, crew, onUpdate, onRemove, onClose, onOpenTask, onNewDoc,
 }: {
   task: Task;
   /** 내게 보이는 모든 작업 - 설명 안의 작업 번호 칩과 [[ 고르기 */
@@ -41,6 +43,8 @@ export default function TaskPage({
   backLabel: string;
   /** 마감 시각 칸을 보일까(그 칸이 있는 DB) */
   times?: boolean;
+  /** 담당자 여럿 칸을 보일까(그 칸이 있는 DB) */
+  crew?: boolean;
   /** 이미 쓰인 라벨 - 라벨 칸 추천 목록 */
   knownLabels?: string[];
   /** 서버에 아직 보내지 못한 변경이 있다 */
@@ -60,6 +64,7 @@ export default function TaskPage({
   const bodyRef = useRef<HTMLDivElement>(null);
   const [confirm, confirmNode] = useConfirm();
   const owner = useMember(task.assignee);
+  const members = useMembers();
   /* 확인 창이 떠 있는 동안의 Esc 는 확인 창 몫이다 */
   const asking = useRef(false);
   asking.current = confirmNode !== null;
@@ -79,9 +84,84 @@ export default function TaskPage({
   }, [all, byId, task.id, task.parentId]);
   const kids = all ? all.filter((t) => t.parentId === task.id && t.id !== task.id) : [];
   const kidDone = kids.filter((t) => t.status === 'done').length;
-  /** 몇째 층인가 - 줄기에 속한 업무(상위가 있거나 하위가 있는 것)에만 적는다 */
+  /** 몇째 층인가 - 줄기에 속한 업무(상위가 있거나 하위가 있는 것)는 에픽 · 태스크 · 서브태스크, 혼자인 업무는 태스크 */
   const depth = chain.length + 1;
-  const layer = family && (chain.length > 0 || kids.length > 0) ? DEPTH_LABEL[Math.min(depth, TASK_DEPTH_MAX) - 1] : null;
+  const level: TaskLevel | null = !family ? null
+    : chain.length > 0 || kids.length > 0 ? (Math.min(depth, TASK_DEPTH_MAX) - 1) as TaskLevel : 1;
+
+  /* ── 설명 - 읽기와 쓰기를 나눈다(2026-12-08). 읽을 때는 꾸민 그대로 보이고, '수정'을 눌러야 편집기가 열린다.
+     쓰는 동안의 글은 등록을 누를 때 저장한다. 등록 전에 다른 업무로 넘어가거나 목록으로 돌아가면 쓰던 글을 그대로 등록한다
+     (모르고 잃지 않게). 취소는 쓰던 글을 버린다 ── */
+  const [editing, setEditing] = useState(false);
+  /** 편집을 연 때의 설명 - 편집 중에는 이것을 편집기에 둬 다른 팀원의 저장이 쓰던 글을 덮지 않게 */
+  const [editBase, setEditBase] = useState(task.description);
+  /** 편집기가 내보낸 마지막 글 - 아직 등록 전 */
+  const pending = useRef<string | null>(null);
+  /** 편집 중인가 - 등록 · 취소 뒤 편집기가 닫히며 늦게 내보내는 글은 받지 않는다 */
+  const writing = useRef(false);
+  /** 편집기에서 무엇이든 고쳤는가 - 고치지 않았으면 등록 · 떠날 때 저장하지 않는다(정리만 된 글을 고친 것으로 보지 않게) */
+  const dirty = useRef(false);
+  const editorRef = useRef<Editor | null>(null);
+  /** 지금 편집기의 글 - 막 친 글(0.25초 안)까지 */
+  const currentDesc = () => {
+    const ed = editorRef.current;
+    if (ed && !ed.isDestroyed) {
+      try {
+        return docToMd(ed.getJSON());
+      } catch { /* 아래 값으로 */ }
+    }
+    return pending.current;
+  };
+  const startEdit = () => {
+    pending.current = null;
+    writing.current = true;
+    dirty.current = false;
+    setEditBase(task.description);
+    setEditing(true);
+  };
+  const saveDesc = () => {
+    const md = currentDesc();
+    if (dirty.current && md !== null && md !== task.description) onUpdate({ description: md });
+    pending.current = null;
+    writing.current = false;
+    dirty.current = false;
+    setEditing(false);
+  };
+  const cancelDesc = async () => {
+    const md = currentDesc();
+    if (dirty.current && md !== null && md !== editBase) {
+      const yes = await confirm({ title: '쓰던 설명을 버릴까요?', body: '등록하지 않은 내용이 지워지고 처음 설명으로 돌아갑니다.', ok: '버리기', cancel: '계속 쓰기', tone: 'danger' });
+      if (!yes) return;
+    }
+    pending.current = null;
+    writing.current = false;
+    dirty.current = false;
+    setEditing(false);
+  };
+  /* 다른 업무로 넘어가거나 페이지를 닫으면 등록하지 않은 글을 그 업무에 등록하고 편집을 닫는다 */
+  useEffect(() => {
+    const up = onUpdate;
+    const base = task.description;
+    return () => {
+      if (!writing.current || !dirty.current) return;
+      writing.current = false;
+      // 편집기는 이미 닫혔을 수 있다 - 그때는 마지막으로 내보낸 글
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      const ed = editorRef.current;
+      let md = pending.current;
+      if (ed && !ed.isDestroyed) {
+        try { md = docToMd(ed.getJSON()); } catch { /* pending 그대로 */ }
+      }
+      if (md !== null && md !== base) up({ description: md });
+      pending.current = null;
+    };
+    // 업무가 바뀔 때만 - 그 업무의 저장 함수를 들고 있는다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [task.id]);
+  useEffect(() => {
+    setEditing(false);
+    dirty.current = false;
+  }, [task.id]);
 
   /* 다른 작업으로 넘어가면 맨 위부터 보인다 */
   const shown = useRef(task.id);
@@ -170,6 +250,7 @@ export default function TaskPage({
     priority: task.priority,
     domain: task.domain,
     assignee: task.assignee,
+    assignees: task.assignees ?? [],
     start: task.start,
     due: task.due,
     dueTime: task.dueTime ?? null,
@@ -191,9 +272,10 @@ export default function TaskPage({
         <span className="text-[17px] font-extrabold tabular-nums text-tm-deep">{task.key}</span>
         <DomainChip id={task.domain} />
         <StatusPill s={task.status} />
-        {layer && (
-          <span className="rounded-full bg-tm-bg px-2.5 py-0.5 text-[12.5px] font-bold text-tm-sub ring-1 ring-inset ring-tm-line">
-            {layer} 업무
+        {level !== null && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-tm-bg py-0.5 pl-1 pr-2.5 text-[12.5px] font-bold text-tm-sub ring-1 ring-inset ring-tm-line">
+            <LevelIcon level={level} size={16} />
+            {DEPTH_LABEL[level]}
           </span>
         )}
         {task.private && (
@@ -210,8 +292,8 @@ export default function TaskPage({
           </button>
         )}
         <span className="ml-auto inline-flex items-center gap-2 text-[13px] font-semibold text-tm-sub max-[720px]:hidden">
-          <i className={`h-2 w-2 rounded-full ${unsaved ? 'bg-tm-red' : 'bg-tm-ok'}`} aria-hidden />
-          {unsaved ? '저장하지 못한 변경이 있습니다' : '고치면 바로 저장됩니다'}
+          <i className={`h-2 w-2 rounded-full ${unsaved ? 'bg-tm-red' : editing ? 'bg-tm-warn' : 'bg-tm-ok'}`} aria-hidden />
+          {unsaved ? '저장하지 못한 변경이 있습니다' : editing ? '설명은 등록을 눌러야 저장됩니다' : '고치면 바로 저장됩니다'}
         </span>
         <span className="flex flex-none items-center gap-2 max-[720px]:ml-auto">
           <button type="button" onClick={copyLink} className={tmGhostBtn}>링크 복사</button>
@@ -232,7 +314,8 @@ export default function TaskPage({
                       {i > 0 && <span aria-hidden className="text-tm-sub">›</span>}
                       <button type="button" onClick={() => family.open(p.id)}
                         className="max-w-full truncate rounded py-1 font-semibold text-tm-blue underline-offset-[3px] hover:underline">
-                        <span className="mr-1 font-bold text-tm-sub">{DEPTH_LABEL[Math.min(i, TASK_DEPTH_MAX - 1)]}</span>
+                        <LevelIcon level={Math.min(i, TASK_DEPTH_MAX - 1) as TaskLevel} size={15} className="mr-1 align-[-2px]" />
+                        <span className="sr-only">{DEPTH_LABEL[Math.min(i, TASK_DEPTH_MAX - 1)]} </span>
                         <span className="tabular-nums">{p.key}</span> {p.title || '제목 없음'}
                       </button>
                     </Fragment>
@@ -266,17 +349,51 @@ export default function TaskPage({
                 </p>
               )}
 
-              <h2 className={`${sectionHead} mt-5`}>설명</h2>
-              {/* 다른 작업으로 넘어가면 편집기를 새로 세운다 */}
-              <div className="min-h-[260px] rounded-tm-sm border border-tm-edge bg-tm-card px-6 py-5 focus-within:border-tm-blue max-[720px]:min-h-[180px] max-[720px]:px-3.5 max-[720px]:py-3.5">
-                <DocEditor key={task.id} body={task.description} editable refs={refs}
-                  onChange={(md) => onUpdate({ description: md })}
-                  upload={upload} allowData={!isRemote}
-                  onNotice={(text) => extras?.onNotice?.(text)} />
+              <div className="mt-5 mb-3 flex items-center gap-2">
+                <h2 className={`${sectionHead} !mb-0`}>설명</h2>
+                {editing ? (
+                  <span className="ml-auto flex flex-none items-center gap-2">
+                    <button type="button" onClick={() => void cancelDesc()} className={tmBtn}>취소</button>
+                    <button type="button" onClick={saveDesc} className={tmBtnPrimary} title="Ctrl+Enter">등록</button>
+                  </span>
+                ) : (
+                  <button type="button" onClick={startEdit} className={`${tmGhostBtn} ml-auto`}>
+                    {task.description.trim() ? '수정' : '설명 쓰기'}
+                  </button>
+                )}
               </div>
-              <p className="mt-2 text-[13px] leading-[1.6] text-tm-sub">
-                그림은 붙여 넣거나 끌어다 놓습니다. / 를 누르면 표 · 체크 목록 · 그림 같은 것을 넣는 메뉴가 열리고, [[ 를 치면 위키 문서나 다른 작업을 겁니다.
-              </p>
+              {editing ? (
+                <>
+                  {/* 쓰는 상태 - 파란 테두리 상자. Ctrl+Enter 로 등록 */}
+                  <div className="min-h-[260px] rounded-tm-sm border-2 border-tm-blue bg-tm-card px-6 py-5 max-[720px]:min-h-[180px] max-[720px]:px-3.5 max-[720px]:py-3.5"
+                    onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); saveDesc(); } }}>
+                    <DocEditor key={`${task.id}:edit`} body={editBase} editable refs={refs} autoFocus editorRef={editorRef}
+                      onChange={(md) => { if (writing.current) pending.current = md; }}
+                      onPending={(p) => { if (p) dirty.current = true; }}
+                      upload={upload} allowData={!isRemote}
+                      onNotice={(text) => extras?.onNotice?.(text)} />
+                  </div>
+                  <p className="mt-2 text-[13px] leading-[1.6] text-tm-sub">
+                    그림은 붙여 넣거나 끌어다 놓습니다. / 를 누르면 표 · 체크 목록 · 그림 같은 것을 넣는 메뉴가 열리고, [[ 를 치면 위키 문서나 다른 작업을 겁니다.
+                    다 쓰면 등록(Ctrl+Enter)을 누르세요.
+                  </p>
+                </>
+              ) : task.description.trim() ? (
+                /* 읽는 상태 - 테두리 없이 꾸민 그대로. 체크 목록은 여기서도 누를 수 있다 */
+                <div className="min-h-[60px] px-0.5">
+                  <DocEditor key={`${task.id}:view`} body={task.description} editable={false} checkable refs={refs}
+                    onChange={(md) => onUpdate({ description: md })}
+                    upload={upload} allowData={!isRemote}
+                    onNotice={(text) => extras?.onNotice?.(text)} />
+                </div>
+              ) : (
+                <button type="button" onClick={startEdit}
+                  className="flex w-full flex-col items-center gap-1 rounded-tm-sm border-2 border-dashed border-tm-edge/60 px-4 py-8 text-center
+                             transition-colors duration-150 hover:border-tm-blue hover:bg-tm-tint">
+                  <span className="text-[14.5px] font-bold text-tm-blue">설명 쓰기</span>
+                  <span className="text-[13px] text-tm-sub">배경, 완료 조건, 그림 · 표 · 체크 목록을 적습니다</span>
+                </button>
+              )}
             </section>
 
             {extras && (
@@ -307,14 +424,27 @@ export default function TaskPage({
             <p className={`${tmLabel} !mb-4 text-[15px] font-extrabold text-tm-deep`}>업무 정보</p>
             {/* 다른 작업으로 넘어가면 칸 상태(연 시간 칸 · 치던 라벨)를 새로 */}
             <Fields key={task.id} draft={draft} set={(p) => onUpdate(p as Partial<Task>)} knownLabels={knownLabels} parents={parents}
-              privacy={extras ? { me: extras.me, can: task.owner === extras.me } : undefined} times={times} />
+              privacy={extras ? { me: extras.me, can: task.owner === extras.me } : undefined} times={times} crew={crew} />
 
             <dl className="mt-6 grid grid-cols-[96px_minmax(0,1fr)] gap-x-4 gap-y-2.5 border-t border-tm-line pt-[18px] text-[14.5px] leading-[1.6]">
-              <dt className="font-bold text-tm-sub">담당</dt>
+              <dt className="font-bold text-tm-sub">책임자</dt>
               <dd className="flex min-w-0 items-center gap-2 text-tm-ink">
                 <Avatar id={task.assignee} size={22} />
-                {owner?.name ?? '미배정'}
+                {owner?.name ?? '없음'}
               </dd>
+              {crew && (
+                <>
+                  <dt className="font-bold text-tm-sub">담당자</dt>
+                  <dd className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-tm-ink">
+                    {(task.assignees ?? []).length ? (task.assignees ?? []).map((id) => (
+                      <span key={id} className="inline-flex items-center gap-1.5">
+                        <Avatar id={id} size={22} />
+                        {members.find((m) => m.id === id)?.name ?? '알 수 없는 팀원'}
+                      </span>
+                    )) : '없음'}
+                  </dd>
+                </>
+              )}
               <dt className="font-bold text-tm-sub">만든 날</dt>
               <dd className="tabular-nums text-tm-ink">{localDay(task.createdAt)}</dd>
               <dt className="font-bold text-tm-sub">마지막 수정</dt>

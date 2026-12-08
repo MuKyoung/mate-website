@@ -10,7 +10,7 @@ import { TaskTreeSelect } from './TaskTree';
 import { assignable, useMembers } from './members';
 import { useDomains } from './domainStore';
 import {
-  Avatar, IconClose, IconLock, Modal, STATUS_STYLE,
+  Avatar, IconClose, IconLock, LevelIcon, Modal, People, STATUS_STYLE,
   tmBtn, tmBtnPrimary, tmCallout, tmGhostBtn, tmIconBtnSm, tmInput, tmLabel, tmSelect, tmTab, tmTextarea,
   useConfirm, type Confirm,
 } from './ui';
@@ -23,7 +23,10 @@ interface Draft {
   status: Status;
   priority: Priority;
   domain: DomainKey;
+  /** 책임자 - 한 사람 */
   assignee: string | null;
+  /** 담당자 - 여럿 */
+  assignees: string[];
   start: string | null;
   due: string | null;
   /** 마감 시각 HH:MM - 없으면 그날 안 */
@@ -44,6 +47,7 @@ const emptyDraft = (status: Status, domain: DomainKey): Draft => ({
   priority: 'normal',
   domain,
   assignee: null,
+  assignees: [],
   start: null,
   due: null,
   dueTime: null,
@@ -80,9 +84,11 @@ export interface Family {
 const settled = (v: string) => v >= '1000';
 
 /** 세종 관리자 수정 창의 칸 배치 - 두 줄씩, 좁은 화면에서는 한 줄 */
-export function Fields({ draft, set, knownLabels = [], parents, privacy, times }: {
+export function Fields({ draft, set, knownLabels = [], parents, privacy, times, crew }: {
   draft: Draft;
   set: (p: Partial<Draft>) => void;
+  /** 담당자 여럿 칸 - 거짓이면(그 칸이 없는 DB) 책임자 한 사람만 고른다 */
+  crew?: boolean;
   /** 마감 시각 칸 - 거짓이면(그 칸이 없는 DB) 숨긴다 */
   times?: boolean;
   /** 다른 작업에 이미 쓰인 라벨 - 라벨 칸의 추천 목록 */
@@ -97,13 +103,17 @@ export function Fields({ draft, set, knownLabels = [], parents, privacy, times }
   const [timeOpen, setTimeOpen] = useState(false);
   /** 거꾸로 된 기간을 막으려고 옮긴 쪽 */
   const [moved, setMoved] = useState<'start' | 'due' | null>(null);
-  const people = assignable(useMembers(), draft.assignee);
+  const members = useMembers();
+  const people = assignable(members, draft.assignee);
+  /* 담당자 고르기 - 이미 고른 사람은 목록에서 빼고, 고른 사람은 칩으로 보인다(그사이 비활성이 된 사람도) */
+  const crewPick = assignable(members, null).filter((m) => !draft.assignees.includes(m.id));
+  const crewName = (id: string) => members.find((m) => m.id === id)?.name ?? '알 수 없는 팀원';
   const domains = useDomains();
   /* 개인 영역 - 그 영역의 작업은 늘 나만 보기(나만 보기 칸이 있는 DB 에서만). 남이 만든 작업은 개인 영역으로 옮기지 못한다 */
   const personal = !!privacy && domains.find((d) => d.id === draft.domain)?.personal === true;
   const setDomain = (id: DomainKey) => {
     const to = domains.find((d) => d.id === id);
-    set(privacy && to?.personal ? { domain: id, private: true, assignee: privacy.me } : { domain: id });
+    set(privacy && to?.personal ? { domain: id, private: true, assignee: privacy.me, assignees: [] } : { domain: id });
   };
   const listId = useId();
   const suggest = knownLabels.filter((l) => !draft.labels.includes(l));
@@ -153,7 +163,7 @@ export function Fields({ draft, set, knownLabels = [], parents, privacy, times }
             {([false, true] as const).map((v) => (
               <button key={String(v)} type="button"
                 disabled={(!privacy.can || (personal && !v)) && draft.private !== v}
-                onClick={() => set(v ? { private: true, assignee: privacy.me } : { private: false })}
+                onClick={() => set(v ? { private: true, assignee: privacy.me, assignees: [] } : { private: false })}
                 className={`${tmTab} inline-flex items-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-50`} aria-pressed={draft.private === v}>
                 {v && <IconLock />}
                 {v ? '나만 보기' : '팀 공개'}
@@ -195,14 +205,43 @@ export function Fields({ draft, set, knownLabels = [], parents, privacy, times }
         </select>
       </div>
       <div>
-        <label className={tmLabel} htmlFor="tm-assignee">담당</label>
-        {/* 나만 보기 작업은 남이 볼 수 없어 담당도 나 */}
+        <label className={tmLabel} htmlFor="tm-assignee">책임자</label>
+        {/* 나만 보기 작업은 남이 볼 수 없어 책임자도 나 */}
         <select id="tm-assignee" className={`${tmSelect} w-full`} disabled={draft.private}
           value={draft.assignee ?? ''} onChange={(e) => set({ assignee: e.target.value || null })}>
-          <option value="">미배정</option>
+          <option value="">없음</option>
           {people.map((m) => <option key={m.id} value={m.id}>{m.role ? `${m.name} · ${m.role}` : m.name}</option>)}
         </select>
       </div>
+
+      {/* 담당자 - 실제로 맡아 하는 사람들. 고른 사람은 칩(누르면 빠짐), 더하기는 고르기 칸 */}
+      {crew && (
+        <div className="col-span-full">
+          <label className={tmLabel} htmlFor="tm-crew">담당자</label>
+          {draft.assignees.length > 0 && (
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              {draft.assignees.map((id) => (
+                <button key={id} type="button" aria-label={`담당자에서 ${crewName(id)} 빼기`} disabled={draft.private}
+                  onClick={() => set({ assignees: draft.assignees.filter((x) => x !== id) })}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-tm-tint pl-1 pr-2.5 text-[13px] font-bold text-tm-deep
+                             transition-colors duration-150 hover:bg-tm-red-tint hover:text-tm-red-deep disabled:opacity-60 [@media(pointer:coarse)]:h-10">
+                  <Avatar id={id} size={24} />
+                  {crewName(id)}
+                  <IconClose size={13} />
+                </button>
+              ))}
+            </div>
+          )}
+          <select id="tm-crew" className={`${tmSelect} w-full`} disabled={draft.private || crewPick.length === 0}
+            value="" onChange={(e) => { if (e.target.value) set({ assignees: [...draft.assignees, e.target.value] }); }}>
+            <option value="">{crewPick.length ? '+ 담당자 더하기' : '모두 골랐습니다'}</option>
+            {crewPick.map((m) => <option key={m.id} value={m.id}>{m.role ? `${m.name} · ${m.role}` : m.name}</option>)}
+          </select>
+          <p className="mt-1.5 text-[13px] leading-[1.5] text-tm-sub">
+            {draft.private ? '나만 보기 업무는 나 혼자 맡습니다.' : '책임자는 한 사람, 담당자는 여럿 고를 수 있습니다. 둘 다 그 사람의 내 작업에 나옵니다.'}
+          </p>
+        </div>
+      )}
 
       <div>
         <label className={tmLabel} htmlFor="tm-start">시작일</label>
@@ -292,13 +331,15 @@ export function Fields({ draft, set, knownLabels = [], parents, privacy, times }
 /* ── 새 작업 ──────────────────────────────────────── */
 
 export function NewTaskDialog({
-  defaultStatus, defaultDomain, defaultAssignee = null, defaultDue, knownLabels, tasks, extras, times, onCreate, onClose,
+  defaultStatus, defaultDomain, defaultAssignee = null, defaultDue, knownLabels, tasks, extras, times, crew, onCreate, onClose,
 }: {
   /** 마감 시각 칸을 보일까(그 칸이 있는 DB) */
   times?: boolean;
+  /** 담당자 여럿 칸을 보일까(그 칸이 있는 DB) */
+  crew?: boolean;
   defaultStatus: Status;
   defaultDomain: DomainKey;
-  /** 담당 처음 값 - 보통 나, 담당자로 걸러 보는 중이면 그 사람 */
+  /** 책임자 처음 값 - 보통 나, 담당자로 걸러 보는 중이면 그 사람 */
   defaultAssignee?: string | null;
   /** 나만 보기 · 참고자료 - 주지 않으면 그 칸들을 숨긴다 */
   extras?: Extras;
@@ -314,10 +355,10 @@ export function NewTaskDialog({
   const domains = useDomains();
   const [draft, setDraft] = useState<Draft>(() => ({
     ...emptyDraft(defaultStatus, defaultDomain), assignee: defaultAssignee, due: defaultDue ?? null,
-    // 개인 영역에서 만들면 처음부터 나만 보기 · 담당 나
+    // 개인 영역에서 만들면 처음부터 나만 보기 · 책임자 나
     ...(extras && domains.find((d) => d.id === defaultDomain)?.personal ? { private: true, assignee: extras.me } : {}),
   }));
-  /* 상위 업무로 고를 수 있는 것 - 세 층(상위 · 중위 · 하위)까지라 맨 아래 층의 작업은 뺀다 */
+  /* 상위 업무로 고를 수 있는 것 - 세 층(에픽 · 태스크 · 서브태스크)까지라 맨 아래 층의 작업은 뺀다 */
   const parents = useMemo(() => {
     if (!tasks) return undefined;
     const byId = new Map(tasks.map((t) => [t.id, t]));
@@ -392,7 +433,7 @@ export function NewTaskDialog({
               onChange={(refs) => setDraft((d) => ({ ...d, refs }))} />
           )}
           <Fields draft={draft} set={(p) => setDraft((d) => ({ ...d, ...p }))} knownLabels={knownLabels} parents={parents}
-            privacy={extras ? { me: extras.me, can: true } : undefined} times={times} />
+            privacy={extras ? { me: extras.me, can: true } : undefined} times={times} crew={crew} />
         </form>
       </Modal>
       {confirmNode}
@@ -406,10 +447,12 @@ export function NewTaskDialog({
 
 export function Subtasks({ task, family, confirm }: { task: Task; family: Family; confirm: Confirm }) {
   const [title, setTitle] = useState('');
-  /* 세 층(상위 · 중위 · 하위)까지 - 맨 아래 층의 작업에는 하위 업무를 더 달지 않는다 */
+  /* 세 층(에픽 · 태스크 · 서브태스크)까지 - 서브태스크 아래로는 더 달지 않는다 */
   const depth = useMemo(() => depthOf(task, new Map(family.tasks.map((t) => [t.id, t]))), [family.tasks, task]);
   const full = depth >= TASK_DEPTH_MAX;
-  const kidLabel = `${DEPTH_LABEL[Math.min(depth, TASK_DEPTH_MAX - 1)]} 업무`;
+  /** 이 업무 아래에 다는 것의 층 - 에픽 아래는 태스크, 태스크 아래는 서브태스크 */
+  const kidLevel = Math.min(depth, TASK_DEPTH_MAX - 1) as 1 | 2;
+  const kidLabel = DEPTH_LABEL[kidLevel];
   const kids = useMemo(
     () => family.tasks
       .filter((t) => t.parentId === task.id && t.id !== task.id)
@@ -453,7 +496,10 @@ export function Subtasks({ task, family, confirm }: { task: Task; family: Family
   return (
     <section aria-labelledby="tm-sub-head">
       <div className="mb-2.5 flex items-center gap-2.5">
-        <h3 id="tm-sub-head" className="text-[14px] font-bold text-tm-ink">{full ? '하위 업무' : kidLabel}</h3>
+        <h3 id="tm-sub-head" className="inline-flex items-center gap-1.5 text-[14px] font-bold text-tm-ink">
+          {!full && <LevelIcon level={kidLevel} size={16} />}
+          {full ? '하위 업무' : kidLabel}
+        </h3>
         {kids.length > 0 && (
           <span className="text-[13px] font-semibold tabular-nums text-tm-sub">{kids.length}개 중 {done}개 완료</span>
         )}
@@ -478,6 +524,7 @@ export function Subtasks({ task, family, confirm }: { task: Task; family: Family
                   </label>
                   <button type="button" onClick={() => family.open(k.id)}
                     className="group/sub flex min-h-[44px] min-w-0 flex-1 items-center gap-2 text-left">
+                    <LevelIcon level={kidLevel} size={15} />
                     <span className="flex-none text-[13px] font-bold tabular-nums text-tm-sub">{k.key}</span>
                     <span className={`min-w-0 truncate text-[14.5px] font-semibold underline-offset-[3px] group-hover/sub:underline ${
                       fin ? 'text-tm-sub line-through' : 'text-tm-ink'}`}>
@@ -487,7 +534,7 @@ export function Subtasks({ task, family, confirm }: { task: Task; family: Family
                   <span className={`flex-none whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-bold max-[420px]:hidden ${STATUS_STYLE[k.status].pill}`}>
                     {statusLabel(k.status)}
                   </span>
-                  <Avatar id={k.assignee} size={22} />
+                  <People task={k} size={22} max={2} />
                   <button type="button" onClick={() => family.update(k.id, { parentId: null })}
                     aria-label={`${k.key} 하위 업무에서 빼기`} title="하위 업무에서 빼기" className={tmIconBtnSm}>
                     <IconClose size={15} />
@@ -518,7 +565,7 @@ export function Subtasks({ task, family, confirm }: { task: Task; family: Family
 
       {full ? (
         <p className="text-[13.5px] leading-[1.6] text-tm-sub">
-          업무는 상위 · 중위 · 하위 세 층까지 나눕니다. 이 업무는 맨 아래 층이라 그 아래로는 더 만들지 않습니다.
+          업무는 에픽 · 태스크 · 서브태스크 세 층까지 나눕니다. 서브태스크 아래로는 더 만들지 않습니다.
         </p>
       ) : (
       <div className="flex items-center gap-2">

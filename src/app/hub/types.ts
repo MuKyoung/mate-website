@@ -57,6 +57,17 @@ export const isKeyPrefix = (v: string) => new RegExp(`^[A-Z][A-Z0-9]{0,${KEY_PRE
 /** 친 글자를 키워드 꼴로 다듬는다 */
 export const cleanKeyPrefix = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^[0-9]+/, '').slice(0, KEY_PREFIX_MAX);
 
+/**
+ * 영역의 업무 키워드 - 정해 둔 키워드, 없으면 짧은 이름이 키워드 꼴(JM · RA 처럼 영문 대문자)일 때 그것.
+ * 둘 다 아니면 undefined(→ MATE). 짧은 이름으로 JM 을 적어 둔 영역은 키워드 칸 SQL 전에도 JM-123 으로 보인다
+ */
+export function domainPrefix(d: Pick<Domain, 'prefix' | 'short'> | undefined): string | undefined {
+  if (!d) return undefined;
+  if (d.prefix && isKeyPrefix(d.prefix)) return d.prefix;
+  const s = d.short.trim();
+  return isKeyPrefix(s) ? s : undefined;
+}
+
 /** 번호의 앞머리를 영역 키워드로 바꾼다 - 'MATE-123' + 'JM' → 'JM-123'. 저장 중인 새 작업('MATE-…')도 같다 */
 export function keyWithPrefix(key: string, prefix: string | undefined): string {
   const p = prefix && isKeyPrefix(prefix) ? prefix : KEY_FALLBACK;
@@ -110,8 +121,18 @@ export interface Task {
   status: Status;
   priority: Priority;
   domain: DomainKey;
-  /** Member.id - 미배정이면 null */
+  /** 책임자(Member.id) - 업무 하나에 한 사람. 없으면 null. DB 칸 이름은 예전 그대로 assignee */
   assignee: string | null;
+  /**
+   * 담당자(Member.id) - 실제로 맡아 하는 사람들, 여럿일 수 있다. 책임자가 들어 있을 수도 있다.
+   * 예전 저장본 · 칸이 없는 DB 에서는 비어 있다(그때는 책임자만 있다)
+   */
+  assignees?: string[];
+  /**
+   * 스프린트(Sprint.id) - 백로그 탭에서 스프린트 칸에 넣은 업무. 없으면 백로그.
+   * 끝난 · 지운 스프린트를 가리키면 화면은 백로그로 본다. 예전 저장본 · 칸이 없는 DB 에서는 비어 있다
+   */
+  sprintId?: string | null;
   /** YYYY-MM-DD, 없으면 null - 타임라인 막대의 시작 */
   start: string | null;
   /** YYYY-MM-DD, 없으면 null */
@@ -195,6 +216,14 @@ export function cleanRefs(raw: unknown): TaskRef[] {
 /** 이 사람에게 보이는 작업인가 - 나만 보기 작업은 만든 사람에게만. 서버(RLS)도 막지만 브라우저 저장 모드 · 늦게 온 알림에도 지킨다 */
 export const visibleTo = (t: Task, me: string) => !t.private || t.owner === me;
 
+/** 이 사람이 맡은 업무인가 - 책임자이거나 담당자 중 하나 */
+export const involves = (t: Pick<Task, 'assignee' | 'assignees'>, id: string | null) =>
+  !!id && (t.assignee === id || !!t.assignees?.includes(id));
+
+/** 책임자 다음에 담당자 - 같은 사람은 한 번만(아바타 줄) */
+export const peopleOf = (t: Pick<Task, 'assignee' | 'assignees'>): string[] =>
+  Array.from(new Set([...(t.assignee ? [t.assignee] : []), ...(t.assignees ?? [])]));
+
 /* ── 상위 · 하위 업무 ── 고리(서로가 서로의 상위)는 화면과 DB(tm_tasks_guard)가 막지만, 두 사람이 동시에 고치면
    생길 수 있어 위아래로 따라갈 때는 늘 지나온 작업을 센다 */
 
@@ -234,11 +263,23 @@ export function descendantIds(id: string, tasks: readonly Task[]): Set<string> {
   return out;
 }
 
-/* ── 업무 층 ── 상위 · 중위 · 하위 세 층까지. 화면이 넘치는 잇기를 막고 DB(tm_tasks_guard)가 다시 막는다.
-   그 전에 더 깊이 이어 둔 것은 그대로 보인다 */
+/* ── 업무 층 ── 에픽 · 태스크 · 서브태스크 세 층까지(2026-12-08, 예전 이름 상위 · 중위 · 하위).
+   화면이 넘치는 잇기를 막고 DB(tm_tasks_guard)가 다시 막는다. 그 전에 더 깊이 이어 둔 것은 그대로 보인다 */
 
 export const TASK_DEPTH_MAX = 3;
-export const DEPTH_LABEL = ['상위', '중위', '하위'] as const;
+export const DEPTH_LABEL = ['에픽', '태스크', '서브태스크'] as const;
+/** 0 에픽 · 1 태스크 · 2 서브태스크 */
+export type TaskLevel = 0 | 1 | 2;
+
+/**
+ * 업무의 층 - 줄기에 속한 업무(상위나 하위가 있는 것)는 몇째 층인가로 정하고, 혼자인 업무는 태스크다.
+ * 그래서 하위 업무를 단 맨 위 업무가 에픽, 그 아래가 태스크, 또 그 아래가 서브태스크
+ */
+export function levelOf(t: Task, byId: ReadonlyMap<string, Task>, hasKids: boolean): TaskLevel {
+  const up = ancestorsOf(t, byId).length;
+  if (up === 0 && !hasKids) return 1;
+  return Math.min(up, TASK_DEPTH_MAX - 1) as TaskLevel;
+}
 
 /** 이 작업의 층 - 맨 위 업무가 1 */
 export function depthOf(t: Task, byId: ReadonlyMap<string, Task>): number {

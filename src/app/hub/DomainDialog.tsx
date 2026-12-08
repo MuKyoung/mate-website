@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { DOMAIN_COLORS, KEY_FALLBACK, KEY_PREFIX_MAX, cleanKeyPrefix, type Domain, type DomainKey, type Task } from './types';
+import { DOMAIN_COLORS, KEY_FALLBACK, KEY_PREFIX_MAX, cleanKeyPrefix, domainPrefix, type Domain, type DomainKey, type Task } from './types';
 import { defaultDomain, leastUsedColor, reorder, type DomainStore } from './domainStore';
 import {
   Chip, DOMAIN_FILL, DOMAIN_STYLE, IconArrow, IconLock, IconPlus, Modal, useConfirm,
@@ -201,7 +201,7 @@ export function DomainDialog({
                   {extras && (
                     <div className="w-[120px] flex-none max-[480px]:flex-[1_1_120px]">
                       <label className={small} htmlFor={`${uid}-${d.id}-prefix`}>업무 키워드</label>
-                      <CommitInput id={`${uid}-${d.id}-prefix`} value={d.prefix ?? ''} max={KEY_PREFIX_MAX} placeholder={KEY_FALLBACK}
+                      <CommitInput id={`${uid}-${d.id}-prefix`} value={d.prefix ?? ''} max={KEY_PREFIX_MAX} placeholder={domainPrefix({ prefix: '', short: d.short }) ?? KEY_FALLBACK}
                         clean={cleanKeyPrefix}
                         check={(v) => (v && domains.some((o) => o.id !== d.id && (o.prefix ?? '') === v) ? '다른 영역이 쓰는 키워드입니다' : null)}
                         onSave={(v) => onUpdate(d.id, { prefix: v })} />

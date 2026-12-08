@@ -166,7 +166,7 @@ export function useUnread(me: string, kind: ReadKind): UnreadTest {
  * 브라우저 저장 모드의 손대지 않은 예시(열 때마다 지금 시각으로 다시 만든다)는 뺀다
  */
 export function freshTasks(tasks: Task[], me: string, unread: UnreadTest): Task[] {
-  return tasks.filter((t) => t.assignee === me && t.status !== 'done' && !isUntouchedSample(t)
+  return tasks.filter((t) => (t.assignee === me || !!t.assignees?.includes(me)) && t.status !== 'done' && !isUntouchedSample(t)
     && !(t.owner === me && t.createdAt === t.updatedAt) && unread(t.id, t.updatedAt));
 }
 

@@ -585,6 +585,8 @@ export function useRowSync<T extends Entity, R extends Entity>(opt: SyncOptions<
 }
 
 const noop = () => {};
+/** 되돌리기 비교 - 담당자 목록처럼 배열인 칸은 내용으로 */
+const same = (a: unknown, b: unknown) => (Array.isArray(a) && Array.isArray(b) ? a.join() === b.join() : a === b);
 const keyNum = (key: string) => {
   const n = Number(key.split('-')[1]);
   return Number.isFinite(n) ? n : undefined;
@@ -598,6 +600,10 @@ const parentProbe = () => [sb().from('tm_tasks').select('parent_id').limit(1)];
 const extrasProbe = () => [sb().from('tm_tasks').select('private,refs').limit(1)];
 /** 마감 시각 칸(SQL 의 tm_tasks.due_time) */
 const timeProbe = () => [sb().from('tm_tasks').select('due_time').limit(1)];
+/** 담당자 여럿 칸(SQL 의 tm_tasks.assignees) */
+const crewProbe = () => [sb().from('tm_tasks').select('assignees').limit(1)];
+/** 스프린트(SQL 의 tm_sprints · tm_tasks.sprint_id) */
+const sprintProbe = () => [sb().from('tm_tasks').select('sprint_id').limit(1), sb().from('tm_sprints').select('id').limit(1)];
 
 /** 새 줄로 넣는 작업 - 상위 업무가 없으면 그 칸을 빼고 보낸다. 상위 업무 SQL 을 아직 돌리지 않은 DB 에서도 만들어지게.
     나만 보기 · 참고자료도 처음 값(공개 · 없음)이면 뺀다 */
@@ -607,6 +613,8 @@ const insertRow = (t: Task): Partial<TaskRow> => {
   if (!row.private) delete row.private;
   if (!t.refs?.length) delete row.refs;
   if (!row.due_time) delete row.due_time;
+  if (!row.assignees?.length) delete row.assignees;
+  if (!row.sprint_id) delete row.sprint_id;
   return row;
 };
 
@@ -615,6 +623,8 @@ export function useRemoteTaskStore(opts: StoreOptions = {}): Store {
   const hierarchy = useTablesExist(parentProbe) === true;
   const extras = useTablesExist(extrasProbe) === true;
   const times = useTablesExist(timeProbe) === true;
+  const crew = useTablesExist(crewProbe) === true;
+  const sprints = useTablesExist(sprintProbe) === true;
   const { items, ready, sync, loadError, deleted, eng } = useRowSync<Task, TaskRow>({
     table: 'tm_tasks', fromRow: taskFromRow, toRow: taskToRow, onError: opts.onError,
     texts: {
@@ -667,18 +677,23 @@ export function useRemoteTaskStore(opts: StoreOptions = {}): Store {
       // 서버는 created_by 를 auth.uid() 로 채운다 - 받기 전에도 내 나만 보기 작업이 보이게 미리 적는다
       owner: input.owner ?? null,
       refs: input.refs ?? [],
+      // 담당자 여럿 · 스프린트는 그 칸이 있는 DB 에서만
+      assignees: crew ? input.assignees ?? [] : [],
+      sprintId: sprints ? input.sprintId ?? null : null,
       order: top,
       createdAt: now,
       updatedAt: now,
     };
     eng.create(task, { id: task.id, ...insertRow(task) });
     return task;
-  }, [eng, times]);
+  }, [eng, times, crew, sprints]);
 
   const update = useCallback<Store['update']>((id, given, undoLabel) => {
     // 마감 시각 칸이 없는 DB(SQL 전)에는 보내지 않는다 - 모르는 칸이 섞이면 그 저장이 통째로 실패한다
     const patch = { ...given };
     if (!times) delete patch.dueTime;
+    if (!crew) delete patch.assignees;
+    if (!sprints) delete patch.sprintId;
     if (!Object.keys(patch).length) return;
     const was = undoLabel ? eng.items.find((t) => t.id === id) : undefined;
     if (undoLabel && was) {
@@ -687,13 +702,13 @@ export function useRemoteTaskStore(opts: StoreOptions = {}): Store {
       push(undoLabel, () => {
         // 그사이 다른 사람이 그 칸을 또 바꿨거나 지웠으면 되돌리지 않는다
         const cur = eng.items.find((t) => t.id === id);
-        if (!cur || keys.some((k) => cur[k] !== patch[k])) return false;
+        if (!cur || keys.some((k) => !same(cur[k], patch[k]))) return false;
         eng.patch(id, { ...back, updatedAt: new Date().toISOString() }, true);
         return true;
       });
     }
     eng.patch(id, { ...patch, updatedAt: new Date().toISOString() });
-  }, [eng, push, times]);
+  }, [eng, push, times, crew, sprints]);
 
   const remove = useCallback<Store['remove']>((id) => {
     const gone = eng.items.find((t) => t.id === id);
@@ -755,7 +770,7 @@ export function useRemoteTaskStore(opts: StoreOptions = {}): Store {
   return {
     tasks: items, ready, persistent: true, sync, loadError, deletedElsewhere: deleted,
     create, update, remove, move, flush, reload,
-    reset: noop, clearSamples: noop, hierarchy, extras, times,
+    reset: noop, clearSamples: noop, hierarchy, extras, times, crew, sprints,
     undoLabel: undoState.label, undoSeq: undoState.seq, undo, dropUndo,
   };
 }

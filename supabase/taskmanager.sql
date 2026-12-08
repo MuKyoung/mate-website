@@ -518,7 +518,7 @@ begin
       select max(n) into below from down;
     end if;
     if above + below > 3 then
-      raise exception '업무는 상위 · 중위 · 하위 세 층까지만 이을 수 있습니다';
+      raise exception '업무는 에픽 · 태스크 · 서브태스크 세 층까지만 이을 수 있습니다';
     end if;
   end if;
   return new;
@@ -3040,6 +3040,108 @@ do $$
 begin
   begin
     alter publication supabase_realtime add table public.tm_events;
+  exception when duplicate_object then null;
+  end;
+end;
+$$;
+
+-- ── 책임자 · 담당자 (2026-12-08) ──────────────────────────────
+-- 업무마다 책임자 한 사람(예전부터 있던 assignee 칸)과 담당자 여럿(assignees). 담당자에 책임자가 들어 있어도 된다.
+-- '내 작업'은 책임자이거나 담당자인 업무. 칸만 더하고 기존 업무는 건드리지 않는다(수정 시각이 바뀌면 완료 보관 기간이 다시 세어진다).
+-- 이 블록만 따로 실행해도 된다. 여러 번 실행해도 된다.
+alter table public.tm_tasks add column if not exists assignees uuid[] not null default '{}';
+alter table public.tm_tasks drop constraint if exists tm_tasks_assignees_check;
+alter table public.tm_tasks add constraint tm_tasks_assignees_check check (cardinality(assignees) <= 30);
+create index if not exists tm_tasks_assignees_idx on public.tm_tasks using gin (assignees);
+
+-- ── 스프린트 (2026-12-08) ─────────────────────────────────────
+-- Hub 백로그 탭. 스프린트를 만들고(이름 · 기간 · 시작 · 종료 날짜 · 목표) 할 업무를 넣은 뒤 시작한다.
+-- 진행 중인 스프린트가 있으면 보드 탭은 그 스프린트의 업무만 보인다. 업무는 tm_tasks.sprint_id 로 스프린트를 가리킨다
+-- (외래 키는 두지 않는다 - 지운 스프린트를 가리키는 업무는 화면이 백로그로 본다).
+-- 영역 하나에 진행 중인 스프린트는 하나(영역 없는 스프린트도 하나). 승인된 팀원은 모두 만들고 고친다. 지우기는 만든 사람과 관리자.
+-- 이 블록만 따로 실행해도 된다. 여러 번 실행해도 된다.
+create table if not exists public.tm_sprints (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(btrim(name)) between 1 and 60),
+  goal text not null default '' check (char_length(goal) <= 1000),
+  domain text references public.tm_domains (id) on delete set null,                -- 그 영역 화면에서 만든 스프린트. 비우면 모든 영역
+  start_date date not null default current_date,
+  end_date date not null default current_date,                                      -- 종료 날도 스프린트 안
+  state text not null default 'planned' check (state in ('planned', 'active', 'closed')),
+  sort double precision not null default 0,
+  author uuid default auth.uid() references public.tm_members (id) on delete set null,
+  started_at timestamptz,
+  closed_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint tm_sprints_range check (end_date >= start_date)
+);
+
+create index if not exists tm_sprints_domain_idx on public.tm_sprints (domain);
+create index if not exists tm_sprints_author_idx on public.tm_sprints (author);
+create unique index if not exists tm_sprints_one_active on public.tm_sprints ((coalesce(domain, ''))) where state = 'active';
+
+alter table public.tm_tasks add column if not exists sprint_id uuid;
+create index if not exists tm_tasks_sprint_id_idx on public.tm_tasks (sprint_id);
+
+-- 스프린트 규칙 - 만든 사람 · 만든 시각은 바꾸지 못하고, 수정 시각은 DB 가 적는다
+create or replace function public.tm_sprints_guard()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    if auth.uid() is not null then
+      new.author := auth.uid();
+      new.created_at := now();
+    end if;
+    new.updated_at := new.created_at;
+    return new;
+  end if;
+  if pg_trigger_depth() > 1 then
+    return new;
+  end if;
+  if auth.uid() is not null and (new.id, new.author, new.created_at) is distinct from (old.id, old.author, old.created_at) then
+    raise exception '바꿀 수 없는 칸입니다';
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+create or replace trigger tm_sprints_guard before insert or update on public.tm_sprints
+  for each row execute function public.tm_sprints_guard();
+
+alter table public.tm_sprints enable row level security;
+
+drop policy if exists tm_sprints_read on public.tm_sprints;
+create policy tm_sprints_read on public.tm_sprints
+  for select to authenticated using ((select public.tm_is_member()));
+drop policy if exists tm_sprints_add on public.tm_sprints;
+create policy tm_sprints_add on public.tm_sprints
+  for insert to authenticated with check ((select public.tm_is_member()));
+drop policy if exists tm_sprints_edit on public.tm_sprints;
+create policy tm_sprints_edit on public.tm_sprints
+  for update to authenticated
+  using ((select public.tm_is_member()))
+  with check ((select public.tm_is_member()));
+drop policy if exists tm_sprints_remove on public.tm_sprints;
+create policy tm_sprints_remove on public.tm_sprints
+  for delete to authenticated
+  using ((select public.tm_is_member()) and (author = (select auth.uid()) or (select public.tm_is_admin())));
+
+revoke all on public.tm_sprints from anon, authenticated;
+grant select, insert (id, name, goal, domain, start_date, end_date, state, sort, started_at, closed_at),
+  update (name, goal, domain, start_date, end_date, state, sort, started_at, closed_at), delete
+  on public.tm_sprints to authenticated;
+revoke execute on function public.tm_sprints_guard() from public, anon, authenticated;
+
+-- 실시간 - 다른 사람이 만들고 시작한 스프린트가 새로고침 없이 보이게
+do $$
+begin
+  begin
+    alter publication supabase_realtime add table public.tm_sprints;
   exception when duplicate_object then null;
   end;
 end;

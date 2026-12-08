@@ -160,6 +160,10 @@ export interface Store {
   extras?: boolean;
   /** 마감 시각을 쓸 수 있는가 - Supabase 에 그 칸(SQL)이 아직 없으면 거짓이라 화면이 시간 칸을 숨긴다 */
   times?: boolean;
+  /** 담당자를 여럿 둘 수 있는가 - 칸(SQL)이 없으면 거짓이라 책임자 한 사람만 고른다 */
+  crew?: boolean;
+  /** 스프린트를 쓸 수 있는가 - 표 · 칸(SQL)이 없으면 거짓이라 백로그 탭이 스프린트 칸을 숨긴다 */
+  sprints?: boolean;
 }
 
 /** _opts 는 Supabase 저장소와 같은 모양으로 부르기 위한 자리 - 브라우저 모드에서는 실패할 일이 없다 */
@@ -241,6 +245,8 @@ export function useTaskStore(_opts?: StoreOptions): Store {
         private: input.private ?? false,
         owner: input.owner ?? null,
         refs: input.refs ?? [],
+        assignees: input.assignees ?? [],
+        sprintId: input.sprintId ?? null,
         order: 0, // 새 작업은 해당 칼럼 맨 위로
         createdAt: now,
         updatedAt: now,
@@ -264,7 +270,7 @@ export function useTaskStore(_opts?: StoreOptions): Store {
       push(undoLabel, (cur) => {
         const t = cur.find((x) => x.id === id);
         // 그사이 다른 탭에서 그 칸을 또 바꿨거나 지웠으면 되돌리지 않는다
-        if (!t || keys.some((k) => t[k] !== patch[k])) return null;
+        if (!t || keys.some((k) => (Array.isArray(t[k]) && Array.isArray(patch[k]) ? String(t[k]) !== String(patch[k]) : t[k] !== patch[k]))) return null;
         // 바꾼 뒤 고친 것이 없으면 수정 시각도 되돌린다 - 손대지 않은 예시는 예시로 남는다
         const updatedAt = t.updatedAt === now ? was.updatedAt : t.updatedAt;
         return cur.map((x) => (x.id === id ? { ...x, ...back, updatedAt } : x));
@@ -376,5 +382,7 @@ export function useTaskStore(_opts?: StoreOptions): Store {
     hierarchy: true,
     extras: true,
     times: true,
+    crew: true,
+    sprints: true,
   };
 }

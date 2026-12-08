@@ -84,6 +84,9 @@ export interface TaskRow {
   private?: boolean;
   refs?: unknown;
   created_by?: string | null;
+  /** 담당자 여럿 · 스프린트 - SQL 로 뒤에 더한 칸이라 아직 없는 DB 에서는 오지 않는다 */
+  assignees?: string[] | null;
+  sprint_id?: string | null;
   sort: number;
   created_at: string;
   updated_at: string;
@@ -200,6 +203,8 @@ export function taskFromRow(r: TaskRow): Task {
     private: r.private ?? false,
     owner: r.created_by ?? null,
     refs: cleanRefs(r.refs),
+    assignees: r.assignees ?? [],
+    sprintId: r.sprint_id ?? null,
     order: r.sort,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
@@ -224,6 +229,8 @@ export function taskToRow(p: Partial<Task>): Partial<TaskRow> {
   // 만든 사람(created_by)은 DB 가 정한다(auth.uid()) - 보내지 않는다
   if (p.private !== undefined) r.private = p.private;
   if (p.refs !== undefined) r.refs = p.refs;
+  if (p.assignees !== undefined) r.assignees = p.assignees;
+  if (p.sprintId !== undefined) r.sprint_id = p.sprintId;
   if (p.order !== undefined) r.sort = p.order;
   return r;
 }
