@@ -1,0 +1,156 @@
+{
+ "version": 1,
+ "updatedAt": "2026-12-08T18:00:07.846Z",
+ "items": [
+  {
+   "id": "nbabec62046a1",
+   "date": "2026-12-09",
+   "collectedAt": "2026-12-08T18:00:07.846Z",
+   "publishedAt": "2026-12-08",
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "unity2d",
+    "web"
+   ],
+   "platform": "web",
+   "source": "Google 공식 블로그",
+   "title": "구글 Nano Banana 3 공개, 투명 배경 · 레이어 나누기 되는 이미지 모델",
+   "summary": "구글이 새 이미지 모델 Nano Banana 3 를 내놨다. 배경이 투명한 그림을 바로 만들고, 한 장의 그림을 배경 · 물체 · 글자 레이어로 나누며 가려졌던 부분도 채워 준다. hex 색값으로 색을 바꾸고 글꼴 이름으로 글자 모양을 고칠 수 있고, 1K · 2K 로 만든 뒤 8K 까지 키울 수 있다. Gemini 앱, Google AI Studio, Gemini API(유료 등급) 등에 들어간다.",
+   "use": "유니티 2D UI 아이콘 · 스티커 · 스프라이트 초안을 투명 PNG 로 바로 뽑거나, 웹 배너 그림을 레이어로 나눠 고칠 때",
+   "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/nano-banana-3",
+   "importance": 3
+  },
+  {
+   "id": "nd8ec65140fd3",
+   "date": "2026-12-09",
+   "collectedAt": "2026-12-08T18:00:07.846Z",
+   "publishedAt": "2026-12-05",
+   "kind": "skill",
+   "claude": true,
+   "topics": [
+    "unity2d",
+    "game"
+   ],
+   "platform": "github",
+   "source": "0x0funky/agent-sprite-forge (GitHub)",
+   "title": "Agent Sprite Forge v0.7.0, AI 그림을 진짜 픽셀 아트 스프라이트로",
+   "summary": "프롬프트로 2D 스프라이트 시트 · 맵 · 투명 PNG 프레임 · GIF 를 만드는 에이전트 스킬의 새 판이다. Claude Code(플러그인) · Codex · Grok 에 이어 Antigravity 에서도 돈다. v0.7 은 AI 그림을 실제 픽셀 격자로 옮기는 과정을 다듬어, 같은 디자인으로 v0.6 과 비교했을 때 작은 얼굴 · 눈이 살아 있고 대기 동작의 흔들림이 줄었으며 계획한 크기를 지킨다고 밝혔다.",
+   "use": "유니티 2D 픽셀 캐릭터의 대기 · 공격 애니메이션 스프라이트 시트(PNG 아틀라스) 초안을 만들 때",
+   "url": "https://github.com/0x0funky/agent-sprite-forge/releases/tag/v0.7.0",
+   "importance": 3
+  },
+  {
+   "id": "nc5474945890a",
+   "date": "2026-12-09",
+   "collectedAt": "2026-12-08T18:00:07.846Z",
+   "publishedAt": "2026-12-08",
+   "kind": "skill",
+   "claude": true,
+   "topics": [
+    "unity3d",
+    "game"
+   ],
+   "platform": "github",
+   "source": "EL4CTEO/blender-skills (GitHub)",
+   "title": "블렌더 에이전트 스킬 blender-skills v1.4.3, claude.ai 플러그인 등록 문제 해결",
+   "summary": "모델링 · UV · 텍스처 · 베이크 · 리깅 · 애니메이션 · 내보내기 · 검수까지 실제 블렌더에서 시험한 스킬 28개를 Claude Code · Codex · Gemini CLI 등에 붙이는 모음이다. v1.4.3 에서 claude.ai 마켓플레이스 검증 실패가 고쳐졌고, LOD 처럼 숨긴 오브젝트도 내보내기에 들어가며, AO 베이크가 검게 나오던 문제와 LOD 만들기 방식(planar · unsubdiv)이 보강됐다. Claude Code 에서는 /plugin marketplace add EL4CTEO/blender-skills 로 설치한다.",
+   "use": "유니티로 넘길 3D 소품의 LOD · 맵 베이크 · 내보내기 · 납품 검수를 블렌더에서 자동으로 돌릴 때",
+   "url": "https://github.com/EL4CTEO/blender-skills/releases/tag/v1.4.3",
+   "importance": 2
+  },
+  {
+   "id": "n82fab596804e",
+   "date": "2026-12-09",
+   "collectedAt": "2026-12-08T18:00:07.846Z",
+   "publishedAt": "2026-12-03",
+   "kind": "tool",
+   "claude": false,
+   "topics": [
+    "unity3d",
+    "game"
+   ],
+   "platform": "github",
+   "source": "Bingeljell/image-to-3dlab (GitHub)",
+   "title": "AssetFurnace 0.7.0, 사진 네 장으로 만드는 로컬 이미지→3D 파이프라인",
+   "summary": "글 한 줄이나 그림 한 장으로 텍스처 · 뼈대 · 동작까지 붙은 3D 게임 캐릭터(GLB)를 내 PC(애플 실리콘 · NVIDIA)에서 만드는 오픈소스 도구(Apache-2.0)다. 0.7.0 에서는 앞 · 옆 · 뒤 그림 네 장으로 모델을 만들 수 있고(명령줄), 모델이 원본 그림을 GLB 안에 품으며, 모델이 그림 윤곽을 벗어난 곳을 알려 주는 검사가 생겼다. Claude Code 등 MCP 클라이언트가 직접 부릴 수 있다.",
+   "use": "유니티 3D 캐릭터 · 동물 시안을 콘셉트 그림에서 빠르게 뽑아 리깅된 GLB 로 받아 볼 때",
+   "url": "https://github.com/Bingeljell/image-to-3dlab/releases/tag/v0.7.0",
+   "importance": 2
+  },
+  {
+   "id": "n9a576dbdffe3",
+   "date": "2026-12-09",
+   "collectedAt": "2026-12-08T18:00:07.846Z",
+   "publishedAt": "2026-12-03",
+   "kind": "skill",
+   "claude": true,
+   "topics": [
+    "game",
+    "unity2d",
+    "unity3d"
+   ],
+   "platform": "web",
+   "source": "Unity CLI 릴리스 노트",
+   "title": "Unity CLI 1.3.0, UI 만들기 · 씬 조명 에이전트 스킬 추가",
+   "summary": "유니티 공식 CLI 가 에이전트 스킬을 늘렸다. unity skill install 이 create-ui · light-scene · instrument-game-telemetry · transform-cli 스킬을 새로 깔고, 예전 ui 계열 스킬은 create-ui 로 합쳐졌으며 일부 스킬 이름이 바뀌었다. unity skill list 는 깔린 스킬이 최신인지 뒤처졌는지 보여 준다.",
+   "use": "Claude Code 로 유니티 UI 화면 · 씬 조명을 잡게 할 때, 깔린 유니티 스킬이 최신인지 점검할 때",
+   "url": "https://docs.unity.com/en-us/unity-cli/release-notes/2026/december",
+   "importance": 2
+  },
+  {
+   "id": "n7a705a0dfd10",
+   "date": "2026-12-09",
+   "collectedAt": "2026-12-08T18:00:07.846Z",
+   "publishedAt": "2026-12-08",
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "video"
+   ],
+   "platform": "x",
+   "source": "@AlibabaGroup",
+   "title": "알리바바 영상 모델 HappyWan 공개, 한 번에 45초 생성",
+   "summary": "알리바바가 새 영상 생성 모델 HappyWan 을 내놨다. 한 번에 45초 길이 영상을 만들고, 최대 70개의 참고 자료를 넣을 수 있으며, 프레임 단위 편집과 여러 언어를 지원한다고 밝혔다. 알리바바 클라우드 Model Studio 에서 API 로도 쓸 수 있다.",
+   "use": "게임 트레일러 · 홍보 영상의 긴 컷 시안을 참고 그림 여러 장으로 일관되게 뽑아 볼 때",
+   "url": "https://x.com/AlibabaGroup/status/2129976124898005053",
+   "importance": 2
+  },
+  {
+   "id": "n0efb5d25a0de",
+   "date": "2026-12-09",
+   "collectedAt": "2026-12-08T18:00:07.846Z",
+   "publishedAt": "2026-12-05",
+   "kind": "tool",
+   "claude": true,
+   "topics": [
+    "game",
+    "web"
+   ],
+   "platform": "github",
+   "source": "anthropics/claude-code 릴리스",
+   "title": "Claude Code 2.1.337, git 주소로 플러그인 바로 설치 · 스킬 백그라운드 실행",
+   "summary": "터미널에서 /plugin install 뒤에 git@ · https:// · owner/repo 주소를 붙이면 플러그인을 설치해 바로 쓸 수 있게 됐다. 데스크톱 · 클라우드 · Remote Control 세션에서는 실행 중인 스킬을 '백그라운드로 실행'할 수 있고, 스킬 앞머리에 background: false 를 두면 대화 안에 남는다.",
+   "use": "깃허브에 올라온 게임 · 3D 스킬 플러그인을 마켓 등록 없이 주소만으로 깔아 볼 때",
+   "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.337",
+   "importance": 1
+  }
+ ],
+ "runs": [
+  {
+   "date": "2026-12-09",
+   "at": "2026-12-08T18:00:07.846Z",
+   "added": 7,
+   "searched": [
+    "x",
+    "threads",
+    "instagram",
+    "facebook",
+    "youtube",
+    "github",
+    "web"
+   ],
+   "note": "이미지 모델 Nano Banana 3, 2D 스프라이트 · 블렌더 스킬, 이미지→3D 도구, 유니티 CLI 스킬, 영상 모델 HappyWan"
+  }
+ ]
+}
