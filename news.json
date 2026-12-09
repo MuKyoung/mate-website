@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updatedAt": "2026-12-09T06:33:30.142Z",
+ "updatedAt": "2026-12-09T06:58:26.370Z",
  "items": [
   {
    "id": "nbabec62046a1",
@@ -41,6 +41,34 @@
    "url": "https://github.com/0x0funky/agent-sprite-forge/releases/tag/v0.7.0",
    "importance": 3,
    "image": null
+  },
+  {
+   "id": "n59acc262ad1a",
+   "date": "2026-12-09",
+   "collectedAt": "2026-12-09T06:58:26.370Z",
+   "publishedAt": "2026-12-04",
+   "kind": "tool",
+   "claude": false,
+   "topics": [
+    "video",
+    "unity3d",
+    "unity2d"
+   ],
+   "platform": "web",
+   "source": "ComfyUI 공식 블로그",
+   "title": "Comfy Agent가 로컬 ComfyUI Desktop에 들어옴, 커스텀 노드도 직접 짜 줌",
+   "cover": "말로 시키면 ComfyUI 워크플로 완성",
+   "summary": "ComfyUI 팀이 Comfy Agent를 로컬 ComfyUI Desktop에서도 쓸 수 있게 했습니다. 말로 설명하면 워크플로를 만들어 돌려 주고, 없는 커스텀 노드는 직접 작성해 설치하며, 내 GPU와 설치된 모델에 맞춰 구성합니다. 에이전트의 언어 모델은 Comfy를 거쳐 API로 돌아가서 대화에는 크레딧이 듭니다.",
+   "cards": [
+    "클라우드에서만 되던 Comfy Agent가 이제 내 PC의 ComfyUI Desktop에서도 돌아갑니다. 내 GPU, 내 모델, 내 커스텀 노드를 그대로 씁니다.",
+    "원하는 걸 말하면 캔버스에 워크플로를 짜고 실행까지 해 줍니다. 없는 노드는 직접 써서 설치하고 그래프에 연결해 줍니다(로컬 전용).",
+    "GPU · VRAM과 설치된 모델을 읽고 사양에 맞춰 짭니다. 빠진 모델은 이름을 알려 주고 받을지 묻습니다. 스킬로 작업 방식을 가르칠 수도 있습니다.",
+    "Desktop을 최신으로 올리고 오른쪽 위 버튼을 누르면 됩니다. 실행은 무료지만 에이전트와 대화하면 Comfy 크레딧이 듭니다."
+   ],
+   "use": "영상 · 이미지 · 3D 생성 워크플로를 처음부터 짜기 번거로울 때 초안 만들기",
+   "url": "https://blog.comfy.org/p/comfy-agent-is-now-available-in-desktop",
+   "image": "https://substackcdn.com/image/fetch/$s_!YNmN!,w_1200,h_675,c_fill,f_jpg,q_auto:good,fl_progressive:steep,g_auto/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fd830e0e8-e706-404f-af9f-829287aeb974_1920x1080.png",
+   "importance": 2
   },
   {
    "id": "n47eb280b894b",
@@ -256,6 +284,31 @@
    "image": null
   },
   {
+   "id": "n80c02e175ca4",
+   "date": "2026-12-09",
+   "collectedAt": "2026-12-09T06:58:26.370Z",
+   "publishedAt": "2026-12-02",
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "video"
+   ],
+   "platform": "web",
+   "source": "Lakonik (Hugging Face)",
+   "title": "pi-H3 1.5, MiniMax H3 영상을 2~4단계로 뽑는 어댑터의 안정화 판",
+   "cover": "2~4스텝 영상 생성, 덜 흔들리게",
+   "summary": "pi-H3 1.5는 MiniMax H3 영상 모델을 2단계나 4단계로 빠르게 돌리는 어댑터의 새 판입니다. 이미지→영상 결과가 입력 이미지에서 덜 벗어나고 깜빡임이 줄었습니다. 허깅페이스에 공개됐고 Diffusers와 ComfyUI에서 쓸 수 있습니다.",
+   "cards": [
+    "MiniMax H3 영상을 2~4단계 만에 만드는 pi-H3가 1.5로 올라갔습니다. 소리가 맞춰진 영상을 빠르게 뽑는 용도입니다.",
+    "이번 판은 이미지→영상에서 첫 장면에서 덜 벗어나고, 깜빡임도 조금 줄였습니다.",
+    "Diffusers와 ComfyUI에서 쓸 수 있습니다. 짧거나 대충 쓴 프롬프트에는 약해서 MiniMax H3 프롬프트 형식대로 자세히 쓰는 게 좋습니다."
+   ],
+   "use": "게임 트레일러 · 홍보 영상용 짧은 클립을 이미지 한 장에서 빠르게 뽑아 볼 때",
+   "url": "https://huggingface.co/Lakonik/pi-H3",
+   "image": null,
+   "importance": 1
+  },
+  {
    "id": "n9b0bea9a8f22",
    "date": "2026-12-09",
    "collectedAt": "2026-12-09T06:33:30.142Z",
@@ -375,6 +428,21 @@
   }
  ],
  "runs": [
+  {
+   "date": "2026-12-09",
+   "at": "2026-12-09T06:58:26.370Z",
+   "added": 2,
+   "searched": [
+    "x",
+    "threads",
+    "instagram",
+    "facebook",
+    "youtube",
+    "github",
+    "web"
+   ],
+   "note": "오늘 새로 올릴 만한 건 2건(Comfy Agent 로컬판, pi-H3 1.5)뿐. 검색 횟수 한도에 걸려 약 28번에서 멈췄고, 인스타 · 페이스북은 두 번씩 못 채움. 그 밖에 찾은 건 이미 알렸거나 7일이 지났음."
+  },
   {
    "date": "2026-12-09",
    "at": "2026-12-09T06:33:30.142Z",
