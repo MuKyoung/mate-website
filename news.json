@@ -19,7 +19,8 @@
    "summary": "구글이 새 이미지 모델 Nano Banana 3 를 내놨다. 배경이 투명한 그림을 바로 만들고, 한 장의 그림을 배경 · 물체 · 글자 레이어로 나누며 가려졌던 부분도 채워 준다. hex 색값으로 색을 바꾸고 글꼴 이름으로 글자 모양을 고칠 수 있고, 1K · 2K 로 만든 뒤 8K 까지 키울 수 있다. Gemini 앱, Google AI Studio, Gemini API(유료 등급) 등에 들어간다.",
    "use": "유니티 2D UI 아이콘 · 스티커 · 스프라이트 초안을 투명 PNG 로 바로 뽑거나, 웹 배너 그림을 레이어로 나눠 고칠 때",
    "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/nano-banana-3",
-   "importance": 3
+   "importance": 3,
+   "image": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/nano-banana__blog-header__light__16-9.width-1300.png"
   },
   {
    "id": "nd8ec65140fd3",
@@ -38,7 +39,8 @@
    "summary": "프롬프트로 2D 스프라이트 시트 · 맵 · 투명 PNG 프레임 · GIF 를 만드는 에이전트 스킬의 새 판이다. Claude Code(플러그인) · Codex · Grok 에 이어 Antigravity 에서도 돈다. v0.7 은 AI 그림을 실제 픽셀 격자로 옮기는 과정을 다듬어, 같은 디자인으로 v0.6 과 비교했을 때 작은 얼굴 · 눈이 살아 있고 대기 동작의 흔들림이 줄었으며 계획한 크기를 지킨다고 밝혔다.",
    "use": "유니티 2D 픽셀 캐릭터의 대기 · 공격 애니메이션 스프라이트 시트(PNG 아틀라스) 초안을 만들 때",
    "url": "https://github.com/0x0funky/agent-sprite-forge/releases/tag/v0.7.0",
-   "importance": 3
+   "importance": 3,
+   "image": null
   },
   {
    "id": "n47eb280b894b",
@@ -56,7 +58,8 @@
    "summary": "Tripo AI가 H 시리즈의 새 3D 생성 모델 H3.5를 공식 발표했습니다. 참고 이미지의 형태를 그대로 살려 3D 에셋으로 만드는 데 초점을 둔 모델로, 11월 25일 Tripo Studio에서 먼저 미리 공개됐습니다. 며칠 안에 나올 정식 버전에는 더 깔끔하고 이음새 없는 텍스처 생성, 다듬어진 리토폴로지, 고폴리 메시의 일부만 다시 만드는 기능이 함께 들어갑니다.",
    "use": "유니티 3D 소품 · 캐릭터 컨셉 이미지를 3D 메시 초안으로 바꾸고, 망가진 부분만 다시 생성할 때",
    "url": "https://prnewswire.com/news-releases/tripo-ai-introduces-h3-5--a-print-ready-true-fidelity-frontier-3d-native-foundation-model-302958826.html",
-   "importance": 2
+   "importance": 2,
+   "image": "https://mmx.prnewswire.com/media/MS2048479/Tripo-H3-5.jpg?id=OA3116797&p=facebook"
   },
   {
    "id": "n58019c7e2bac",
@@ -74,7 +77,8 @@
    "summary": "캔바가 플랫폼 기능 전체를 오가며 디자인을 만드는 새 AI 비서 Cora를 내놓았습니다. 포스터, 웹사이트, 프레젠테이션, 차트 등을 만들 수 있고, 캔바가 직접 만든 이미지 생성 · 디자인 편집 모델 위에서 돌아갑니다. 예전처럼 기능마다 에이전트를 따로 두지 않고 하나가 도구를 조율하며, 디자인 가이드를 더 잘 지킨다고 캔바는 설명합니다.",
    "use": "랜딩페이지 · 홍보 포스터 시안을 말로 빠르게 뽑아 보고 비교할 때",
    "url": "https://techcrunch.com/2026/12/08/canva-launches-cora-a-new-ai-assistant-after-layoffs-and-slowing-growth",
-   "importance": 2
+   "importance": 2,
+   "image": "https://techcrunch.com/wp-content/uploads/2026/12/Cora.jpeg?resize=1200,675"
   },
   {
    "id": "ne193c1cb3707",
@@ -92,7 +96,8 @@
    "summary": "RD-Flow-64는 2억 7천만 파라미터 크기의 작은 픽셀 아트 이미지 생성 모델입니다. cocktail peanut이 이 모델로 Pixelgen을 만들었는데, 무한 캔버스 아무 곳이나 누르고 원하는 것을 적으면 몇 초 만에 픽셀 아트가 나옵니다. Pinokio에서 한 번 눌러 설치할 수 있습니다.",
    "use": "유니티 2D 픽셀 아트 소품 · 아이콘 · 타일 시안을 빠르게 뽑아 볼 때",
    "url": "https://x.com/cocktailpeanut/status/2129258404740751792",
-   "importance": 2
+   "importance": 2,
+   "image": null
   },
   {
    "id": "n1334d0a43c32",
@@ -110,7 +115,8 @@
    "summary": "유니티가 브라우저에서 만들고 싶은 게임을 말로 설명하면 AI 에이전트가 실제로 플레이할 수 있는 게임으로 만들어 주는 Unity Spark 클로즈드 베타를 열었습니다. 웹 에디터에서 세부를 고칠 수 있고, 유니티 에셋 스토어와 바로 연결되어 캐릭터 · 환경 · 이펙트 · 사운드 에셋을 쓸 수 있습니다. 만든 게임은 공개하거나 공유할 수 있습니다.",
    "use": "게임 아이디어를 엔진을 열지 않고 빠르게 프로토타입으로 확인해 볼 때",
    "url": "https://invenglobal.com/articles/29428/unity-spark-launches-closed-beta-for-ai-game-creation",
-   "importance": 2
+   "importance": 2,
+   "image": "https://static.invenglobal.com/upload/image/2026/12/03/i1796258527566649.png"
   },
   {
    "id": "n95b286696466",
@@ -128,7 +134,8 @@
    "summary": "Claude Design이 이제 Claude 앱 안에서 바로 쓰이도록 옮겨졌습니다. 따로 있던 claude.ai/design 사이트는 12월 14일에 닫히므로 그 전에 프로젝트를 옮기거나 내려받아야 합니다.",
    "use": "웹 디자인 시안 작업을 Claude Design에서 해 왔다면 14일 전에 프로젝트 옮기기",
    "url": "https://claude.com/changelog/claude-design-has-moved-into-claude",
-   "importance": 2
+   "importance": 2,
+   "image": "https://assets.claude.com/9cfc58267afe74d7d9bf7e44fc39433085670985.png?rect=0%2C72%2C3840%2C2016&w=2400&h=1260&fit=crop"
   },
   {
    "id": "n7bcc8d9db07b",
@@ -146,7 +153,8 @@
    "summary": "Prama LLC가 같은 가중치로 사진과 영상 배경을 지우고 진짜 알파 채널을 돌려주는 BEN3를 공개했습니다. 영상 클립을 한 번에 투명 VP9 WebM으로 바꾸고 오디오도 다시 붙여 줍니다. 공개 가중치는 데모보다 결과가 조금 떨어질 수 있고, 안에 든 DINOv3 인코더 라이선스는 상업적으로 쓰기 전에 확인해야 합니다.",
    "use": "영상 합성 · 모션그래픽용 인물 누끼나 게임 홍보 영상 소스 만들 때",
    "url": "https://huggingface.co/PramaLLC/BEN3",
-   "importance": 2
+   "importance": 2,
+   "image": null
   },
   {
    "id": "nffc88fe1f90a",
@@ -164,7 +172,8 @@
    "summary": "엔비디아 연구팀의 160억 파라미터 모델로, 5~15초 길이 768p 영상을 대사 · 음악 · 효과음이 맞춰진 소리와 함께 GPU 한 장에서 몇 초 만에 만듭니다. 여러 컷으로 나뉜 장면 구성도 예시로 보여 주며, 코드와 논문이 공개되어 있습니다.",
    "use": "게임 트레일러나 홍보 영상의 콘티 · 분위기 시안을 빨리 여러 개 뽑아 볼 때",
    "url": "https://nvlabs.github.io/Sana/Video25",
-   "importance": 2
+   "importance": 2,
+   "image": null
   },
   {
    "id": "nc5474945890a",
@@ -183,7 +192,8 @@
    "summary": "모델링 · UV · 텍스처 · 베이크 · 리깅 · 애니메이션 · 내보내기 · 검수까지 실제 블렌더에서 시험한 스킬 28개를 Claude Code · Codex · Gemini CLI 등에 붙이는 모음이다. v1.4.3 에서 claude.ai 마켓플레이스 검증 실패가 고쳐졌고, LOD 처럼 숨긴 오브젝트도 내보내기에 들어가며, AO 베이크가 검게 나오던 문제와 LOD 만들기 방식(planar · unsubdiv)이 보강됐다. Claude Code 에서는 /plugin marketplace add EL4CTEO/blender-skills 로 설치한다.",
    "use": "유니티로 넘길 3D 소품의 LOD · 맵 베이크 · 내보내기 · 납품 검수를 블렌더에서 자동으로 돌릴 때",
    "url": "https://github.com/EL4CTEO/blender-skills/releases/tag/v1.4.3",
-   "importance": 2
+   "importance": 2,
+   "image": null
   },
   {
    "id": "n82fab596804e",
@@ -202,7 +212,8 @@
    "summary": "글 한 줄이나 그림 한 장으로 텍스처 · 뼈대 · 동작까지 붙은 3D 게임 캐릭터(GLB)를 내 PC(애플 실리콘 · NVIDIA)에서 만드는 오픈소스 도구(Apache-2.0)다. 0.7.0 에서는 앞 · 옆 · 뒤 그림 네 장으로 모델을 만들 수 있고(명령줄), 모델이 원본 그림을 GLB 안에 품으며, 모델이 그림 윤곽을 벗어난 곳을 알려 주는 검사가 생겼다. Claude Code 등 MCP 클라이언트가 직접 부릴 수 있다.",
    "use": "유니티 3D 캐릭터 · 동물 시안을 콘셉트 그림에서 빠르게 뽑아 리깅된 GLB 로 받아 볼 때",
    "url": "https://github.com/Bingeljell/image-to-3dlab/releases/tag/v0.7.0",
-   "importance": 2
+   "importance": 2,
+   "image": null
   },
   {
    "id": "n9a576dbdffe3",
@@ -222,7 +233,8 @@
    "summary": "유니티 공식 CLI 가 에이전트 스킬을 늘렸다. unity skill install 이 create-ui · light-scene · instrument-game-telemetry · transform-cli 스킬을 새로 깔고, 예전 ui 계열 스킬은 create-ui 로 합쳐졌으며 일부 스킬 이름이 바뀌었다. unity skill list 는 깔린 스킬이 최신인지 뒤처졌는지 보여 준다.",
    "use": "Claude Code 로 유니티 UI 화면 · 씬 조명을 잡게 할 때, 깔린 유니티 스킬이 최신인지 점검할 때",
    "url": "https://docs.unity.com/en-us/unity-cli/release-notes/2026/december",
-   "importance": 2
+   "importance": 2,
+   "image": null
   },
   {
    "id": "n7a705a0dfd10",
@@ -240,7 +252,8 @@
    "summary": "알리바바가 새 영상 생성 모델 HappyWan 을 내놨다. 한 번에 45초 길이 영상을 만들고, 최대 70개의 참고 자료를 넣을 수 있으며, 프레임 단위 편집과 여러 언어를 지원한다고 밝혔다. 알리바바 클라우드 Model Studio 에서 API 로도 쓸 수 있다.",
    "use": "게임 트레일러 · 홍보 영상의 긴 컷 시안을 참고 그림 여러 장으로 일관되게 뽑아 볼 때",
    "url": "https://x.com/AlibabaGroup/status/2129976124898005053",
-   "importance": 2
+   "importance": 2,
+   "image": null
   },
   {
    "id": "n9b0bea9a8f22",
@@ -259,7 +272,8 @@
    "summary": "2.1.339(12월 7일)에서는 VS Code 확장의 새 화면에 후속 작업 제안, 채팅 안 찾기, 입력을 요청하는 MCP 서버에 답하는 양식이 들어갔고, Code Mode에서 Remote Control · /background · /fork를 쓸 수 있게 됐습니다. 2.1.340(12월 8일)에서는 macOS 15 이상에서 컴퓨터 사용이 백그라운드로 돌아가 작업 중에도 Mac을 계속 쓸 수 있습니다. 자동 모드는 안전 검사에 걸린 MCP 브라우저 · 시뮬레이터 동작을 막도록 바뀌었습니다.",
    "use": "VS Code에서 Claude Code로 유니티 스크립트 작업을 하거나, 에디터 화면 조작을 맡겨 두고 다른 일을 할 때",
    "url": "https://code.claude.com/docs/en/changelog",
-   "importance": 1
+   "importance": 1,
+   "image": null
   },
   {
    "id": "n4d5fa69e8073",
@@ -278,7 +292,8 @@
    "summary": "ComfyUI v0.47.0이 나왔고, 파트너 노드로 MAGI-2 영상, 4K · HDR 출력의 Kling 4.0, Tripo H3.5, Hunyuan3D 3.6, HeyGen Voice 1.0 음성 복제 등이 추가됐습니다. 코어 쪽에는 w3 · w5 양자화 형식과 MiniMax H3 모델 합치기 노드가 들어갔습니다.",
    "use": "ComfyUI 한 곳에서 3D 에셋 생성과 영상 · 음성 생성 워크플로를 묶어 테스트할 때",
    "url": "https://github.com/Comfy-Org/ComfyUI/releases/tag/v0.47.0",
-   "importance": 1
+   "importance": 1,
+   "image": null
   },
   {
    "id": "n243dab08b47c",
@@ -296,7 +311,8 @@
    "summary": "처음부터 새로 학습한 작은 확산 모델로, 글로 적은 내용을 32×32 픽셀 스프라이트로 그려 줍니다. 가중치가 Hugging Face에 공개되어 로컬에서 횟수 제한 없이 돌릴 수 있습니다. 결과물 크기가 32×32로 고정되어 있어 쓸 곳은 좁습니다.",
    "use": "레트로풍 2D 게임의 작은 아이템 · 아이콘 스프라이트 초안 만들 때",
    "url": "https://hnshowcase.com/post/50746026/sprite32-open-source-diffusion-model-for-32-32-sprites-from-",
-   "importance": 1
+   "importance": 1,
+   "image": "https://hnshowcase.com/screenshots/50746026.webp"
   },
   {
    "id": "n2f6c5d38d7db",
@@ -315,7 +331,8 @@
    "summary": "바이두 ERNIE 팀이 이미지를 픽셀 따라 그리기가 아니라 구조화된 SVG 코드로 다시 그려 주는 MIT 라이선스 모델을 공개했습니다. 결과는 새로 그린 그림이라 얼굴 · 로고 · 글자는 원본과 꼭 비교해야 하고, 복잡한 이미지는 시간이 오래 걸릴 수 있습니다. 커뮤니티에서 맥 · 윈도 앱과 ComfyUI 노드도 나왔습니다.",
    "use": "웹사이트 아이콘 · 일러스트나 게임 UI 그래픽을 벡터로 바꿀 때",
    "url": "https://huggingface.co/baidu/Unlimited-SVG",
-   "importance": 1
+   "importance": 1,
+   "image": null
   },
   {
    "id": "n5fda633683e0",
@@ -333,7 +350,8 @@
    "summary": "3D 메시와 참고 이미지 한 장으로 먼저 조명이 빠진 알베도 맵을 만들고, 이어서 메탈릭 · 러프니스 맵까지 만들어 GLB로 내보내는 PBR 텍스처 생성 연구입니다. 조명이 바뀌어도 금속은 금속처럼 보이게 하는 데 초점을 두었고, N4D Studio의 텍스처 기능에서 써 볼 수 있다고 합니다.",
    "use": "유니티 3D 소품 텍스처를 게임 엔진 조명에 맞는 PBR 맵으로 만들 때",
    "url": "https://blog.neural4d.com/neural4d/n4d-miku-siggraph-asia-2026",
-   "importance": 1
+   "importance": 1,
+   "image": "https://blog.neural4d.com/wp-content/uploads/2026/12/n4d-miku-siggraph-asia-2026-hero.webp"
   },
   {
    "id": "n0efb5d25a0de",
@@ -352,7 +370,8 @@
    "summary": "터미널에서 /plugin install 뒤에 git@ · https:// · owner/repo 주소를 붙이면 플러그인을 설치해 바로 쓸 수 있게 됐다. 데스크톱 · 클라우드 · Remote Control 세션에서는 실행 중인 스킬을 '백그라운드로 실행'할 수 있고, 스킬 앞머리에 background: false 를 두면 대화 안에 남는다.",
    "use": "깃허브에 올라온 게임 · 3D 스킬 플러그인을 마켓 등록 없이 주소만으로 깔아 볼 때",
    "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.337",
-   "importance": 1
+   "importance": 1,
+   "image": null
   }
  ],
  "runs": [
