@@ -15,17 +15,22 @@ import {
   COMMENT_MAX, TAG_LEN, TAG_MAX, TITLE_MAX, cleanTags, useBlogStore,
   type BlogCategory, type BlogComment, type BlogPost, type BlogStore, type PostText,
 } from './blogStore';
+import {
+  activityOf, disableNotify, enableNotify, testNotify, useNotifyState, type BlogActivity, type BlogJump,
+} from './blogNotify';
 
 /*
  * 커뮤니티 > 블로그 - 팀원 모두가 함께 쓰는 블로그 하나(네이버 블로그 짜임).
- *   왼쪽: 블로그 소개 · 검색 · 카테고리(전체보기 · 두 단계) · 글쓴이 · 최근 댓글 · 태그
+ *   왼쪽: 블로그 소개 · 내 글 소식 · 검색 · 카테고리(전체보기 · 두 단계) · 글쓴이 · 최근 댓글 · 태그
+ *   내 글 소식(2026-12-10): 내 글에 달린 댓글 · 공감, 내 댓글의 답글. 누르면 그 글을 열고 그 댓글로 내려간다.
+ *   윈도우 알림을 켜 두면 Hub 창이 열려 있는 동안 새 소식을 Windows 알림으로 받는다(blogNotify.ts)
  *   가운데: 글 목록(목록형 · 앨범형, 인기 글 · 공지) → 글 보기(공감 · 댓글 · 이 카테고리의 다른 글) → 글쓰기
  * 본문은 팀 위키 편집기(DocEditor)를 그대로 쓴다 - 마크다운 저장, 그림 붙여 넣기, / 메뉴.
  * 쓰는 중인 글은 이 브라우저에 저절로 임시 저장되어, 다른 화면에 다녀오거나 창을 닫아도 이어 쓴다.
  * 글 주소는 /hub/?post=<id> - 링크 복사로 팀원에게 보낸다.
  */
 
-type Route = { kind: 'list' } | { kind: 'post'; id: string } | { kind: 'write'; id: string | null };
+type Route = { kind: 'list' } | { kind: 'post'; id: string } | { kind: 'write'; id: string | null } | { kind: 'activity' };
 /** cat: null = 전체보기, NONE = 미분류 */
 /** unread - 남이 쓴 새 글 중 이 브라우저에서 아직 열어 보지 않은 것만(왼쪽 메뉴 블로그 숫자와 같은 기준, reads.ts) */
 type Filter = { cat: string | null; author: string | null; tag: string | null; q: string; unread?: boolean };
@@ -34,6 +39,9 @@ type ListMode = 'list' | 'album';
 const NONE = '__none';
 /** 좁은 화면 카테고리 칩 줄의 '안 읽은 글' 자리 표시 */
 const UNREAD = '__unread';
+/** 좁은 화면 카테고리 칩 줄의 '내 글 소식' 자리 표시 */
+const ACTS = '__acts';
+const NO_IDS: ReadonlySet<string> = new Set();
 const NO_FILTER: Filter = { cat: null, author: null, tag: null, q: '' };
 const MODE_KEY = 'mate.taskmanager.blog.mode.v1';
 const DRAFT_KEY = 'mate.taskmanager.blog.drafts.v1';
@@ -139,6 +147,9 @@ function IconListMode({ size = 16 }: { size?: number }) {
 function IconAlbum({ size = 16 }: { size?: number }) {
   return <svg viewBox="0 0 20 20" width={size} height={size} aria-hidden {...line}><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="11" y="3" width="6" height="6" rx="1" /><rect x="3" y="11" width="6" height="6" rx="1" /><rect x="11" y="11" width="6" height="6" rx="1" /></svg>;
 }
+function IconBell({ size = 16 }: { size?: number }) {
+  return <svg viewBox="0 0 20 20" width={size} height={size} aria-hidden {...line}><path d="M5 13.5V9a5 5 0 0 1 10 0v4.5l1.5 2h-13zM8.2 17.3a2 2 0 0 0 3.6 0" /></svg>;
+}
 function IconLink({ size = 16 }: { size?: number }) {
   return <svg viewBox="0 0 20 20" width={size} height={size} aria-hidden {...line}><path d="M8.5 11.5a3 3 0 0 0 4.2 0l2.6-2.6a3 3 0 0 0-4.2-4.2L10 5.8M11.5 8.5a3 3 0 0 0-4.2 0l-2.6 2.6a3 3 0 0 0 4.2 4.2l1.1-1.1" /></svg>;
 }
@@ -187,9 +198,13 @@ export interface BlogProps {
   onOpenDoc(id: string): void;
   onTaskOpen(key: string): void;
   onNotice(text: string, tone?: 'ok' | 'err'): void;
+  /** 윈도우 알림 · Hub 알림에서 누른 블로그 소식 - 그 글을 열고 그 댓글로 내려간다 */
+  jump?: BlogJump | null;
+  /** 위 요청을 받았다 - 다른 화면에 다녀와도 다시 열리지 않게 지운다 */
+  onJumpDone?(): void;
 }
 
-export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, onNotice }: BlogProps) {
+export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, onNotice, jump: jumpTo, onJumpDone }: BlogProps) {
   const noticeRef = useRef(onNotice);
   noticeRef.current = onNotice;
   const store = useBlogStore({ onError: (text) => noticeRef.current(text, 'err') });
@@ -197,6 +212,7 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
   const [confirm, confirmNode] = useConfirm();
 
   const [route, setRouteNow] = useState<Route>(() => {
+    if (jumpTo) return { kind: 'post', id: jumpTo.post };
     if (typeof window === 'undefined') return { kind: 'list' };
     const id = new URLSearchParams(window.location.search).get('post');
     return id ? { kind: 'post', id } : { kind: 'list' };
@@ -206,6 +222,10 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
   const [mode, setModeNow] = useState<ListMode>('list');
   const [manage, setManage] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  /** 블로그 소식에서 누른 댓글 - 글을 열고 그 자리로 내려가 잠깐 밝힌다(n 이 바뀌면 다시) */
+  const [focus, setFocus] = useState<{ post: string; comment: string; n: number } | null>(
+    () => (jumpTo?.comment ? { post: jumpTo.post, comment: jumpTo.comment, n: jumpTo.n } : null));
+  const looking = useLooking();
 
   useEffect(() => { setModeNow(readMode()); }, []);
   const setMode = (m: ListMode) => {
@@ -222,6 +242,16 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
     setRouteNow(r);
     toTop();
   }, [toTop]);
+
+  /* 윈도우 알림 · Hub 알림에서 누른 소식 - 블로그가 이미 열려 있어도 그 글로 */
+  const jumpN = jumpTo?.n;
+  useEffect(() => {
+    if (!jumpTo) return;
+    setRoute({ kind: 'post', id: jumpTo.post });
+    setFocus(jumpTo.comment ? { post: jumpTo.post, comment: jumpTo.comment, n: jumpTo.n } : null);
+    onJumpDone?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jumpN]);
 
   /* 글 주소(?post=) - 보는 글을 주소에 적고, 블로그를 떠나면 지운다 */
   useEffect(() => {
@@ -294,6 +324,13 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
   const fresh = useMemo(() => freshPosts(store.posts, me, blogUnread), [store.posts, me, blogUnread]);
   const freshIds = useMemo(() => new Set(fresh.map((p) => p.id)), [fresh]);
 
+  /* 내 글 소식(blogNotify.ts) - 내 글에 달린 댓글 · 공감, 내 댓글의 답글 중 아직 그 글을 열어 보지 않은 것 */
+  const acts = useMemo(() => activityOf(me, store.posts, store.comments, store.likes), [me, store.posts, store.comments, store.likes]);
+  const actUnread = useUnread(me, 'blogact');
+  const freshActs = useMemo(() => acts.filter((a) => actUnread(a.id, a.at)), [acts, actUnread]);
+  const freshActIds = useMemo(() => new Set(freshActs.map((a) => a.id)), [freshActs]);
+  const readAllActs = () => markRead(me, 'blogact', freshActs.map((a) => ({ id: a.id, at: a.at })));
+
   /* ── 걸러 보기 ── */
 
   const inCat = useCallback((p: BlogPost, cat: string | null) => {
@@ -333,6 +370,21 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
     if (viewedFresh) markRead(me, 'blog', { id: viewedFresh.id, at: viewedFresh.createdAt });
   }, [viewedFresh, me]);
   const readAll = () => markRead(me, 'blog', fresh.map((p) => ({ id: p.id, at: p.createdAt })));
+
+  /* 연 글의 새 소식은 읽은 것 - 이번에 본 새 댓글에는 글을 보는 동안 N 을 남긴다.
+     다른 창을 보는 동안 온 댓글은 돌아와서 읽은 것으로 - 그사이 윈도우 알림이 뜨게 */
+  const [newHere, setNewHere] = useState<{ post: string; ids: ReadonlySet<string> }>({ post: '', ids: NO_IDS });
+  const viewedActs = useMemo(() => (viewed ? freshActs.filter((a) => a.post === viewed) : []), [viewed, freshActs]);
+  useEffect(() => {
+    if (!viewed || !exists || !looking || viewedActs.length === 0) return;
+    const ids = viewedActs.flatMap((a) => (a.comment ? [a.comment] : []));
+    setNewHere((prev) => ({ post: viewed, ids: new Set([...(prev.post === viewed ? prev.ids : []), ...ids]) }));
+    markRead(me, 'blogact', viewedActs.map((a) => ({ id: a.id, at: a.at })));
+  }, [viewed, exists, looking, viewedActs, me]);
+  const openActivity = useCallback((a: BlogActivity) => {
+    setRoute({ kind: 'post', id: a.post });
+    setFocus(a.comment ? { post: a.post, comment: a.comment, n: Date.now() } : null);
+  }, [setRoute]);
 
   /* ── 위키 편집기에 넘기는 것 ── */
 
@@ -459,6 +511,33 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
         </div>
       </section>
 
+      <section className={sideCard} aria-label="내 글 소식">
+        <div className={sideHead}>
+          <span className="inline-flex items-center gap-1.5">
+            내 글 소식
+            {freshActs.length > 0 && (
+              <span className="rounded-full bg-tm-red-deep px-1.5 py-px text-[12px] font-extrabold tabular-nums text-white">{freshActs.length}</span>
+            )}
+          </span>
+          <button type="button" onClick={() => setRoute({ kind: 'activity' })} aria-current={route.kind === 'activity' ? 'page' : undefined}
+            className="-my-1 rounded-md px-2 py-1 text-[12.5px] font-bold text-tm-blue hover:bg-tm-tint">
+            모두 보기
+          </button>
+        </div>
+        {acts.length === 0 ? (
+          <p className="px-1 text-[13px] leading-[1.6] text-tm-sub">팀원이 내 글에 댓글을 달거나 공감하면 여기에 모입니다.</p>
+        ) : (
+          <ul className="space-y-0.5">
+            {acts.slice(0, 4).map((a) => (
+              <li key={a.id}>
+                <ActivityRow a={a} compact unread={freshActIds.has(a.id)} nameOf={nameOf} onOpen={() => openActivity(a)} />
+              </li>
+            ))}
+          </ul>
+        )}
+        <NotifyToggle compact onMore={() => setRoute({ kind: 'activity' })} />
+      </section>
+
       <form role="search" className="relative" onSubmit={(e) => {
         e.preventDefault();
         const q = String(new FormData(e.currentTarget).get('q') ?? '').trim();
@@ -555,8 +634,16 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
   /* 좁은 화면 - 카테고리를 글 위에 가로로 */
   const chips = (
     <nav aria-label="카테고리" className="-mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] min-[1100px]:hidden [&::-webkit-scrollbar]:hidden">
-      {[{ id: null as string | null, name: '전체보기' }, { id: UNREAD, name: '안 읽은 글' }, ...tops.flatMap((c) => [c, ...kidsOf(c.id)])].map((c) => (
-        c.id === UNREAD ? (
+      {[{ id: null as string | null, name: '전체보기' }, { id: UNREAD, name: '안 읽은 글' }, { id: ACTS, name: '내 글 소식' },
+        ...tops.flatMap((c) => [c, ...kidsOf(c.id)])].map((c) => (
+        c.id === ACTS ? (
+          <button key="acts" type="button" onClick={() => setRoute({ kind: 'activity' })} aria-pressed={route.kind === 'activity'}
+            className={`${tmTab} h-[38px] flex-none px-3.5 text-[13.5px]`}>
+            내 글 소식{freshActs.length > 0 && (
+              <b className={`ml-1 font-bold tabular-nums ${route.kind === 'activity' ? 'text-white' : 'text-tm-red'}`}>{freshActs.length}</b>
+            )}
+          </button>
+        ) : c.id === UNREAD ? (
           <button key="unread" type="button" onClick={() => go({ unread: true })} aria-pressed={unreadOn}
             className={`${tmTab} h-[38px] flex-none px-3.5 text-[13.5px]`}>
             안 읽은 글{fresh.length > 0 && <b className={`ml-1 font-bold tabular-nums ${unreadOn ? 'text-white' : 'text-tm-red'}`}>{fresh.length}</b>}
@@ -591,6 +678,8 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
         onTag={(t) => go({ tag: t })}
         onOpen={openPost}
         nextUnread={filter.unread ? posts.find((p) => p.id !== post.id && freshIds.has(p.id)) ?? null : null}
+        newComments={newHere.post === post.id ? newHere.ids : NO_IDS}
+        focusComment={focus && focus.post === post.id ? focus : null}
         onBack={() => setRoute({ kind: 'list' })}
         onEdit={() => setRoute({ kind: 'write', id: post.id })}
         onRemove={() => void removePost(post)}
@@ -602,6 +691,11 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
         <p className="text-[15.5px] leading-[1.7] text-tm-ink">지워졌거나 주소가 잘못된 글입니다.</p>
         <button type="button" className={tmBtn} onClick={() => go({})}>블로그 처음으로</button>
       </div>
+    );
+  } else if (route.kind === 'activity') {
+    main = (
+      <ActivityView acts={acts} fresh={freshActIds} nameOf={nameOf} onOpen={openActivity} onReadAll={readAllActs}
+        onBack={() => go({})} />
     );
   } else {
     main = (
@@ -623,7 +717,7 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
       <div className="grid gap-6 min-[1100px]:grid-cols-[256px_minmax(0,1fr)] min-[1500px]:grid-cols-[280px_minmax(0,1fr)]">
         {sidebar}
         <div className="min-w-0 max-[1099px]:order-1">
-          {route.kind === 'list' && chips}
+          {(route.kind === 'list' || route.kind === 'activity') && chips}
           {main}
         </div>
       </div>
@@ -632,6 +726,205 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
       )}
       {confirmNode}
     </div>
+  );
+}
+
+/* ── 내 글 소식 ─────────────────────────────────────────── */
+
+/** 창을 보고 있는가 - 다른 창을 보는 동안 온 댓글은 읽은 것으로 치지 않는다 */
+function useLooking(): boolean {
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    const check = () => setOn(document.visibilityState === 'visible' && document.hasFocus());
+    check();
+    window.addEventListener('focus', check);
+    window.addEventListener('blur', check);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      window.removeEventListener('focus', check);
+      window.removeEventListener('blur', check);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, []);
+  return on;
+}
+
+/** 가장 가까운 스크롤 칸만 움직인다 - scrollIntoView 는 Hub 바깥 칸까지 밀어 화면이 통째로 올라간다 */
+function scrollNear(el: HTMLElement) {
+  let box = el.parentElement;
+  while (box && box !== document.body) {
+    const oy = getComputedStyle(box).overflowY;
+    if ((oy === 'auto' || oy === 'scroll') && box.scrollHeight > box.clientHeight + 1) break;
+    box = box.parentElement;
+  }
+  const r = el.getBoundingClientRect();
+  if (!box || box === document.body) {
+    window.scrollBy({ top: r.top - window.innerHeight / 3, behavior: 'smooth' });
+    return;
+  }
+  const b = box.getBoundingClientRect();
+  box.scrollBy({ top: r.top - b.top - box.clientHeight / 3, behavior: 'smooth' });
+}
+
+const VERB: Record<BlogActivity['kind'], string> = {
+  comment: '글에 댓글을 남겼습니다',
+  reply: '글의 내 댓글에 답글을 남겼습니다',
+  like: '글에 공감했습니다',
+};
+
+function ActivityRow({ a, unread, compact = false, nameOf, onOpen }: {
+  a: BlogActivity;
+  unread: boolean;
+  /** 왼쪽 칸 - 작게 */
+  compact?: boolean;
+  nameOf(id: string | null): string;
+  onOpen(): void;
+}) {
+  // 왼쪽 칸은 좁아 긴 제목을 줄인다 - 문장 끝(무엇을 했는지)이 잘리지 않게
+  const title = compact && a.postTitle.length > 28 ? `${a.postTitle.slice(0, 27)}…` : a.postTitle;
+  return (
+    <button type="button" onClick={onOpen}
+      className={`flex w-full items-start gap-2.5 text-left transition-colors duration-150 hover:bg-tm-tint ${
+        compact ? 'rounded-tm-sm px-2 py-2' : 'gap-3.5 px-6 py-4 max-[720px]:px-4'}`}>
+      <span className="relative mt-0.5 flex-none">
+        <Avatar id={a.who} size={compact ? 28 : 38} />
+        <span aria-hidden className={`absolute -bottom-1 -right-1 grid h-[17px] w-[17px] place-items-center rounded-full border-2 border-tm-card text-white ${
+          a.kind === 'like' ? 'bg-tm-red-deep' : 'bg-tm-blue'}`}>
+          {a.kind === 'like' ? <IconHeart size={9} filled /> : <IconBubble size={9} />}
+        </span>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className={`block leading-[1.5] [overflow-wrap:anywhere] ${compact ? 'text-[13.5px]' : 'text-[15px]'} ${unread ? 'text-tm-ink' : 'text-tm-sub'}`}>
+          <b className="font-bold text-tm-ink">{nameOf(a.who)}</b> 님이 ‘<b className="font-bold text-tm-ink">{title}</b>’ {VERB[a.kind]}
+        </span>
+        {a.text && (
+          <span className={`mt-0.5 text-tm-sub ${compact ? 'block truncate text-[13px]' : 'line-clamp-2 text-[14px] leading-[1.6] [overflow-wrap:anywhere]'}`}>
+            {a.text}
+          </span>
+        )}
+        <span className="mt-0.5 block text-[12.5px] tabular-nums text-tm-sub">{whenOf(a.at)}</span>
+      </span>
+      {unread && <NewMark label="새 소식" title="아직 안 본 소식" className="mt-0.5" />}
+    </button>
+  );
+}
+
+const PAGE_ACTS = 30;
+
+function ActivityView({ acts, fresh, nameOf, onOpen, onReadAll, onBack }: {
+  acts: BlogActivity[];
+  fresh: ReadonlySet<string>;
+  nameOf(id: string | null): string;
+  onOpen(a: BlogActivity): void;
+  onReadAll(): void;
+  onBack(): void;
+}) {
+  const [more, setMore] = useState(PAGE_ACTS);
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-[26px] font-extrabold leading-[1.25] tracking-[-0.02em] text-tm-deep max-[900px]:text-[22px]">내 글 소식</h1>
+          <p className="mt-1 text-[14px] text-tm-sub">
+            내 글에 달린 댓글 · 공감과 내 댓글에 달린 답글(최근 30일)
+            {fresh.size > 0 && (
+              <>
+                {' · '}안 본 소식 <b className="font-bold tabular-nums text-tm-red">{fresh.size}</b>
+                <button type="button" onClick={onReadAll} className={`${tmTextBtn} ml-2 min-h-0`}>모두 읽음</button>
+              </>
+            )}
+          </p>
+        </div>
+        <button type="button" onClick={onBack} className={`${tmGhostBtn} h-[38px] px-3`}>
+          <IconArrow dir="left" />글 목록
+        </button>
+      </div>
+
+      <NotifyToggle />
+
+      {acts.length === 0 ? (
+        <div className={`${tmCard} flex flex-col items-center gap-3 px-6 py-14 text-center`}>
+          <p className="text-[19px] font-extrabold text-tm-deep">아직 소식이 없습니다</p>
+          <p className="max-w-[46ch] text-[15px] leading-[1.7] text-tm-ink">
+            팀원이 내 글에 댓글을 달거나 공감하면, 또 내 댓글에 답글을 달면 여기에 모입니다.
+          </p>
+        </div>
+      ) : (
+        <>
+          <ul className={`${tmCard} divide-y divide-tm-line overflow-hidden`}>
+            {acts.slice(0, more).map((a) => (
+              <li key={a.id}>
+                <ActivityRow a={a} unread={fresh.has(a.id)} nameOf={nameOf} onOpen={() => onOpen(a)} />
+              </li>
+            ))}
+          </ul>
+          {acts.length > more && (
+            <button type="button" className={`${tmGhostBtn} self-center`} onClick={() => setMore(more + PAGE_ACTS)}>더 보기</button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** 윈도우 알림 켜고 끄기 - Hub 창(탭)이 열려 있는 동안 새 소식을 Windows 알림 센터로 띄운다(blogNotify.ts) */
+function NotifyToggle({ compact = false, onMore }: { compact?: boolean; onMore?(): void }) {
+  const state = useNotifyState();
+  const [failed, setFailed] = useState(false);
+  if (state === 'unsupported') {
+    return compact ? null : (
+      <p className={`${tmCard} px-5 py-4 text-[14px] leading-[1.6] text-tm-sub`}>
+        이 브라우저에서는 윈도우 알림을 쓸 수 없습니다. PC 의 Chrome 이나 Edge 에서 켜 주세요.
+      </p>
+    );
+  }
+  if (compact) {
+    return (
+      <div className="mt-3 border-t border-tm-line pt-3">
+        {state === 'on' ? (
+          <p className="flex items-center gap-1.5 px-1 text-[13px] text-tm-sub">
+            <span className="text-tm-blue"><IconBell size={15} /></span>윈도우 알림 켜짐
+          </p>
+        ) : state === 'blocked' ? (
+          <button type="button" onClick={onMore} className="block px-1 text-left text-[12.5px] leading-[1.6] text-tm-sub hover:text-tm-blue">
+            브라우저가 알림을 막고 있습니다. 푸는 법 보기
+          </button>
+        ) : (
+          <button type="button" onClick={() => void enableNotify()} className={`${tmGhostBtn} h-[38px] w-full justify-center text-[13.5px]`}>
+            <IconBell size={15} />윈도우 알림 켜기
+          </button>
+        )}
+      </div>
+    );
+  }
+  const head = state === 'on' ? '윈도우 알림이 켜져 있습니다' : state === 'blocked' ? '브라우저가 이 사이트의 알림을 막고 있습니다' : '윈도우 알림이 꺼져 있습니다';
+  return (
+    <section aria-label="윈도우 알림" className={`${tmCard} flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4`}>
+      <span className={`grid h-10 w-10 flex-none place-items-center rounded-full ${state === 'on' ? 'bg-tm-blue text-white' : 'bg-tm-tint text-tm-blue'}`}>
+        <IconBell size={20} />
+      </span>
+      <div className="min-w-0 flex-1 basis-[260px]">
+        <p className="text-[15px] font-bold text-tm-ink">{head}</p>
+        <p className="mt-0.5 text-[13.5px] leading-[1.6] text-tm-sub">
+          {state === 'blocked'
+            ? '주소창 왼쪽 아이콘을 눌러 사이트 설정의 알림을 허용으로 바꾼 뒤 이 화면으로 돌아오세요.'
+            : 'Hub 창(탭)이 열려 있으면 다른 일을 하는 중에도 새 댓글 · 공감 · 답글을 Windows 알림으로 바로 알려 드립니다.'}
+        </p>
+        {failed && (
+          <p className="mt-1 text-[13px] text-tm-red">알림을 띄우지 못했습니다. Windows 설정 › 시스템 › 알림에서 브라우저 알림이 켜져 있는지 봐 주세요.</p>
+        )}
+      </div>
+      {state === 'on' ? (
+        <div className="flex gap-2">
+          <button type="button" className={`${tmGhostBtn} h-[38px]`} onClick={() => setFailed(!testNotify())}>알림 시험</button>
+          <button type="button" className={`${tmGhostBtn} h-[38px]`} onClick={disableNotify}>끄기</button>
+        </div>
+      ) : state === 'off' ? (
+        <button type="button" className={`${tmBtnPrimary} h-[40px] px-4 text-[14px]`} onClick={() => void enableNotify()}>
+          <IconBell size={16} />윈도우 알림 켜기
+        </button>
+      ) : null}
+    </section>
   );
 }
 
@@ -873,10 +1166,14 @@ function ListView({
 
 function PostView({
   post, me, admin, store, refs, canEdit, catLabel, nameOf, likes, siblings, onCat, onAuthor, onTag, onOpen, onBack, onEdit, onRemove, onCopy, confirm,
-  nextUnread,
+  nextUnread, newComments, focusComment,
 }: {
   /** 안 읽은 글 보기에서 연 글이면 그다음 안 읽은 글 */
   nextUnread: BlogPost | null;
+  /** 이번에 처음 본 남의 댓글 - N */
+  newComments: ReadonlySet<string>;
+  /** 블로그 소식에서 누른 댓글 - 그 자리로 내려간다 */
+  focusComment: { comment: string; n: number } | null;
   post: BlogPost;
   me: string;
   admin: boolean;
@@ -995,7 +1292,8 @@ function PostView({
             </span>
           </div>
 
-          <Comments post={post.id} me={me} admin={admin} comments={comments} store={store} nameOf={nameOf} confirm={confirm} />
+          <Comments post={post.id} me={me} admin={admin} comments={comments} store={store} nameOf={nameOf} confirm={confirm}
+            fresh={newComments} focus={focusComment} />
         </div>
       </article>
 
@@ -1035,7 +1333,11 @@ function PostView({
 
 /* ── 댓글 ─────────────────────────────────────────────── */
 
-function Comments({ post, me, admin, comments, store, nameOf, confirm }: {
+function Comments({ post, me, admin, comments, store, nameOf, confirm, fresh, focus }: {
+  /** 이번에 처음 본 남의 댓글 - N */
+  fresh: ReadonlySet<string>;
+  /** 이 댓글로 내려가 잠깐 밝힌다 */
+  focus: { comment: string; n: number } | null;
   post: string;
   me: string;
   admin: boolean;
@@ -1049,6 +1351,22 @@ function Comments({ post, me, admin, comments, store, nameOf, confirm }: {
   const [reply, setReply] = useState('');
   const [editId, setEditId] = useState<string | null>(null);
   const [edit, setEdit] = useState('');
+  const [lit, setLit] = useState<string | null>(null);
+
+  /* 블로그 소식에서 눌러 왔다 - 본문(편집기)이 그려져 높이가 정해진 뒤 한 번 더 맞춘다 */
+  const focusN = focus?.n;
+  useEffect(() => {
+    if (!focus) return undefined;
+    const id = focus.comment;
+    setLit(id);
+    const go = () => {
+      const el = document.getElementById(`blog-comment-${id}`);
+      if (el) scrollNear(el);
+    };
+    const t = [setTimeout(go, 150), setTimeout(go, 800), setTimeout(() => setLit(null), 4000)];
+    return () => t.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusN]);
 
   const roots = comments.filter((c) => !c.parentId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const repliesOf = (id: string) => comments.filter((c) => c.parentId === id).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -1076,17 +1394,18 @@ function Comments({ post, me, admin, comments, store, nameOf, confirm }: {
     if (c.removed && !kids.some((k) => !k.removed)) return null;
     const mine = c.author === me;
     return (
-      <li key={c.id} className={isReply ? 'ml-11 mt-3 max-[720px]:ml-6' : 'py-4'}>
+      <li key={c.id} id={`blog-comment-${c.id}`} className={isReply ? 'ml-11 mt-3 max-[720px]:ml-6' : 'py-4'}>
         {c.removed ? (
           <p className="text-[14px] text-tm-sub">삭제된 댓글입니다.</p>
         ) : (
-          <div className="flex gap-3">
+          <div className={`flex gap-3 rounded-tm-sm transition-colors duration-700 ${lit === c.id ? '-m-2 bg-tm-tint p-2' : ''}`}>
             <Avatar id={c.author} size={32} />
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-baseline gap-x-2 text-[13px] text-tm-sub">
                 <b className="text-[14px] font-bold text-tm-ink">{nameOf(c.author)}</b>
                 <span className="tabular-nums">{whenOf(c.createdAt, true)}</span>
                 {c.updatedAt !== c.createdAt && <span>· 수정됨</span>}
+                {fresh.has(c.id) && <NewMark label="새 댓글" title="아직 안 본 댓글" className="self-center" />}
               </p>
               {editId === c.id ? (
                 <div className="mt-1.5">

@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { LOCAL_ME_KEY, isUntouchedSample, useTaskStore, type Store, type StoreOptions } from './store';
 import { useDocStore, type DocStore } from './docStore';
 import { freshDocs, freshPosts, freshTasks, markRead, useBlogFeed, useOwnTaskEdits, useUnread } from './reads';
+import { useBlogActivity, useBlogNotifier, type BlogActivity, type BlogJump } from './blogNotify';
 import { useMemoStore, type MemoStore } from './memoStore';
 import { DomainsContext, defaultDomain, domainOf, useDomainStore, type DomainStore } from './domainStore';
 import { ColorsContext, useColorStore, type ColorStore } from './colorStore';
@@ -390,8 +391,8 @@ function RemoteApp() {
 }
 
 function Workspace({ account }: { account?: Account }) {
-  /** undo 에 번호(저장소의 undoSeq)가 있으면 그 동작의 '실행 취소'를 함께 띄운다. err 는 저장 실패 같은 빨간 알림 */
-  const [toast, setToast] = useState<{ text: string; undo: number | false; tone?: 'ok' | 'err' } | null>(null);
+  /** undo 에 번호(저장소의 undoSeq)가 있으면 그 동작의 '실행 취소'를 함께 띄운다. err 는 저장 실패 같은 빨간 알림. go 는 '보기' 단추(블로그 소식) */
+  const [toast, setToast] = useState<{ text: string; undo: number | false; tone?: 'ok' | 'err'; go?: () => void } | null>(null);
   const notify = useCallback((text: string) => setToast({ text, undo: false, tone: 'err' }), []);
   const taskStore = useTasks({ onError: notify });
   const docStore = useDocs({ onError: notify });
@@ -936,6 +937,22 @@ function Workspace({ account }: { account?: Account }) {
   const newTaskIds = useMemo(() => new Set(newTasks.map((t) => t.id)), [newTasks]);
   const newDocCount = useMemo(() => freshDocs(docStore.docs, me, docUnread).length, [docStore.docs, me, docUnread]);
   const newPostCount = useMemo(() => freshPosts(blogFeed, me, blogUnread).length, [blogFeed, me, blogUnread]);
+  /* 블로그 소식 - 내 글에 달린 댓글 · 공감, 내 댓글의 답글. 안 본 것은 블로그 숫자에 더하고,
+     새로 오면 Hub 를 보고 있을 때는 아래 알림, 다른 창을 보고 있으면 윈도우 알림(blogNotify.ts) */
+  const blogActs = useBlogActivity(me);
+  const actUnread = useUnread(me, 'blogact');
+  const newActCount = useMemo(() => blogActs.items.filter((a) => actUnread(a.id, a.at)).length, [blogActs.items, actUnread]);
+  const [blogJump, setBlogJump] = useState<BlogJump | null>(null);
+  const openActivity = useCallback((a: BlogActivity) => {
+    setSection('blog', () => setBlogJump({ post: a.post, comment: a.comment, n: Date.now() }));
+  }, [setSection]);
+  useBlogNotifier({
+    me, feed: blogActs,
+    unread: (a) => actUnread(a.id, a.at),
+    nameOf: (id) => members.find((m) => m.id === id)?.name ?? '팀원',
+    open: openActivity,
+    inApp: (text, a) => setToast({ text, undo: false, go: () => openActivity(a) }),
+  });
   /* AI 소식 - 최근 7일에 모은 소식 중 아직 AI 소식 화면에서 보지 않은 것 */
   const newsUnread = useUnread(me, 'news');
   const newsMarks = useNewsMarks();
@@ -1225,7 +1242,7 @@ function Workspace({ account }: { account?: Account }) {
       // 팀원 모두가 함께 쓰는 블로그 하나 - 숫자는 아직 안 본 새 글(글 목록은 열 때 읽고, 숫자용으로는 번호 · 쓴 사람만 받는다)
       label: '커뮤니티',
       items: [
-        { key: 'blog', label: '블로그', icon: 'blog', alert: newPostCount, active: section === 'blog', go: () => setSection('blog') },
+        { key: 'blog', label: '블로그', icon: 'blog', alert: newPostCount + newActCount, active: section === 'blog', go: () => setSection('blog') },
         // 매일 아침 Claude 가 모은 새 클로드 스킬 · AI 모델 소식 - 숫자는 아직 안 본 소식
         { key: 'news', label: 'AI 소식', icon: 'news', alert: newNewsCount, active: section === 'news', go: () => setSection('news') },
       ],
@@ -1663,7 +1680,7 @@ function Workspace({ account }: { account?: Account }) {
             ) : section === 'news' ? (
               <AiNews me={me} />
             ) : section === 'blog' ? (
-              <Blog me={me} docs={docStore.docs} tasks={teamTasks}
+              <Blog me={me} docs={docStore.docs} tasks={teamTasks} jump={blogJump} onJumpDone={() => setBlogJump(null)}
                 /* 공지 · 카테고리 · 남의 글 지우기는 관리자만(DB 도 그렇게 받는다). 브라우저 저장 모드는 계정이 없어 누구나 */
                 admin={!account || account.me.isAdmin === true}
                 onOpenDoc={(id) => {
@@ -2040,7 +2057,8 @@ function Workspace({ account }: { account?: Account }) {
       <Toast
         text={toast?.text ?? null}
         tone={toast?.tone}
-        action={toast?.undo ? { label: '실행 취소', kbd: 'Z', onClick: runUndo } : undefined}
+        action={toast?.undo ? { label: '실행 취소', kbd: 'Z', onClick: runUndo }
+          : toast?.go ? { label: '보기', onClick: () => { toast.go?.(); setToast(null); } } : undefined}
         onClose={() => setToast(null)} />
 
       {account && teamOpen && (

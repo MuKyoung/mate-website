@@ -13,16 +13,18 @@ import { isRemote, sb } from './supabase';
  *   · 팀 위키: 남이 만들거나 고친 문서(휴지통 빼고) 중 그 뒤로 아직 열어 보지 않은 것
  *   · 블로그: 남이 쓴 새 글 중 아직 열어 보지 않은 것
  *   · AI 소식: 최근 7일에 모은 소식 중 아직 AI 소식 화면에서 보지 않은 것(newsFeed.ts)
+ *   · 블로그 소식(blogact): 내 글에 달린 댓글 · 공감, 내 댓글의 답글 중 아직 그 글을 열어 보지 않은 것(blogNotify.ts).
+ *     묻혀 있던 댓글이 보이도록 처음 쓰는 사람도 최근 30일 것부터 센다
  *
  * 사람마다 이 브라우저(localStorage)에 적는다 - 다른 기기와는 맞추지 않는다.
  * 처음 쓰는 사람은 위키 · 블로그는 최근 7일 것부터, 작업은 지금부터 센다
  * (작업에는 누가 고쳤는지 칸이 없어 지난 변경이 내 것인지 남의 것인지 가리지 못한다). 30일이 넘은 것은 알리지 않는다.
  */
 
-export type ReadKind = 'task' | 'doc' | 'blog' | 'news';
+export type ReadKind = 'task' | 'doc' | 'blog' | 'news' | 'blogact';
 
 const DAY = 24 * 3600 * 1000;
-const FIRST_BACK: Record<ReadKind, number> = { task: 0, doc: 7 * DAY, blog: 7 * DAY, news: 3 * DAY };
+const FIRST_BACK: Record<ReadKind, number> = { task: 0, doc: 7 * DAY, blog: 7 * DAY, news: 3 * DAY, blogact: 30 * DAY };
 const KEEP = 30 * DAY;
 const KEY = 'mate.hub.reads.v1';
 
