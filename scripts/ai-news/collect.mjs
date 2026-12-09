@@ -55,7 +55,7 @@ const SUBMIT = {
           properties: {
             title: { type: 'string', description: '한국어 제목 한 줄' },
             cover: { type: 'string', description: '카드뉴스 표지 문구, 24자 안팎 한 줄' },
-            cards: { type: 'array', items: { type: 'string' }, description: '카드뉴스 본문 카드 2~4장, 장마다 한두 문장(70자 안팎)' },
+            cards: { type: 'array', items: { type: 'string' }, description: '카드뉴스 본문 카드 2~4장, 장마다 한두 문장(60자 안팎, 길어도 80자)' },
             summary: { type: 'string', description: '한국어 요약 2~3문장' },
             use: { type: 'string', description: 'MATE 팀이 쓸 곳 한 줄' },
             kind: { type: 'string', enum: KINDS },

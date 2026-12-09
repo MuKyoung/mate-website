@@ -250,6 +250,37 @@ function slidesOf(i: NewsItem): Slide[] {
 
 const hashtag = (t: NewsTopic) => `#${TOPIC_LABEL[t].replace(/\s+/g, '')}`;
 
+/** 그래도 칸을 넘치면(가장 좁은 휴대폰 · 지난 소식의 긴 요약 문장) 1px 씩 줄인다. 카드 크기가 바뀌면 다시 잰다 */
+function FitText({ className, children }: { className: string; children: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const p = ref.current;
+    const box = p?.closest<HTMLElement>('[data-fit-box]');
+    if (!p || !box) return;
+    const fit = () => {
+      p.style.fontSize = '';
+      let size = parseFloat(getComputedStyle(p).fontSize);
+      while (box.scrollHeight > box.clientHeight + 1 && size > 11) {
+        size -= 1;
+        p.style.fontSize = `${size}px`;
+      }
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [children]);
+  return <p ref={ref} className={className}>{children}</p>;
+}
+
+/** 긴 카드 글은 처음부터 한 단계씩 작게 - 본문 카드는 140자, 쓸 곳은 240자까지 온다 */
+function fitText(text: string, big: string): string {
+  if (text.length > 130) return 'text-[clamp(13px,4cqw,20px)]';
+  if (text.length > 95) return 'text-[clamp(14px,4.6cqw,23px)]';
+  if (text.length > 65) return 'text-[clamp(15px,5.2cqw,26px)]';
+  return big;
+}
+
 function CardPost({ item, fresh }: { item: NewsItem; fresh: boolean }) {
   const slides = useMemo(() => slidesOf(item), [item]);
   const total = slides.length;
@@ -302,7 +333,7 @@ function CardPost({ item, fresh }: { item: NewsItem; fresh: boolean }) {
           className="flex aspect-square snap-x snap-mandatory overflow-x-auto overscroll-x-contain [container-type:inline-size] [scrollbar-width:none] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-tm-blue [&::-webkit-scrollbar]:hidden"
         >
           {slides.map((s, n) => (
-            <div key={n} role="group" aria-roledescription="카드" aria-label={`${n + 1} / ${total}`}
+            <div key={n} data-fit-box role="group" aria-roledescription="카드" aria-label={`${n + 1} / ${total}`}
               className="relative h-full w-full flex-none snap-start snap-always overflow-hidden [word-break:keep-all]">
               <SlideFace slide={s} item={item} n={n} total={total} image={broken ? null : item.image} onBroken={() => setBroken(true)} />
             </div>
@@ -375,7 +406,7 @@ function SlideFace({ slide, item, n, total, image, onBroken }: {
         {counter}
         <div className="relative">{tag(image ? `${KIND_FILL[item.kind]} text-white` : 'bg-white text-zinc-950')}</div>
         <div className="relative">
-          <p className={`font-extrabold leading-[1.3] ${item.cover ? 'text-[clamp(22px,8.4cqw,42px)]' : 'text-[clamp(19px,6.4cqw,32px)]'}`}>{words}</p>
+          <FitText className={`font-extrabold leading-[1.3] ${item.cover ? 'text-[clamp(22px,8.4cqw,42px)]' : 'text-[clamp(19px,6.4cqw,32px)]'}`}>{words}</FitText>
           <p className="mt-[3.5cqw] flex flex-wrap items-center gap-x-[2cqw]">
             {brand}<span className={`text-white/75 ${small}`}>{shortDate(item.date)}</span>
           </p>
@@ -389,7 +420,7 @@ function SlideFace({ slide, item, n, total, image, onBroken }: {
       <div className="relative flex h-full flex-col bg-zinc-950 p-[7cqw] text-white">
         {counter}
         {tag(`${KIND_FILL[item.kind]} text-white`)}
-        <p className="my-auto py-[4cqw] text-[clamp(17px,6cqw,30px)] font-bold leading-[1.6]">{slide.text}</p>
+        <FitText className={`my-auto py-[4cqw] font-bold leading-[1.6] ${fitText(slide.text, 'text-[clamp(17px,6cqw,30px)]')}`}>{slide.text}</FitText>
         {brand}
       </div>
     );
@@ -400,7 +431,7 @@ function SlideFace({ slide, item, n, total, image, onBroken }: {
       <div className={`relative flex h-full flex-col p-[7cqw] text-white ${KIND_FILL[item.kind]}`}>
         {counter}
         <span className={`inline-flex w-fit rounded-full bg-white px-[2.8cqw] py-[1.1cqw] text-zinc-950 ${small}`}>쓸 곳</span>
-        <p className="my-auto py-[4cqw] text-[clamp(18px,6.6cqw,32px)] font-extrabold leading-[1.5]">{slide.text}</p>
+        <FitText className={`my-auto py-[4cqw] font-extrabold leading-[1.5] ${fitText(slide.text, 'text-[clamp(18px,6.6cqw,32px)]')}`}>{slide.text}</FitText>
         {brand}
       </div>
     );
