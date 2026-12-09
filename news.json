@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updatedAt": "2026-12-08T18:00:07.846Z",
+ "updatedAt": "2026-12-09T01:56:37.907Z",
  "items": [
   {
    "id": "nbabec62046a1",
@@ -39,6 +39,96 @@
    "use": "유니티 2D 픽셀 캐릭터의 대기 · 공격 애니메이션 스프라이트 시트(PNG 아틀라스) 초안을 만들 때",
    "url": "https://github.com/0x0funky/agent-sprite-forge/releases/tag/v0.7.0",
    "importance": 3
+  },
+  {
+   "id": "ne193c1cb3707",
+   "date": "2026-12-09",
+   "collectedAt": "2026-12-09T01:56:37.907Z",
+   "publishedAt": "2026-12-05",
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "unity2d"
+   ],
+   "platform": "x",
+   "source": "@cocktailpeanut",
+   "title": "픽셀 아트 전용 작은 모델 RD-Flow-64와 무한 캔버스 생성기 Pixelgen",
+   "summary": "RD-Flow-64는 2억 7천만 파라미터 크기의 작은 픽셀 아트 이미지 생성 모델입니다. cocktail peanut이 이 모델로 Pixelgen을 만들었는데, 무한 캔버스 아무 곳이나 누르고 원하는 것을 적으면 몇 초 만에 픽셀 아트가 나옵니다. Pinokio에서 한 번 눌러 설치할 수 있습니다.",
+   "use": "유니티 2D 픽셀 아트 소품 · 아이콘 · 타일 시안을 빠르게 뽑아 볼 때",
+   "url": "https://x.com/cocktailpeanut/status/2129258404740751792",
+   "importance": 2
+  },
+  {
+   "id": "n1334d0a43c32",
+   "date": "2026-12-09",
+   "collectedAt": "2026-12-09T01:56:37.907Z",
+   "publishedAt": "2026-12-02",
+   "kind": "tool",
+   "claude": false,
+   "topics": [
+    "game"
+   ],
+   "platform": "web",
+   "source": "Inven Global",
+   "title": "유니티, AI 게임 제작 플랫폼 Unity Spark 클로즈드 베타 시작",
+   "summary": "유니티가 브라우저에서 만들고 싶은 게임을 말로 설명하면 AI 에이전트가 실제로 플레이할 수 있는 게임으로 만들어 주는 Unity Spark 클로즈드 베타를 열었습니다. 웹 에디터에서 세부를 고칠 수 있고, 유니티 에셋 스토어와 바로 연결되어 캐릭터 · 환경 · 이펙트 · 사운드 에셋을 쓸 수 있습니다. 만든 게임은 공개하거나 공유할 수 있습니다.",
+   "use": "게임 아이디어를 엔진을 열지 않고 빠르게 프로토타입으로 확인해 볼 때",
+   "url": "https://invenglobal.com/articles/29428/unity-spark-launches-closed-beta-for-ai-game-creation",
+   "importance": 2
+  },
+  {
+   "id": "n95b286696466",
+   "date": "2026-12-09",
+   "collectedAt": "2026-12-09T01:56:37.907Z",
+   "publishedAt": "2026-12-01",
+   "kind": "tool",
+   "claude": true,
+   "topics": [
+    "web"
+   ],
+   "platform": "web",
+   "source": "Claude 공식 changelog",
+   "title": "Claude Design이 Claude 안으로 들어옴, 기존 사이트는 12월 14일 종료",
+   "summary": "Claude Design이 이제 Claude 앱 안에서 바로 쓰이도록 옮겨졌습니다. 따로 있던 claude.ai/design 사이트는 12월 14일에 닫히므로 그 전에 프로젝트를 옮기거나 내려받아야 합니다.",
+   "use": "웹 디자인 시안 작업을 Claude Design에서 해 왔다면 14일 전에 프로젝트 옮기기",
+   "url": "https://claude.com/changelog/claude-design-has-moved-into-claude",
+   "importance": 2
+  },
+  {
+   "id": "n7bcc8d9db07b",
+   "date": "2026-12-09",
+   "collectedAt": "2026-12-09T01:56:37.907Z",
+   "publishedAt": "2026-12-01",
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "video"
+   ],
+   "platform": "web",
+   "source": "Prama LLC (kombitz 정리)",
+   "title": "BEN3, 사진과 영상 배경을 함께 지우는 MIT 라이선스 모델",
+   "summary": "Prama LLC가 같은 가중치로 사진과 영상 배경을 지우고 진짜 알파 채널을 돌려주는 BEN3를 공개했습니다. 영상 클립을 한 번에 투명 VP9 WebM으로 바꾸고 오디오도 다시 붙여 줍니다. 공개 가중치는 데모보다 결과가 조금 떨어질 수 있고, 안에 든 DINOv3 인코더 라이선스는 상업적으로 쓰기 전에 확인해야 합니다.",
+   "use": "영상 합성 · 모션그래픽용 인물 누끼나 게임 홍보 영상 소스 만들 때",
+   "url": "https://huggingface.co/PramaLLC/BEN3",
+   "importance": 2
+  },
+  {
+   "id": "nffc88fe1f90a",
+   "date": "2026-12-09",
+   "collectedAt": "2026-12-09T01:56:37.907Z",
+   "publishedAt": null,
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "video"
+   ],
+   "platform": "web",
+   "source": "NVIDIA Research",
+   "title": "엔비디아 SANA-Video 2.5, 소리까지 함께 만드는 빠른 영상 생성 모델",
+   "summary": "엔비디아 연구팀의 160억 파라미터 모델로, 5~15초 길이 768p 영상을 대사 · 음악 · 효과음이 맞춰진 소리와 함께 GPU 한 장에서 몇 초 만에 만듭니다. 여러 컷으로 나뉜 장면 구성도 예시로 보여 주며, 코드와 논문이 공개되어 있습니다.",
+   "use": "게임 트레일러나 홍보 영상의 콘티 · 분위기 시안을 빨리 여러 개 뽑아 볼 때",
+   "url": "https://nvlabs.github.io/Sana/Video25",
+   "importance": 2
   },
   {
    "id": "nc5474945890a",
@@ -117,6 +207,61 @@
    "importance": 2
   },
   {
+   "id": "n243dab08b47c",
+   "date": "2026-12-09",
+   "collectedAt": "2026-12-09T01:56:37.907Z",
+   "publishedAt": null,
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "unity2d"
+   ],
+   "platform": "web",
+   "source": "HN Showcase",
+   "title": "Sprite32, 32×32 스프라이트를 그리는 오픈 웨이트 확산 모델",
+   "summary": "처음부터 새로 학습한 작은 확산 모델로, 글로 적은 내용을 32×32 픽셀 스프라이트로 그려 줍니다. 가중치가 Hugging Face에 공개되어 로컬에서 횟수 제한 없이 돌릴 수 있습니다. 결과물 크기가 32×32로 고정되어 있어 쓸 곳은 좁습니다.",
+   "use": "레트로풍 2D 게임의 작은 아이템 · 아이콘 스프라이트 초안 만들 때",
+   "url": "https://hnshowcase.com/post/50746026/sprite32-open-source-diffusion-model-for-32-32-sprites-from-",
+   "importance": 1
+  },
+  {
+   "id": "n2f6c5d38d7db",
+   "date": "2026-12-09",
+   "collectedAt": "2026-12-09T01:56:37.907Z",
+   "publishedAt": "2026-12-01",
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "web",
+    "unity2d"
+   ],
+   "platform": "web",
+   "source": "Baidu ERNIE (kombitz 정리)",
+   "title": "바이두 Unlimited-SVG, 이미지를 편집 가능한 SVG 코드로 다시 그리는 모델",
+   "summary": "바이두 ERNIE 팀이 이미지를 픽셀 따라 그리기가 아니라 구조화된 SVG 코드로 다시 그려 주는 MIT 라이선스 모델을 공개했습니다. 결과는 새로 그린 그림이라 얼굴 · 로고 · 글자는 원본과 꼭 비교해야 하고, 복잡한 이미지는 시간이 오래 걸릴 수 있습니다. 커뮤니티에서 맥 · 윈도 앱과 ComfyUI 노드도 나왔습니다.",
+   "use": "웹사이트 아이콘 · 일러스트나 게임 UI 그래픽을 벡터로 바꿀 때",
+   "url": "https://huggingface.co/baidu/Unlimited-SVG",
+   "importance": 1
+  },
+  {
+   "id": "n5fda633683e0",
+   "date": "2026-12-09",
+   "collectedAt": "2026-12-09T01:56:37.907Z",
+   "publishedAt": null,
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "unity3d"
+   ],
+   "platform": "web",
+   "source": "N4D 블로그",
+   "title": "N4D 연구팀 MIKU, 3D 모델에 PBR 텍스처를 입히는 방법 (SIGGRAPH Asia 2026)",
+   "summary": "3D 메시와 참고 이미지 한 장으로 먼저 조명이 빠진 알베도 맵을 만들고, 이어서 메탈릭 · 러프니스 맵까지 만들어 GLB로 내보내는 PBR 텍스처 생성 연구입니다. 조명이 바뀌어도 금속은 금속처럼 보이게 하는 데 초점을 두었고, N4D Studio의 텍스처 기능에서 써 볼 수 있다고 합니다.",
+   "use": "유니티 3D 소품 텍스처를 게임 엔진 조명에 맞는 PBR 맵으로 만들 때",
+   "url": "https://blog.neural4d.com/neural4d/n4d-miku-siggraph-asia-2026",
+   "importance": 1
+  },
+  {
    "id": "n0efb5d25a0de",
    "date": "2026-12-09",
    "collectedAt": "2026-12-08T18:00:07.846Z",
@@ -137,6 +282,21 @@
   }
  ],
  "runs": [
+  {
+   "date": "2026-12-09",
+   "at": "2026-12-09T01:56:37.907Z",
+   "added": 8,
+   "searched": [
+    "x",
+    "threads",
+    "instagram",
+    "facebook",
+    "youtube",
+    "github",
+    "web"
+   ],
+   "note": "픽셀 아트 모델 2건(RD-Flow-64/Pixelgen, Sprite32), Unity Spark 베타, Claude Design 통합, SVG 변환 · 영상 배경 제거 · 소리 포함 영상 생성 모델, PBR 텍스처 연구를 골랐고, SNS에서는 새 클로드 스킬 소식을 거의 찾지 못했다."
+  },
   {
    "date": "2026-12-09",
    "at": "2026-12-08T18:00:07.846Z",
