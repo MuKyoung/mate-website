@@ -106,7 +106,19 @@ function isListingUrl(url) {
   return false;
 }
 
-const text = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
+// 줄표(— –)는 Hub 문구에 쓰지 않는다 - 쉼표로
+const text = (v, max) => (typeof v === 'string' ? v.replace(/\s*[—–]\s*/g, ', ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
+
+/** 카드뉴스 표지 바탕 그림 - https 주소만 */
+function imageUrl(v) {
+  if (typeof v !== 'string' || v.length > 1000) return null;
+  try {
+    const u = new URL(v);
+    return u.protocol === 'https:' ? u.href : null;
+  } catch {
+    return null;
+  }
+}
 
 /** 고른 소식 하나 검사 - 맞으면 저장할 모양, 틀리면 이유 */
 function check(raw, today, now) {
@@ -142,9 +154,13 @@ function check(raw, today, now) {
       platform: platformOf(url),
       source: text(raw.source, 80),
       title,
+      // 카드뉴스: 표지 한 줄 · 본문 카드 2~4장(없으면 Hub 가 제목 · 요약으로 대신 만든다)
+      cover: text(raw.cover, 40),
       summary,
+      cards: Array.isArray(raw.cards) ? raw.cards.map((c) => text(c, 140)).filter((c) => c.length >= 4).slice(0, 4) : [],
       use: text(raw.use, 240),
       url,
+      image: imageUrl(raw.image),
       importance: imp === 1 || imp === 3 ? imp : 2,
     },
   };

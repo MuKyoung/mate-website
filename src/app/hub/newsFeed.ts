@@ -40,10 +40,16 @@ export interface NewsItem {
   platform: NewsPlatform;
   source: string;
   title: string;
+  /** 카드뉴스 표지 한 줄 - 없으면(12/09 첫 소식들) 제목으로 */
+  cover: string;
   summary: string;
+  /** 카드뉴스 본문 카드 - 없으면 요약을 문장으로 나눠 쓴다 */
+  cards: string[];
   /** 팀이 쓸 곳 한 줄 */
   use: string;
   url: string;
+  /** 원문의 대표 그림(표지 바탕) - 없으면 종류 색 표지 */
+  image: string | null;
   /** 3 주목 · 2 보통 · 1 참고 */
   importance: 1 | 2 | 3;
 }
@@ -78,7 +84,10 @@ function toItem(v: unknown): NewsItem | null {
     id: str(v.id), date: str(v.date), collectedAt: str(v.collectedAt) || `${str(v.date)}T00:00:00+09:00`,
     publishedAt: /^\d{4}-\d{2}-\d{2}$/.test(str(v.publishedAt)) ? str(v.publishedAt) : null,
     kind, claude: v.claude === true, topics, platform, source: str(v.source),
-    title: str(v.title), summary: str(v.summary), use: str(v.use), url, importance: imp,
+    title: str(v.title), cover: str(v.cover), summary: str(v.summary),
+    cards: Array.isArray(v.cards) ? v.cards.map(str).filter(Boolean).slice(0, 4) : [],
+    use: str(v.use), url, importance: imp,
+    image: /^https:\/\//.test(str(v.image)) ? str(v.image) : null,
   };
 }
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   KINDS, KIND_LABEL, PLATFORMS, PLATFORM_LABEL, TOPICS, TOPIC_LABEL, loadNews,
   type NewsFeed, type NewsItem, type NewsKind, type NewsLoad, type NewsPlatform, type NewsTopic,
@@ -10,7 +10,8 @@ import { IconSearch, NewMark, PageHead, tmFieldBase, tmGhostBtn } from './ui';
 
 /*
  * 커뮤니티 > AI 소식 - 매일 아침 7시(서울) Claude API 가 웹 검색으로 모은 새 클로드 스킬 · AI 모델 소식(newsFeed.ts).
- * 날짜별로 묶어 중요한 것부터 보여 주고, 주제 · 종류 · 출처로 거른다. 제목을 누르면 원문이 새 창에 열린다.
+ * 날짜별로 묶어 중요한 것부터 보여 주고, 주제 · 종류 · 출처로 거른다. 소식마다 인스타그램 카드뉴스처럼
+ * 정사각 카드(표지 · 본문 · 쓸 곳 · 원문)를 옆으로 넘겨 본다(12/09 사용자 요청). 제목 · 마지막 카드에서 원문이 새 창에 열린다.
  * 이 화면에서 본 소식은 읽은 것으로 적어(reads.ts) 메뉴의 빨간 숫자가 줄고, 이번에 처음 본 소식에는 N 표시를 남긴다.
  */
 
@@ -91,7 +92,7 @@ export default function AiNews({ me }: { me: string }) {
     <>
       <PageHead
         title="AI 소식"
-        lead="매일 아침 7시에 Claude 가 X · 스레드 · 인스타그램 · 페이스북 · 유튜브와 공식 발표를 찾아, 유니티 3D · 2D 리소스, 게임 개발, 영상, 웹사이트 제작에 쓸 새 클로드 스킬과 AI 모델 소식을 모읍니다. 제목을 누르면 원문이 열립니다."
+        lead="매일 아침 7시에 Claude 가 X · 스레드 · 인스타그램 · 페이스북 · 유튜브와 공식 발표를 찾아, 유니티 3D · 2D 리소스, 게임 개발, 영상, 웹사이트 제작에 쓸 새 클로드 스킬과 AI 모델 소식을 모읍니다. 카드를 옆으로 넘겨 보고, 마지막 카드에서 원문을 엽니다."
         saved={saved}
       >
         <button type="button" onClick={() => void reload()} disabled={busy} className={tmGhostBtn}>
@@ -137,7 +138,7 @@ function NewsBoard({ feed, fresh }: { feed: NewsFeed; fresh: ReadonlySet<string>
   const days = useMemo(() => {
     const shown = feed.items.filter((i) => (!topic || i.topics.includes(topic)) && (!kind || i.kind === kind)
       && (!claudeOnly || i.claude) && (!platform || i.platform === platform)
-      && (!q || norm(`${i.title} ${i.summary} ${i.use} ${i.source}`).includes(q)));
+      && (!q || norm(`${i.title} ${i.cover} ${i.summary} ${i.cards.join(' ')} ${i.use} ${i.source}`).includes(q)));
     const out: { date: string; items: NewsItem[] }[] = [];
     shown.forEach((i) => {
       const last = out[out.length - 1];
@@ -200,12 +201,12 @@ function NewsBoard({ feed, fresh }: { feed: NewsFeed; fresh: ReadonlySet<string>
         )}
         {days.map((d) => (
           <section key={d.date} aria-label={`${dayTitle(d.date, now)} 소식`}>
-            <h2 className="sticky top-0 z-[1] -mx-4 flex items-baseline gap-2 border-b border-tm-line bg-tm-card px-4 pb-2.5 pt-4 max-[720px]:-mx-3 max-[720px]:px-3">
+            <h2 className="sticky top-0 z-[5] -mx-4 flex items-baseline gap-2 border-b border-tm-line bg-tm-card px-4 pb-2.5 pt-4 max-[720px]:-mx-3 max-[720px]:px-3">
               <span className="text-[16px] font-extrabold text-tm-deep">{dayTitle(d.date, now)}</span>
               <span className="text-[13px] font-semibold text-tm-sub">{shortDate(d.date)} · {d.items.length}건</span>
             </h2>
-            <div className="grid grid-cols-1 gap-3 pt-3 min-[1180px]:grid-cols-2 min-[1800px]:grid-cols-3">
-              {d.items.map((i) => <NewsCard key={i.id} item={i} fresh={fresh.has(i.id)} />)}
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4 pt-3 max-[720px]:grid-cols-1">
+              {d.items.map((i) => <CardPost key={i.id} item={i} fresh={fresh.has(i.id)} />)}
             </div>
           </section>
         ))}
@@ -223,33 +224,206 @@ function NewsBoard({ feed, fresh }: { feed: NewsFeed; fresh: ReadonlySet<string>
   );
 }
 
-function NewsCard({ item, fresh }: { item: NewsItem; fresh: boolean }) {
+/* ── 카드뉴스 - 소식 하나 = 정사각 카드 여러 장(표지 → 본문 → 쓸 곳 → 원문), 옆으로 밀어 넘긴다 ──
+ * 카드 면은 사진처럼 테마(밝게 · 어둡게)와 상관없이 같은 색이다: 깊은 검정 + 순백 + 종류마다 쨍한 한 색.
+ * 글자 크기는 카드 폭(cqw)을 따라 커지고 작아진다. */
+
+const KIND_FILL: Record<NewsKind, string> = { skill: 'bg-violet-600', model: 'bg-teal-600', tool: 'bg-blue-700' };
+const KIND_INK: Record<NewsKind, string> = { skill: 'text-violet-300', model: 'text-teal-300', tool: 'text-sky-300' };
+
+type Slide = { type: 'cover' } | { type: 'body'; text: string } | { type: 'use'; text: string } | { type: 'end' };
+
+/** 카드 문구가 없는 소식(12/09 첫 소식들)은 요약을 문장마다 한 장으로 */
+function sentences(s: string): string[] {
+  return s.replace(/([.!?])\s+/g, '$1\n').split('\n').map((p) => p.trim()).filter(Boolean).slice(0, 4);
+}
+
+function slidesOf(i: NewsItem): Slide[] {
+  const body = i.cards.length > 0 ? i.cards : sentences(i.summary);
+  return [
+    { type: 'cover' },
+    ...body.map((text): Slide => ({ type: 'body', text })),
+    ...(i.use ? [{ type: 'use', text: i.use } as Slide] : []),
+    { type: 'end' },
+  ];
+}
+
+const hashtag = (t: NewsTopic) => `#${TOPIC_LABEL[t].replace(/\s+/g, '')}`;
+
+function CardPost({ item, fresh }: { item: NewsItem; fresh: boolean }) {
+  const slides = useMemo(() => slidesOf(item), [item]);
+  const total = slides.length;
+  const track = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(0);
+  const [broken, setBroken] = useState(false);
+  const go = (n: number) => {
+    const el = track.current;
+    if (el) el.scrollTo({ left: Math.max(0, Math.min(total - 1, n)) * el.clientWidth, behavior: 'smooth' });
+  };
+  const onScroll = () => {
+    const el = track.current;
+    if (el && el.clientWidth > 0) setAt(Math.round(el.scrollLeft / el.clientWidth));
+  };
+  const who = item.source || PLATFORM_LABEL[item.platform];
+  const arrow =
+    'absolute top-1/2 z-[2] grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-zinc-900 shadow-md ' +
+    'opacity-0 transition-opacity duration-150 hover:bg-white group-hover:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:hidden';
+
   return (
-    <article className="flex min-w-0 flex-col gap-2.5 rounded-tm-sm border border-tm-line bg-tm-card p-4 max-[720px]:p-3.5">
-      <div className="flex flex-wrap items-center gap-1.5">
+    <article className="flex w-full min-w-0 max-w-[560px] flex-col justify-self-center overflow-hidden rounded-tm-sm border border-tm-line bg-tm-card">
+      <header className="flex min-w-0 items-center gap-2.5 px-3 py-2.5">
+        <span aria-hidden className={`grid h-9 w-9 flex-none place-items-center rounded-full text-[14px] font-extrabold text-white ${KIND_FILL[item.kind]}`}>
+          {who.replace(/^@/, '').slice(0, 1).toUpperCase()}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[14px] font-bold text-tm-ink">{who}</p>
+          <p className="truncate text-[12.5px] text-tm-sub">
+            {PLATFORM_LABEL[item.platform]}{item.publishedAt && ` · ${shortDate(item.publishedAt)} 게시`}
+          </p>
+        </div>
         {fresh && <NewMark label="새 소식" title="이번에 처음 보는 소식" />}
-        <span className={`${badge} ${KIND_TONE[item.kind]}`}>{KIND_LABEL[item.kind]}</span>
         {item.importance === 3 && <span className={`${badge} bg-tm-warn-tint text-tm-warn`}>주목</span>}
-        <span className={`${badge} border border-tm-line text-tm-sub`}>{PLATFORM_LABEL[item.platform]}</span>
-        {item.source && <span className="min-w-0 truncate text-[13px] font-semibold text-tm-sub">{item.source}</span>}
+      </header>
+
+      <div className="group relative">
+        <div
+          ref={track}
+          onScroll={onScroll}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+              e.preventDefault();
+              go(at + (e.key === 'ArrowRight' ? 1 : -1));
+            }
+          }}
+          tabIndex={0}
+          role="group"
+          aria-roledescription="카드뉴스"
+          aria-label={`${item.title}, 카드 ${total}장`}
+          className="flex aspect-square snap-x snap-mandatory overflow-x-auto overscroll-x-contain [container-type:inline-size] [scrollbar-width:none] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-tm-blue [&::-webkit-scrollbar]:hidden"
+        >
+          {slides.map((s, n) => (
+            <div key={n} role="group" aria-roledescription="카드" aria-label={`${n + 1} / ${total}`}
+              className="relative h-full w-full flex-none snap-start snap-always overflow-hidden [word-break:keep-all]">
+              <SlideFace slide={s} item={item} n={n} total={total} image={broken ? null : item.image} onBroken={() => setBroken(true)} />
+            </div>
+          ))}
+        </div>
+        {at > 0 && (
+          <button type="button" onClick={() => go(at - 1)} aria-label="이전 카드" className={`${arrow} left-2`}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m15 18-6-6 6-6" /></svg>
+          </button>
+        )}
+        {at < total - 1 && (
+          <button type="button" onClick={() => go(at + 1)} aria-label="다음 카드" className={`${arrow} right-2`}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m9 18 6-6-6-6" /></svg>
+          </button>
+        )}
       </div>
-      <h3 className="text-[16.5px] font-extrabold leading-[1.45] text-tm-ink">
-        <a href={item.url} target="_blank" rel="noopener noreferrer" className="hover:text-tm-blue hover:underline">{item.title}</a>
-      </h3>
-      {item.summary && <p className="text-[14.5px] leading-[1.7] text-tm-ink">{item.summary}</p>}
-      {item.use && (
-        <p className="rounded-tm-sm bg-tm-tint px-3 py-2 text-[14px] leading-[1.6] text-tm-ink">
-          <b className="mr-1.5 font-extrabold text-tm-blue">쓸 곳</b>{item.use}
+
+      <div className="flex justify-center gap-1.5 pt-2.5" aria-hidden>
+        {slides.map((_, n) => (
+          <span key={n} className={`h-1.5 w-1.5 rounded-full transition-colors duration-150 ${n === at ? KIND_FILL[item.kind] : 'bg-tm-line'}`} />
+        ))}
+      </div>
+
+      <div className="flex flex-1 flex-col gap-1.5 px-3.5 pb-3.5 pt-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className={`${badge} ${KIND_TONE[item.kind]}`}>{KIND_LABEL[item.kind]}</span>
+        </div>
+        <h3 className="text-[15px] font-extrabold leading-[1.5] text-tm-ink">
+          <a href={item.url} target="_blank" rel="noopener noreferrer" className="hover:text-tm-blue hover:underline">{item.title}</a>
+        </h3>
+        <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-[13px]">
+          {item.topics.map((t) => <span key={t} className="font-semibold text-tm-blue">{hashtag(t)}</span>)}
+          <a href={item.url} target="_blank" rel="noopener noreferrer"
+            className="ml-auto inline-flex min-h-[28px] items-center font-bold text-tm-blue hover:underline [@media(pointer:coarse)]:min-h-11">
+            원문 보기 ↗
+          </a>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function SlideFace({ slide, item, n, total, image, onBroken }: {
+  slide: Slide; item: NewsItem; n: number; total: number; image: string | null; onBroken: () => void;
+}) {
+  const small = 'text-[clamp(11px,3.3cqw,15px)] font-bold';
+  const counter = (
+    <span className={`absolute right-[5cqw] top-[5cqw] z-[1] rounded-full bg-black/60 px-[2.6cqw] py-[1cqw] tabular-nums text-white ${small}`}>
+      {n + 1}/{total}
+    </span>
+  );
+  const brand = <span className={`text-white/75 ${small}`}>MATE AI 소식</span>;
+  const tag = (tone: string) => (
+    <span className={`inline-flex w-fit rounded-full px-[2.8cqw] py-[1.1cqw] ${small} ${tone}`}>{KIND_LABEL[item.kind]}</span>
+  );
+
+  if (slide.type === 'cover') {
+    const words = item.cover || item.title;
+    return (
+      <div className={`relative flex h-full flex-col justify-between p-[7cqw] text-white ${image ? 'bg-zinc-950' : KIND_FILL[item.kind]}`}>
+        {image && (
+          <>
+            {/* 원문의 대표 그림(링크 미리보기와 같은 것) - 못 읽으면 종류 색 표지로 */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={onBroken}
+              className="absolute inset-0 h-full w-full object-cover" />
+            <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-black/10" />
+          </>
+        )}
+        {counter}
+        <div className="relative">{tag(image ? `${KIND_FILL[item.kind]} text-white` : 'bg-white text-zinc-950')}</div>
+        <div className="relative">
+          <p className={`font-extrabold leading-[1.3] ${item.cover ? 'text-[clamp(22px,8.4cqw,42px)]' : 'text-[clamp(19px,6.4cqw,32px)]'}`}>{words}</p>
+          <p className="mt-[3.5cqw] flex flex-wrap items-center gap-x-[2cqw]">
+            {brand}<span className={`text-white/75 ${small}`}>{shortDate(item.date)}</span>
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (slide.type === 'body') {
+    return (
+      <div className="relative flex h-full flex-col bg-zinc-950 p-[7cqw] text-white">
+        {counter}
+        {tag(`${KIND_FILL[item.kind]} text-white`)}
+        <p className="my-auto py-[4cqw] text-[clamp(17px,6cqw,30px)] font-bold leading-[1.6]">{slide.text}</p>
+        {brand}
+      </div>
+    );
+  }
+
+  if (slide.type === 'use') {
+    return (
+      <div className={`relative flex h-full flex-col p-[7cqw] text-white ${KIND_FILL[item.kind]}`}>
+        {counter}
+        <span className={`inline-flex w-fit rounded-full bg-white px-[2.8cqw] py-[1.1cqw] text-zinc-950 ${small}`}>쓸 곳</span>
+        <p className="my-auto py-[4cqw] text-[clamp(18px,6.6cqw,32px)] font-extrabold leading-[1.5]">{slide.text}</p>
+        {brand}
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative flex h-full flex-col bg-zinc-950 p-[7cqw] text-white">
+      {counter}
+      <span className={`${KIND_INK[item.kind]} ${small}`}>원문</span>
+      <div className="my-auto flex min-w-0 flex-col gap-[2.6cqw] py-[3cqw]">
+        <p className="break-all text-[clamp(20px,7.4cqw,36px)] font-extrabold leading-[1.3]">{item.source || PLATFORM_LABEL[item.platform]}</p>
+        <p className={`text-white/75 ${small}`}>
+          {PLATFORM_LABEL[item.platform]}{item.publishedAt && ` · ${shortDate(item.publishedAt)} 게시`}
         </p>
-      )}
-      <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-[13px] text-tm-sub">
-        {item.topics.map((t) => <span key={t} className="font-semibold">#{TOPIC_LABEL[t]}</span>)}
-        {item.publishedAt && <span>· {shortDate(item.publishedAt)} 게시</span>}
+        <p className={`flex flex-wrap gap-x-[2.4cqw] ${KIND_INK[item.kind]} ${small}`}>
+          {item.topics.map((t) => <span key={t}>{hashtag(t)}</span>)}
+        </p>
         <a href={item.url} target="_blank" rel="noopener noreferrer"
-          className="ml-auto inline-flex min-h-[28px] items-center font-bold text-tm-blue hover:underline [@media(pointer:coarse)]:min-h-11">
+          className="mt-[2cqw] inline-flex w-fit items-center rounded-full bg-white px-[5cqw] py-[2.6cqw] text-[clamp(14px,4.4cqw,20px)] font-extrabold text-zinc-950 hover:bg-zinc-200">
           원문 보기 ↗
         </a>
       </div>
-    </article>
+      {brand}
+    </div>
   );
 }

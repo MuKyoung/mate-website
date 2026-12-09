@@ -14,6 +14,7 @@
  */
 
 import Anthropic from '@anthropic-ai/sdk';
+import { ogImage } from './og.mjs';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,9 +51,11 @@ const SUBMIT = {
         items: {
           type: 'object',
           additionalProperties: false,
-          required: ['title', 'summary', 'use', 'kind', 'claude', 'topics', 'source', 'url', 'publishedAt', 'importance'],
+          required: ['title', 'cover', 'summary', 'cards', 'use', 'kind', 'claude', 'topics', 'source', 'url', 'publishedAt', 'importance'],
           properties: {
             title: { type: 'string', description: '한국어 제목 한 줄' },
+            cover: { type: 'string', description: '카드뉴스 표지 문구, 24자 안팎 한 줄' },
+            cards: { type: 'array', items: { type: 'string' }, description: '카드뉴스 본문 카드 2~4장, 장마다 한두 문장(70자 안팎)' },
             summary: { type: 'string', description: '한국어 요약 2~3문장' },
             use: { type: 'string', description: 'MATE 팀이 쓸 곳 한 줄' },
             kind: { type: 'string', enum: KINDS },
@@ -158,6 +161,8 @@ if (!dir || !out) {
 try {
   const result = await collect(dir);
   const items = Array.isArray(result?.items) ? result.items : [];
+  // 카드뉴스 표지 바탕 - 원문의 대표 그림(토큰을 쓰지 않는 보통 요청)
+  await Promise.all(items.map(async (i) => { if (i && typeof i === 'object') i.image = await ogImage(i.url); }));
   writeFileSync(out, `${JSON.stringify({ ...result, items, model: MODEL, usage, costUsd: Number(costUsd().toFixed(4)) }, null, 1)}\n`);
   const line = `모델 ${MODEL} · 소식 ${items.length}건 · 검색 ${usage.searches}번 · 열기 ${usage.fetches}번 · 요청 ${usage.rounds}번 · `
     + `입력 ${usage.input + usage.cacheRead + usage.cacheWrite} 토큰(캐시 읽기 ${usage.cacheRead}) · 출력 ${usage.output} 토큰 · 어림 비용 $${costUsd().toFixed(2)}`;
