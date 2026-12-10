@@ -1,7 +1,85 @@
 {
  "version": 1,
- "updatedAt": "2026-12-09T06:58:26.370Z",
+ "updatedAt": "2026-12-10T10:16:04.815Z",
  "items": [
+  {
+   "id": "na309e17eedca",
+   "date": "2026-12-10",
+   "collectedAt": "2026-12-10T10:16:04.815Z",
+   "publishedAt": "2026-12-07",
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "video"
+   ],
+   "platform": "web",
+   "source": "Cohere 공식 블로그",
+   "title": "Cohere Transcribe 2 공개, 한국어 되고 단어별 타임스탬프 주는 오픈 음성 인식 모델",
+   "cover": "자막 뽑기 좋은 오픈 음성 인식",
+   "summary": "Cohere가 오픈 웨이트 음성 인식 모델 Transcribe 2(2B)와 작은 Transcribe 2 Nano(450M)를 Apache 2.0으로 공개했다. 한국어를 포함한 14개 언어, 단어 단위 타임스탬프, 언어 자동 감지, 그대로 받아쓰기·정리된 받아쓰기 모드를 지원한다. 기기 안이나 자체 클라우드, Cohere API, OpenRouter에서 쓸 수 있다.",
+   "cards": [
+    "Cohere가 음성 인식 모델 Transcribe 2와 450M 크기의 Nano를 공개했어요.",
+    "한국어를 포함한 14개 언어를 알아듣고, 언어도 스스로 알아내요.",
+    "단어마다 시간 정보를 붙여 주고, 그대로 받아쓰기·깔끔한 정리 두 방식을 골라요.",
+    "Apache 2.0 라이선스라 가중치를 받아 내 컴퓨터나 클라우드에서 돌릴 수 있어요."
+   ],
+   "use": "영상 편집 때 한국어 내레이션·인터뷰 자막을 단어 단위 싱크로 뽑을 때",
+   "url": "https://cohere.com/blog/transcribe-2",
+   "image": "https://cdn.sanity.io/images/rjtqmwfu/web3-prod/37b39b4dbc602a7cf4db2d5034439fec63629787-3840x2160.png?rect=0,72,3840,2016&w=1200&h=630&q=80&fit=crop&auto=format",
+   "importance": 2
+  },
+  {
+   "id": "ncaf24c6c7fed",
+   "date": "2026-12-10",
+   "collectedAt": "2026-12-10T10:16:04.815Z",
+   "publishedAt": "2026-12-07",
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "web",
+    "game"
+   ],
+   "platform": "web",
+   "source": "Meta Model API 블로그",
+   "title": "메타 Muse Ember 1.1, 시각·3D 코드 결과물이 좋아진 코딩·에이전트 모델",
+   "cover": "3D 프로토타입 코드 더 잘 짜는 메타 모델",
+   "summary": "메타가 일상 코딩과 에이전트 작업용 모델 Muse Ember 1.1을 공개했다. 1.0보다 여러 단계 도구 작업, 시각·3D 코드 출력, 긴 입력 처리가 나아졌고 긴 문맥 추가 요금이 없어졌다. 12월 15일까지 Muse Code와 Meta Model API, OpenRouter 등에서 무료로 시험할 수 있다.",
+   "cards": [
+    "메타가 코딩·에이전트용 모델 Muse Ember 1.1을 Muse Code와 Meta Model API에 냈어요.",
+    "1.0보다 시각·3D 화면 코드와 인터랙티브 프로토타입을 더 풍부하게 만든대요.",
+    "여러 단계 도구 사용이 나아졌고, 긴 입력도 더 빨리 처리해요.",
+    "12월 15일까지 Muse Code 플랜과 Meta Model API 등에서 무료로 써 볼 수 있어요."
+   ],
+   "use": "웹 랜딩페이지나 three.js 3D 프로토타입 코드를 다른 모델과 비교해 볼 때",
+   "url": "https://dev.meta.ai/resources/blog/build-with-muse-ember-1-1",
+   "image": "https://dev.meta.ai/media/80",
+   "importance": 1
+  },
+  {
+   "id": "na8f687fee09a",
+   "date": "2026-12-10",
+   "collectedAt": "2026-12-10T10:16:04.815Z",
+   "publishedAt": "2026-12-09",
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "unity3d"
+   ],
+   "platform": "web",
+   "source": "PulseAugur (arXiv 논문 요약)",
+   "title": "Rig-from-Motion, 리깅 데이터 없이 정적 메시를 리깅·애니메이션하는 연구",
+   "cover": "리깅 없이 메시를 움직이는 연구",
+   "summary": "Rig-from-Motion(RfM)은 사람이 리깅한 학습 데이터 없이 정적 3D 메시에서 리깅과 애니메이션을 만드는 연구 프레임워크다. 영상 확산 모델의 움직임 지식과 확률적 뼈대 표현을 써서 텍스트 동작 설명으로 그럴듯한 애니메이션을 만든다. 현재는 arXiv 논문 단계다.",
+   "cards": [
+    "리깅된 학습 데이터 없이 3D 메시에 뼈대와 애니메이션을 만드는 연구 RfM이 나왔어요.",
+    "영상 생성 모델이 아는 움직임을 빌려, 텍스트 동작 설명으로 메시를 움직여요.",
+    "아직 논문 단계라 바로 쓸 도구는 아니에요."
+   ],
+   "use": "AI로 만든 3D 캐릭터·소품의 자동 리깅 흐름을 살펴볼 때 참고",
+   "url": "https://pulseaugur.com/cluster/396762-new-framework-generates-3d-animations-without-rigged-training-data",
+   "image": null,
+   "importance": 1
+  },
   {
    "id": "nbabec62046a1",
    "date": "2026-12-09",
@@ -428,6 +506,21 @@
   }
  ],
  "runs": [
+  {
+   "date": "2026-12-10",
+   "at": "2026-12-10T10:16:04.815Z",
+   "added": 3,
+   "searched": [
+    "x",
+    "threads",
+    "instagram",
+    "facebook",
+    "youtube",
+    "github",
+    "web"
+   ],
+   "note": "어제 알린 것 말고 새 소식은 적었음. Cohere 오픈 음성 인식 Transcribe 2, 메타 Muse Ember 1.1, 리깅 없이 메시를 움직이는 연구 RfM 3건만 고름. 검색 한도가 일찍 차서 인스타·페북·유튜브는 한두 번씩만 찾음."
+  },
   {
    "date": "2026-12-09",
    "at": "2026-12-09T06:58:26.370Z",
