@@ -1,7 +1,33 @@
 {
  "version": 1,
- "updatedAt": "2026-12-10T10:16:04.815Z",
+ "updatedAt": "2026-12-11T11:28:57.357Z",
  "items": [
+  {
+   "id": "n731881e52670",
+   "date": "2026-12-11",
+   "collectedAt": "2026-12-11T11:28:57.357Z",
+   "publishedAt": "2026-12-07",
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "video"
+   ],
+   "platform": "x",
+   "source": "@ViduAI_official",
+   "title": "Vidu S3 오픈소스 공개, 실시간 1080p 아바타·영상 편집 모델",
+   "cover": "실시간으로 바뀌는 영상 모델, 공개",
+   "summary": "셩슈(Shengshu)와 칭화대가 실시간 영상 모델 Vidu S3를 오픈소스로 공개했다. 사진 한 장으로 말하는 아바타를 만드는 S3-Avatar와 영상 흐름을 바로 바꾸는 S3-Editing이 들어 있다. 체크포인트는 자체 커뮤니티 라이선스를 따른다.",
+   "cards": [
+    "셩슈와 칭화대가 실시간 영상 모델 Vidu S3를 오픈소스로 공개했어요.",
+    "S3-Avatar는 사진 한 장으로 말하고 반응하는 디지털 휴먼을 실시간으로 만들어요.",
+    "S3-Editing은 영상이 흐르는 동안 옷, 캐릭터, 배경을 바꾸거나 효과를 더해요.",
+    "GitHub·Hugging Face로 받을 수 있지만, Apache 같은 라이선스가 아니라 자체 커뮤니티 라이선스예요."
+   ],
+   "use": "영상 콘텐츠용 말하는 캐릭터·배경 교체 시안 테스트할 때(라이선스 먼저 확인)",
+   "url": "https://x.com/ViduAI_official/status/2129940341440786600",
+   "image": null,
+   "importance": 2
+  },
   {
    "id": "na309e17eedca",
    "date": "2026-12-10",
@@ -506,6 +532,21 @@
   }
  ],
  "runs": [
+  {
+   "date": "2026-12-11",
+   "at": "2026-12-11T11:28:57.357Z",
+   "added": 1,
+   "searched": [
+    "x",
+    "threads",
+    "instagram",
+    "facebook",
+    "youtube",
+    "github",
+    "web"
+   ],
+   "note": "새 소식 2건: Vidu S3 오픈소스 실시간 영상 모델, Claude Code 2.1.341~345. 검색 한도에 걸려 SNS 몇 곳은 한 번씩만 찾았고, 나머지 결과는 대부분 7일 넘은 글이거나 이미 알린 소식이었음"
+  },
   {
    "date": "2026-12-10",
    "at": "2026-12-10T10:16:04.815Z",
