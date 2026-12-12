@@ -1,7 +1,35 @@
 {
  "version": 1,
- "updatedAt": "2026-12-11T11:28:57.357Z",
+ "updatedAt": "2026-12-12T11:47:13.554Z",
  "items": [
+  {
+   "id": "n5a2fdb856bfc",
+   "date": "2026-12-12",
+   "collectedAt": "2026-12-12T11:47:13.554Z",
+   "publishedAt": "2026-12-11",
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "web",
+    "game",
+    "video"
+   ],
+   "platform": "x",
+   "source": "X 트렌딩 (OpenAI 발표)",
+   "title": "OpenAI GPT-6.3 Astra 출시, 코딩·시각 디자인 강화하고 영상·음성까지 직접 이해",
+   "cover": "영상도 알아듣는 GPT-6.3 Astra",
+   "summary": "OpenAI가 새 대표 모델 GPT-6.3 Astra를 공개하고 ChatGPT, Codex, API에 순차 적용하고 있습니다. 코딩과 시각 디자인, 업무 작업을 강화했고 영상·음성을 직접 이해하며, 최대 24시간짜리 작업을 이어 가는 persistent 모드를 넣었습니다.",
+   "cards": [
+    "OpenAI가 새 대표 모델 GPT-6.3 Astra를 내놓았어요. ChatGPT, Codex, API에서 쓸 수 있어요.",
+    "코딩, 시각 디자인, 업무 작업 성능을 끌어올렸다고 해요.",
+    "영상과 음성을 직접 이해하고, 최대 24시간짜리 긴 작업을 이어 가는 persistent 모드가 들어갔어요.",
+    "같은 요금제에서 GPT-6.2 Astra보다 Plus·Pro·Business 사용량이 3배 늘었어요."
+   ],
+   "use": "웹 랜딩페이지 · 게임 프로토타입 코딩을 클로드와 비교해 볼 때, 영상 결과물 검토를 맡겨 볼 때",
+   "url": "https://x.com/i/trending/2131466944444297511",
+   "image": null,
+   "importance": 2
+  },
   {
    "id": "n731881e52670",
    "date": "2026-12-11",
@@ -532,6 +560,21 @@
   }
  ],
  "runs": [
+  {
+   "date": "2026-12-12",
+   "at": "2026-12-12T11:47:13.554Z",
+   "added": 1,
+   "searched": [
+    "x",
+    "threads",
+    "instagram",
+    "facebook",
+    "youtube",
+    "github",
+    "web"
+   ],
+   "note": "새 소식은 OpenAI GPT-6.3 Astra 출시와 Claude Code 2.1.345~346 두 건. Tripo H3.5 후속 기사는 이미 알린 소식과 겹쳐서 뺐고, 나머지 검색 결과는 대부분 7일이 지났다."
+  },
   {
    "date": "2026-12-11",
    "at": "2026-12-11T11:28:57.357Z",
