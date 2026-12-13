@@ -1,7 +1,86 @@
 {
  "version": 1,
- "updatedAt": "2026-12-12T11:47:13.554Z",
+ "updatedAt": "2026-12-13T09:31:50.040Z",
  "items": [
+  {
+   "id": "ne303ed6c42e8",
+   "date": "2026-12-13",
+   "collectedAt": "2026-12-13T09:31:50.040Z",
+   "publishedAt": "2026-12-09",
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "video"
+   ],
+   "platform": "web",
+   "source": "Black Forest Labs 릴리스 노트",
+   "title": "Black Forest Labs FLUX 3.1 Video 정식 출시, 레퍼런스 8개로 영상 생성·편집",
+   "cover": "레퍼런스 8개로 찍는 FLUX 영상",
+   "summary": "Black Forest Labs가 FLUX 3.1 Video를 API로 정식 출시했습니다. 이미지 · 영상 · 오디오 레퍼런스를 최대 8개까지 섞어 넣어 인물과 소리를 일관되게 맞추고, 기존 영상 편집 · 첫 프레임 애니메이션 · 소리가 함께 나오는 텍스트→영상 생성을 지원합니다. 빠른 모드와 품질 모드를 고를 수 있습니다.",
+   "cards": [
+    "Black Forest Labs가 영상 모델 FLUX 3.1 Video를 정식 출시했습니다.",
+    "이미지 · 영상 · 오디오 레퍼런스를 한 번에 최대 8개까지 넣어 캐릭터 · 목소리 · 음악을 맞춰 줍니다.",
+    "기존 영상을 넣어 대상 바꾸기, 화면 속 글자 고치기, 카메라 구도 · 조명 바꾸기도 됩니다.",
+    "텍스트만으로, 또는 첫 프레임 이미지로 소리까지 함께 담긴 영상을 만들 수 있습니다."
+   ],
+   "use": "게임 트레일러 · 홍보 영상에서 캐릭터 모습과 목소리를 맞춘 컷을 만들 때",
+   "url": "https://docs.bfl.ml/release-notes",
+   "image": null,
+   "importance": 2
+  },
+  {
+   "id": "n943cb21e642c",
+   "date": "2026-12-13",
+   "collectedAt": "2026-12-13T09:31:50.040Z",
+   "publishedAt": "2026-12-10",
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "video"
+   ],
+   "platform": "web",
+   "source": "Google 공식 블로그",
+   "title": "구글 Gemini Transcribe 1 · Live 1 공개, 8시간 녹음 받아쓰기와 화자 구분",
+   "cover": "자막 뽑기 좋은 구글 받아쓰기 모델",
+   "summary": "구글이 음성을 글로 바꾸는 새 모델 두 개를 공개했습니다. Gemini Transcribe 1은 최대 8시간 녹음을 타임스탬프 · 화자 구분과 함께 받아쓰고, Live 1은 실시간 스트리밍용입니다. 최대 1,000개 맞춤 용어를 넣을 수 있고 Google AI Studio와 Gemini API에서 바로 쓸 수 있습니다.",
+   "cards": [
+    "구글이 음성 인식 모델 Gemini Transcribe 1과 Gemini Transcribe Live 1을 내놓았습니다.",
+    "Transcribe 1은 최대 8시간 녹음을 타임스탬프와 화자 구분까지 붙여 받아씁니다.",
+    "전문 용어를 최대 1,000개까지 넣어 두면 그 단어를 바르게 적어 줍니다.",
+    "Live 1은 88개 언어 실시간 받아쓰기용이며, 둘 다 Google AI Studio와 Gemini API에서 씁니다."
+   ],
+   "use": "개발 영상 · 인터뷰 녹화본의 자막 초안을 타임스탬프와 함께 뽑을 때",
+   "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-transcribe-1",
+   "image": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/gemini_transcribe_bundle__blog-header.width-1300.jpg",
+   "importance": 2
+  },
+  {
+   "id": "n3f1000d169e2",
+   "date": "2026-12-13",
+   "collectedAt": "2026-12-13T09:31:50.040Z",
+   "publishedAt": "2026-12-10",
+   "kind": "tool",
+   "claude": true,
+   "topics": [
+    "game",
+    "web"
+   ],
+   "platform": "github",
+   "source": "anthropics/claude-code GitHub 릴리스",
+   "title": "Claude Code v2.1.345, 멈춘 워크플로 이어 하기와 MCP · 플러그인 문제 수정",
+   "cover": "멈춘 작업, 이어서 돌린다",
+   "summary": "Claude Code v2.1.345가 나왔습니다. 멈추거나 실패한 워크플로를 이어서 실행하는 기능이 생겼고, MCP 서버 · 플러그인 설치와 관련된 여러 오류가 고쳐졌습니다. 유니티 MCP나 여러 플러그인을 붙여 쓰는 팀이라면 업데이트해 둘 만합니다.",
+   "cards": [
+    "Claude Code v2.1.345가 나왔습니다.",
+    "실패했거나 직접 멈춘 워크플로를 /workflows 에서 p 키로 이어서 돌릴 수 있습니다. 끝난 에이전트는 다시 돌지 않습니다.",
+    "MCP 도구가 너무 커서 '프롬프트가 너무 깁니다'에 갇히던 문제 등 MCP 관련 오류를 고쳤습니다.",
+    "공식 플러그인 설치 실패, 마켓플레이스 이름 변경 뒤 플러그인이 지워지던 문제도 고쳤습니다."
+   ],
+   "use": "유니티 MCP · 플러그인을 붙여 Claude Code로 긴 작업을 돌릴 때",
+   "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.345",
+   "image": null,
+   "importance": 1
+  },
   {
    "id": "n5a2fdb856bfc",
    "date": "2026-12-12",
@@ -560,6 +639,21 @@
   }
  ],
  "runs": [
+  {
+   "date": "2026-12-13",
+   "at": "2026-12-13T09:31:50.040Z",
+   "added": 3,
+   "searched": [
+    "x",
+    "threads",
+    "instagram",
+    "facebook",
+    "youtube",
+    "github",
+    "web"
+   ],
+   "note": "새로 넣을 만한 소식은 FLUX 3.1 Video 정식 출시, 구글 Gemini Transcribe 1, Claude Code v2.1.345 세 건뿐이었다. 검색 사용 한도에 걸려 SNS는 일부만 두 번씩 찾았다."
+  },
   {
    "date": "2026-12-12",
    "at": "2026-12-12T11:47:13.554Z",
