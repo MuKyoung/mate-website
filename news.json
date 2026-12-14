@@ -1,7 +1,34 @@
 {
  "version": 1,
- "updatedAt": "2026-12-13T09:31:50.040Z",
+ "updatedAt": "2026-12-14T09:56:01.202Z",
  "items": [
+  {
+   "id": "n37b82e6ec4f8",
+   "date": "2026-12-14",
+   "collectedAt": "2026-12-14T09:56:01.202Z",
+   "publishedAt": "2026-12-13",
+   "kind": "tool",
+   "claude": true,
+   "topics": [
+    "game",
+    "web"
+   ],
+   "platform": "web",
+   "source": "Claude 공식 Changelog",
+   "title": "Claude Code VS Code 확장, 터미널 명령 · 출력과 열린 탭을 Claude가 직접 읽음",
+   "cover": "빌드 에러, 복붙 없이 물어보기",
+   "summary": "Claude Code VS Code 확장에서 통합 터미널에 최근 친 명령과 출력, 지금 열린 탭을 Claude에게 바로 물어볼 수 있게 됐다. 빌드 에러를 복사해 붙이지 않고 '왜 빌드가 실패했지?'라고 물으면 된다. 권한 규칙으로 볼 때마다 승인을 받게 하거나 접근을 끌 수 있고, 서드파티 제공자를 쓰거나 텔레메트리를 끈 환경 등에서는 쓸 수 없다.",
+   "cards": [
+    "Claude Code VS Code 확장에서 통합 터미널에 최근 친 명령과 그 출력을 Claude가 직접 볼 수 있게 됐어요.",
+    "\"빌드가 왜 실패했지?\"라고만 물으면 돼요. 에러를 프롬프트에 복사해 붙일 필요가 없어요.",
+    "지금 탭에 열린 파일이 무엇인지도 물어볼 수 있어요.",
+    "권한 규칙으로 볼 때마다 먼저 묻게 하거나, 터미널 · 탭 접근을 끌 수 있어요."
+   ],
+   "use": "유니티 · 웹 프로젝트 빌드 에러를 VS Code에서 바로 Claude에게 물어볼 때",
+   "url": "https://claude.com/changelog/vs-code-reads-terminal-and-tabs",
+   "image": "https://assets.claude.com/de521a73817aa092ac7eed5e1c55b39c40cb39ef.png?rect=0%2C72%2C3840%2C2016&w=2400&h=1260&fit=crop",
+   "importance": 2
+  },
   {
    "id": "ne303ed6c42e8",
    "date": "2026-12-13",
@@ -639,6 +666,21 @@
   }
  ],
  "runs": [
+  {
+   "date": "2026-12-14",
+   "at": "2026-12-14T09:56:01.202Z",
+   "added": 1,
+   "searched": [
+    "x",
+    "threads",
+    "instagram",
+    "facebook",
+    "youtube",
+    "github",
+    "web"
+   ],
+   "note": "새 소식은 Claude Code 2건(VS Code에서 터미널 읽기, v2.1.346)뿐이고, Tripo H3.5 정식 출시 등 나머지는 이미 알렸거나 7일이 지난 것이라 뺐다."
+  },
   {
    "date": "2026-12-13",
    "at": "2026-12-13T09:31:50.040Z",
