@@ -1,7 +1,134 @@
 {
  "version": 1,
- "updatedAt": "2026-12-15T15:59:26.406Z",
+ "updatedAt": "2026-12-16T09:45:38.259Z",
  "items": [
+  {
+   "id": "n2f202235d039",
+   "date": "2026-12-16",
+   "collectedAt": "2026-12-16T09:45:38.259Z",
+   "publishedAt": "2026-12-14",
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "video"
+   ],
+   "platform": "web",
+   "source": "Kling AI 공식 블로그",
+   "title": "Kling 4.5 Preview 출시, 한 번에 45초 영상과 싼 480p 초안 모드",
+   "cover": "한 번에 45초, 클링 4.5",
+   "summary": "Kling AI가 한 번에 최대 45초 영상을 만드는 Kling 4.5 Preview를 구독자에게 공개했습니다. 텍스트·이미지로 영상을 만들고, 480p로 싸게 미리 보는 Draft Mode와 다국어 립싱크·음향 생성을 지원합니다.",
+   "cards": [
+    "콰이쇼우 Kling AI가 차세대 모델 Kling 4.5의 미리보기판을 전 세계 구독자에게 열었습니다.",
+    "글이나 이미지로 3초에서 45초까지의 영상을 한 번에 만들 수 있습니다.",
+    "새 Draft Mode는 480p로 싸게 미리 뽑아 보고, 고른 장면만 1080p로 만듭니다.",
+    "여러 언어 대사와 입모양 맞추기, 장면에 맞춰 바뀌는 음악 · 효과음도 넓어졌습니다."
+   ],
+   "use": "게임 트레일러 · 홍보 영상 콘티를 Draft Mode로 빠르게 여러 안 뽑아 볼 때",
+   "url": "https://kling.ai/blog/kling45preview-is-now-live-subscribers-get-early-access",
+   "image": "https://static-44.klingai-cdn-aws.com/kling-blog/file/c9b0714088d7dcb8b5c2d0881f403940d8d250b4752b3e1d4b0c0446d6138850.png",
+   "importance": 3
+  },
+  {
+   "id": "n0d0140188c23",
+   "date": "2026-12-16",
+   "collectedAt": "2026-12-16T09:45:38.259Z",
+   "publishedAt": "2026-12-15",
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "video"
+   ],
+   "platform": "web",
+   "source": "PixVerse (Business Wire)",
+   "title": "PixVerse V7 출시, 한 번에 40컷 · 최대 2K로 뽑는 영상 모델",
+   "cover": "40컷 영상을 한 번에, PixVerse V7",
+   "summary": "PixVerse가 더 빠르고 싸며 조절하기 쉬운 영상 생성을 내세운 V7을 출시했습니다. 한 번에 최대 40컷, 최대 2K로 출력하며 상업 제작용을 겨냥합니다.",
+   "cards": [
+    "PixVerse가 새 대표 영상 생성 모델 V7을 내놓았습니다.",
+    "한 번 생성에 최대 40컷까지 담고, 최대 2K 해상도로 바로 뽑을 수 있습니다.",
+    "480p 이미지→영상 기준 15초 영상은 약 70초, 30초 영상은 약 100초 걸린다고 밝혔습니다."
+   ],
+   "use": "여러 컷이 이어지는 짧은 게임 홍보 영상 초안을 만들 때",
+   "url": "https://finance.yahoo.com/technology/ai/articles/pixverse-unveils-v7-frontier-ai-033100967.html",
+   "image": null,
+   "importance": 2
+  },
+  {
+   "id": "na1386048942b",
+   "date": "2026-12-16",
+   "collectedAt": "2026-12-16T09:45:38.259Z",
+   "publishedAt": "2026-12-15",
+   "kind": "tool",
+   "claude": true,
+   "topics": [
+    "game",
+    "web"
+   ],
+   "platform": "web",
+   "source": "Claude 공식 체인지로그",
+   "title": "Claude Code에서 음성으로 대화하며 일 시키기 베타",
+   "cover": "Claude Code와 말로 대화",
+   "summary": "Claude Code 웹과 데스크톱에 음성 대화 기능이 베타로 들어왔습니다. 말로 작업을 시키면 Claude Code가 실행하고 결과를 보고하며, 클라우드와 로컬 세션 모두에서 동작합니다.",
+   "cards": [
+    "Claude Code 웹 · 데스크톱에서 Claude와 음성으로 대화할 수 있게 됐습니다(베타).",
+    "세션에서 Talk to Claude를 누르면 시작하고, Claude가 일을 하면서 결과를 말로 알려 줍니다.",
+    "클라우드 · 로컬 세션 모두 되며 Pro · Max · Ultra · Team 플랜에서 쓸 수 있습니다."
+   ],
+   "use": "유니티 에디터를 보면서 손을 떼지 않고 Claude Code에 스크립트 수정을 말로 시킬 때",
+   "url": "https://claude.com/changelog/voice-conversations-in-claude-code",
+   "image": "https://assets.claude.com/1ea85fa4b321b4534a622c4eb455cd9cdc0c99d9.png?rect=0%2C72%2C3840%2C2016&w=2400&h=1260&fit=crop",
+   "importance": 2
+  },
+  {
+   "id": "n759762350c11",
+   "date": "2026-12-16",
+   "collectedAt": "2026-12-16T09:45:38.259Z",
+   "publishedAt": "2026-12-15",
+   "kind": "tool",
+   "claude": true,
+   "topics": [
+    "game"
+   ],
+   "platform": "web",
+   "source": "Claude 공식 체인지로그",
+   "title": "Claude Code, MCP 서버 이벤트에 반응하는 기능 베타",
+   "cover": "빌드 끝나면 Claude가 알아서",
+   "summary": "Claude Code가 이벤트를 제공하는 MCP 서버를 구독해, 빌드 완료 같은 이벤트가 오면 작업하도록 하는 기능을 시험 중입니다. Pro · Max · Ultra 플랜에서 환경 변수로 켜는 선택형 베타입니다.",
+   "cards": [
+    "Claude Code가 MCP 서버가 보내는 이벤트를 구독할 수 있게 됐습니다(베타).",
+    "빌드가 끝나는 것 같은 이벤트가 오면 Claude가 그에 맞춰 바로 움직입니다.",
+    "v2.1.345 이상에서 CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1을 켜고 로컬 터미널로 씁니다."
+   ],
+   "use": "유니티 MCP로 빌드 · 테스트가 끝났을 때 Claude가 결과를 보고 다음 수정을 하도록 엮을 때",
+   "url": "https://claude.com/changelog/mcp-event-subscriptions-in-claude-code",
+   "image": "https://assets.claude.com/f66071070c4701ea2c37fc01b3c0f83623cf29d3.jpg?w=2400&h=1260&fit=crop",
+   "importance": 2
+  },
+  {
+   "id": "nf144e80eba80",
+   "date": "2026-12-16",
+   "collectedAt": "2026-12-16T09:45:38.259Z",
+   "publishedAt": "2026-12-16",
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "unity3d"
+   ],
+   "platform": "web",
+   "source": "Tech Xplore (Princeton Engineering)",
+   "title": "프린스턴 UniMate, 리깅된 3D 캐릭터를 글 한 줄로 움직이는 AI",
+   "cover": "글 한 줄로 3D 캐릭터 애니메이션",
+   "summary": "UniMate는 리깅된 3D 캐릭터와 텍스트 지시를 받아 뼈대 기반 애니메이션을 만드는 연구용 AI입니다. 서로 다른 뼈대 구조를 하나의 모델로 처리하고, 결과를 편집 가능한 형태로 냅니다.",
+   "cards": [
+    "프린스턴 연구진이 3D 캐릭터와 글 지시만으로 애니메이션을 만드는 UniMate를 내놨습니다.",
+    "사람뿐 아니라 로봇, 다리 없는 상상 속 생물처럼 뼈대 구조가 다른 캐릭터도 한 모델로 다룹니다.",
+    "결과는 수정할 수 있는 스켈레톤 애니메이션으로 나옵니다."
+   ],
+   "use": "사람형이 아닌 몬스터 · 크리처 캐릭터의 애니메이션 초안을 잡을 때 참고",
+   "url": "https://techxplore.com/news/2026-12-character-tool.html",
+   "image": "https://scx2.b-cdn.net/gfx/news/2026/imagine-any-character.jpg",
+   "importance": 2
+  },
   {
    "id": "ncdc4b529722d",
    "date": "2026-12-16",
@@ -55,6 +182,31 @@
    "url": "https://3dxdev.com/assets/octorig-studio-free-local-ai-auto-rigging-blender",
    "image": "https://3dxdev.com/wp-content/uploads/2026/12/octorig-studio-ai-auto-rigging-blender.jpg",
    "importance": 2
+  },
+  {
+   "id": "n0b532a5aefda",
+   "date": "2026-12-16",
+   "collectedAt": "2026-12-16T09:45:38.259Z",
+   "publishedAt": "2026-12-15",
+   "kind": "tool",
+   "claude": true,
+   "topics": [
+    "web"
+   ],
+   "platform": "web",
+   "source": "Claude 공식 체인지로그",
+   "title": "Claude Desktop 3P에서 Design · Slides 정식 지원",
+   "cover": "3P 데스크톱에도 Claude 디자인",
+   "summary": "서드파티 클라우드로 쓰는 Claude Desktop에서도 Design과 Slides가 정식으로 열렸습니다. 관리자가 콘솔에서 켜면 와이어프레임·슬라이드를 만들고, 디자인 시스템을 따라 브랜드에 맞출 수 있습니다.",
+   "cards": [
+    "서드파티(3P) Claude Desktop에서 Design과 Slides가 정식 출시됐습니다.",
+    "와이어프레임 같은 디자인이나 슬라이드를 요청하고 아티팩트 안에서 바로 고칠 수 있습니다.",
+    "브랜드 색 · 글꼴 · 로고를 담은 디자인 시스템 폴더를 주면 그 규칙을 따릅니다."
+   ],
+   "use": "사내 Hub · 랜딩페이지 와이어프레임을 브랜드 규칙에 맞춰 빠르게 잡을 때",
+   "url": "https://claude.com/changelog/design-and-slides-desktop-3p-generally-available",
+   "image": "https://assets.claude.com/93b9cf120a7e5e03d941032fd0b2ccb3d495584c.png?rect=0%2C72%2C3840%2C2016&w=2400&h=1260&fit=crop",
+   "importance": 1
   },
   {
    "id": "n12aafa6d2a0a",
@@ -747,6 +899,21 @@
   }
  ],
  "runs": [
+  {
+   "date": "2026-12-16",
+   "at": "2026-12-16T09:45:38.259Z",
+   "added": 6,
+   "searched": [
+    "x",
+    "threads",
+    "instagram",
+    "facebook",
+    "youtube",
+    "github",
+    "web"
+   ],
+   "note": "영상 모델 Kling 4.5 Preview · PixVerse V7, Claude Code 음성 대화 · MCP 이벤트 베타, 3D 애니메이션 연구 UniMate 등 6건"
+  },
   {
    "date": "2026-12-16",
    "at": "2026-12-15T15:59:26.406Z",
