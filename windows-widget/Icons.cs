@@ -14,7 +14,7 @@ namespace MateCalendar
         public const string ChevronLeft = "chevron.backward", ChevronRight = "chevron.forward", ChevronDown = "chevron.down", Reset = "circle",
             Pin = "pin", PinFill = "pin.fill", List = "list.bullet", Calendar = "calendar", More = "ellipsis.circle",
             ReminderOpen = "reminder.open", ReminderDone = "reminder.done", Warning = "exclamationmark.triangle",
-            Refresh = "arrow.clockwise", Expand = "arrow.up.left.and.arrow.down.right", Collapse = "arrow.down.right.and.arrow.up.left";
+            Refresh = "arrow.clockwise", Bell = "bell", Expand = "arrow.up.left.and.arrow.down.right", Collapse = "arrow.down.right.and.arrow.up.left";
 
         public static FrameworkElement Make(string name, double size, Brush brush)
         {
@@ -83,6 +83,10 @@ namespace MateCalendar
                 case Collapse:
                     Stroke("M16,4 L11.6,8.4 M11.6,4.8 L11.6,8.4 L15.2,8.4", 1.6);
                     Stroke("M4,16 L8.4,11.6 M4.8,11.6 L8.4,11.6 L8.4,15.2", 1.6);
+                    break;
+                case Bell:
+                    Stroke("M10,3.2 C7.2,3.2 5.6,5.3 5.6,8 L5.6,11.4 L4,14 L16,14 L14.4,11.4 L14.4,8 C14.4,5.3 12.8,3.2 10,3.2 Z", 1.45);
+                    Stroke("M8.1,16.3 A2,2 0 0 0 11.9,16.3", 1.45);
                     break;
                 case Refresh:
                     Stroke("M15.6,10 A5.6,5.6 0 1 1 13.9,6", 1.6);

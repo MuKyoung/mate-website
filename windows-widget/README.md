@@ -47,6 +47,14 @@ Hub(/hub)의 **내 작업**을 Windows 바탕화면에 달력 위젯으로 띄�
   새로 읽지 못하면 목록 맨 위에 '새로 읽지 못했습니다'와 까닭, 지금 보이는 작업을 언제 읽었는지(사본에 읽은 시각을 남긴다)를 적고,
   누르면 다시 읽습니다. 읽는 사이 로그아웃 · 다른 계정 로그인 · 보기 범위 바꿈이 있으면 그 응답은 버리고 새 설정으로 다시 읽습니다.
   작업은 1000줄씩 전체 줄 수만큼 나눠 읽습니다(Supabase 한 번 응답 상한). 영역 · 색 · 팀원을 못 읽으면 전에 읽은 것을 그대로 씁니다.
+- **블로그 알림**(1.0.9): 1분마다 지난번 뒤에 달린 블로그 댓글 · 공감만 읽어(`BlogWatch.cs`, `Api.BlogSince`) 나에게 온 것 -
+  내 글의 댓글 · 공감, 내 댓글의 답글(Hub `blogNotify.ts` 와 같은 규칙) - 을 **Windows 알림**(알림 영역 아이콘의 풍선 = Windows 10 · 11 토스트,
+  앱 등록 없이 됨)으로 띄웁니다. 하나면 그 소식, 둘 이상이면 '블로그 새 소식 n건' 한 장. 누르면 Hub 에서 그 글의 그 댓글(`?post=&comment=`)이나
+  '내 글 소식'(`?blog=activity`)이 열립니다. 앞 창이 Hub 를 보는 브라우저(창 제목이 'Hub | Mate'로 시작)면 Hub 가 그 아래 알림으로 알리므로 띄우지 않습니다.
+  위젯에서 아직 안 본 소식은 도구 줄의 **종**과 빨간 수로 남고(50건 · 30일까지), 누르면 Hub '내 글 소식'을 열고 끕니다.
+  처음 켤 때(계정마다)는 기준만 잡고 지난 소식을 알리지 않습니다. 읽은 자리는 서버 시각으로 잡아 PC 시계가 틀려도 빠뜨리지 않고, 3분 겹쳐 읽어
+  알린 id 로 거릅니다. 알린 것 · 안 본 것은 `blog.bin`(DPAPI, 로그아웃하면 지움). ⋯ 메뉴의 '블로그 알림'으로 끄고, 다시 켜면 기준을 새로 잡습니다.
+  점검: `--portable --blog-test`(규칙 22개, log.txt), `--portable --notify-test`(알림 한 번 띄워 떴는지 log.txt), `--snapshot … --blog N`.
 - ⋯ 메뉴: 새로 읽기 · 보기(내 작업 / 팀 전체) · 색 기준 · 목록 · 달력(이번 달 테두리 · 주 번호) · 넓게 펼쳐 보기 · 크기 · 모양(밝게/어둡게/투명도) ·
   자리 고정 · 자리 처음으로 · Windows 시작 시 실행 · Hub 열기 · 업데이트 설치 · 로그아웃 · 끝내기.
   작업 표시줄 알림 영역의 아이콘도 같은 메뉴(오른쪽 클릭)이고, 왼쪽 클릭은 위젯을 잠깐 앞으로 꺼내 보여 줍니다.
@@ -109,6 +117,8 @@ powershell -File windows-widget\tools\release.ps1 -Notes "바뀐 점"
 | `--update-ready` | `--demo` · `--snapshot` 에서 새 판이 나온 것처럼 업데이트 단추를 보임(눌러도 설치하지 않음) |
 | `--snapshot <png> [--theme dark\|light] [--scale 1.5] [--backdrop x,y] [--extras]` | 창 없이 위젯(· 메뉴 · 로그인 · 설치 창)을 PNG 로 |
 | `--snapshot <png> --cache` | 보기 자료 대신 이 PC 에 저장된 내 작업 사본으로(네트워크 없이). 그림은 커밋하지 않는다 |
+| `--blog N` | `--demo` · `--snapshot` 에서 안 본 블로그 소식 N건(도구 줄 종) |
+| `--blog-test` · `--notify-test` | 블로그 소식 규칙 시험 · Windows 알림 한 번 띄우기(창 없이, 결과는 log.txt) |
 | `--update [--quiet]` | 묻지 않고 설치 · 업데이트(quiet 면 띄우지 않음) |
 | `--uninstall [--quiet]` | 지우기 |
 
@@ -120,6 +130,7 @@ powershell -File windows-widget\tools\release.ps1 -Notes "바뀐 점"
 | `WidgetWindow.cs` | 위젯 화면 - 머리 · 달력 · 도구 줄 · 요약 · 목록, 끌어 옮기기 |
 | `DesktopPin.cs` | 바탕화면 맨 아래 붙이기 · Win+D · 미리 보기 |
 | `Backdrop.cs` | 바탕화면 그림(IDesktopWallpaper)을 잘라 흐리게 만든 유리 바탕 |
+| `BlogWatch.cs` | 블로그 소식 - 새 댓글 · 공감 고르기, 알린 것 · 안 본 것 보관, 알림 글, 규칙 시험 |
 | `Api.cs` | Supabase - 로그인 · 토큰 갱신 · 작업 / 영역 / 색 / 팀원 읽기(갤럭시 위젯 Api.java 와 같은 길) |
 | `Store.cs` | JSON · 작업 모양 · 설정 · DPAPI 보관 |
 | `Theme.cs` · `Icons.cs` · `Styles.cs` | macOS 의미 색 · Apple 시스템 색, SF Symbols 를 다시 그린 아이콘, 메뉴 · 스크롤 막대 |

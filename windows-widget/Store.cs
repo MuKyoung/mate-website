@@ -151,6 +151,7 @@ namespace MateCalendar
         public bool AutoUpdate = true;     // 새 판이 나오면 저절로 받아 깐다
         public string? AutoTriedVersion;   // 저절로 깔아 본 판과 그 시각 - 실패 · 판 표기 실수로 같은 판을 되풀이해 깔지 않게
         public DateTime? AutoTriedAt;
+        public bool BlogNotify = true;     // 블로그 소식(내 글의 댓글 · 공감, 내 댓글의 답글)을 Windows 알림 · 도구 줄 종으로(1.0.9)
 
         public bool Wide => Layout == "wide";
         /// <summary>지금 화면(작게 · 넓게)의 크기</summary>
@@ -195,6 +196,7 @@ namespace MateCalendar
                     AutoTriedVersion = d.StrOrNull("autoTriedVersion"),
                     AutoTriedAt = DateTime.TryParse(d.Str("autoTriedAt"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var tried)
                         ? tried.ToUniversalTime() : (DateTime?)null,
+                    BlogNotify = d.Bool("blogNotify", true),
                 };
                 return s;
             }
@@ -217,6 +219,7 @@ namespace MateCalendar
                     ["skippedVersion"] = SkippedVersion,
                     ["autoUpdate"] = AutoUpdate, ["autoTriedVersion"] = AutoTriedVersion,
                     ["autoTriedAt"] = AutoTriedAt?.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture),
+                    ["blogNotify"] = BlogNotify,
                 };
                 File.WriteAllText(File_, Json.Write(d), new UTF8Encoding(false));
             }

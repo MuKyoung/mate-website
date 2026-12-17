@@ -49,6 +49,11 @@ namespace MateCalendar
                 return 0;
             }
 
+            // 블로그 소식 규칙 시험 - 창 없이 결과를 log.txt 에(점검용)
+            if (a.Contains("--blog-test")) return BlogWatch.SelfTest() ? 0 : 1;
+            // Windows 알림 시험 - 위젯 없이 알림을 한 번 띄우고 떴는지 log.txt 에(점검용)
+            if (a.Contains("--notify-test")) return NotifyTest();
+
             // --quiet : 묻지 않고(점검 · 배포 스크립트용)
             bool quiet = a.Contains("--quiet");
 
@@ -127,6 +132,9 @@ namespace MateCalendar
                 // --wide : 넓게 펼친 화면, --update-ready : 새 판이 나온 것처럼(단추만 보이고 설치는 안 한다)
                 if (a.Contains("--wide")) controller.Settings.Layout = "wide";
                 if (a.Contains("--update-ready")) controller.DemoUpdate("9.9.9");
+                // --blog N : 위젯에서 안 본 블로그 소식 N건(도구 줄 종)
+                int blog = Array.FindIndex(args, x => x.Equals("--blog", StringComparison.OrdinalIgnoreCase));
+                if (blog >= 0 && blog + 1 < args.Length && int.TryParse(args[blog + 1], out var bn)) controller.DemoBlog(bn);
                 // --resize-test : 왼쪽 아래 모서리를 왼쪽으로 200px · 아래로 150px 끌어 본 결과를 log.txt 에(점검용)
                 if (a.Contains("--resize-test")) app.Startup += (s, e) => controller.SelfTestResize(-200, 150);
                 // --menu-test : ⋯ 메뉴를 연 채 다시 그려도 메뉴가 남는지 log.txt 에(점검용)
@@ -140,6 +148,27 @@ namespace MateCalendar
             app.Run();
             GC.KeepAlive(mutex);
             return 0;
+        }
+
+        private static int NotifyTest()
+        {
+            using var icon = new System.Windows.Forms.NotifyIcon { Text = "MATE 캘린더", Icon = System.Drawing.SystemIcons.Application, Visible = true };
+            try
+            {
+                var s = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/app.ico"))?.Stream;
+                if (s != null) icon.Icon = new System.Drawing.Icon(s, System.Windows.Forms.SystemInformation.SmallIconSize);
+            }
+            catch { /* 기본 아이콘 */ }
+            bool shown = false;
+            icon.BalloonTipShown += (o, e) => shown = true;
+            icon.ShowBalloonTip(5000, "MATE 캘린더 알림 시험", "블로그에 새 댓글 · 공감이 오면 이렇게 알립니다.", System.Windows.Forms.ToolTipIcon.None);
+            var until = DateTime.UtcNow.AddSeconds(8);
+            while (DateTime.UtcNow < until && !shown) { System.Windows.Forms.Application.DoEvents(); Thread.Sleep(50); }
+            var keep = DateTime.UtcNow.AddSeconds(3);
+            while (DateTime.UtcNow < keep) { System.Windows.Forms.Application.DoEvents(); Thread.Sleep(50); }
+            Log("notifytest shown=" + shown);
+            icon.Visible = false;
+            return shown ? 0 : 1;
         }
 
         public static void Log(string text)
@@ -210,12 +239,21 @@ namespace MateCalendar
         private DateTime _metaAt = DateTime.MinValue;
         private readonly DispatcherTimer _timer = new DispatcherTimer();
         private ContextMenu? _menu;
+        private readonly BlogWatch _blog;
+        private bool _blogBusy;
+
+        /// <summary>위젯에서 아직 안 본 블로그 소식(도구 줄 종 · 메뉴). 블로그 알림을 껐거나 로그인 전이면 비었다</summary>
+        public IReadOnlyList<BlogItem> BlogUnseen => Settings.BlogNotify && !NeedLogin ? _blog.Unseen : (IReadOnlyList<BlogItem>)Array.Empty<BlogItem>();
+
+        /// <summary>점검용(--blog N) - 안 본 소식을 보기 자료로 채운다</summary>
+        internal void DemoBlog(int n) => _blog.Seed("demo", BlogWatch.Iso(DateTimeOffset.UtcNow), Demo.Blog(n));
 
         public Controller(bool demo)
         {
             _demo = demo;
             // 보기 자료로 띄울 때는 깔린 위젯의 설정(자리 · 크기)을 읽지도 바꾸지도 않는다
             Settings = demo ? new Settings { Scratch = true } : Settings.Load();
+            _blog = new BlogWatch(scratch: demo);
             if (demo)
             {
                 Data = Demo.Make();
@@ -226,6 +264,7 @@ namespace MateCalendar
         public void Start()
         {
             if (!_demo) LoadCache();
+            if (!_demo && Api.SignedIn) _blog.Restore(Api.Current!.Uid);
 
             _widget = new WidgetWindow(this);
             _widget.Show();
@@ -239,7 +278,7 @@ namespace MateCalendar
             if (!_demo) ListenSignals();
             SystemEvents.PowerModeChanged += (s, e) =>
             {
-                if (e.Mode == PowerModes.Resume) Ui(async () => { await Task.Delay(6000); await Refresh(false); await CheckUpdate(); });
+                if (e.Mode == PowerModes.Resume) Ui(async () => { await Task.Delay(6000); await Refresh(false); await CheckBlog(); await CheckUpdate(); });
             };
             NetworkChange.NetworkAvailabilityChanged += (s, e) =>
             {
@@ -256,6 +295,7 @@ namespace MateCalendar
             _timer.Tick += (s, e) =>
             {
                 tick++;
+                _ = CheckBlog();
                 if (tick % 3 == 0) _ = Refresh(false);
                 if (tick % 10 == 0) _widget?.CheckBackdrop();
                 if (tick % 60 == 0) _ = CheckUpdate();
@@ -281,6 +321,7 @@ namespace MateCalendar
             }
             if (NeedLogin) ShowLogin();
             else _ = Refresh(true);
+            Ui(async () => { await Task.Delay(4000); await CheckBlog(); });
             Ui(async () => { await Task.Delay(15000); await CheckUpdate(); });
         }
 
@@ -471,6 +512,105 @@ namespace MateCalendar
 
         public void OpenHub(string? view) => Open(Api.Web + (view != null ? "?view=" + view : ""));
 
+        /* ── 블로그 소식(1.0.9) ───────────────────────── */
+
+        /// <summary>
+        /// 1분마다 - 지난번 뒤에 내 글에 달린 댓글 · 공감, 내 댓글의 답글을 읽어 Windows 알림으로 알린다.
+        /// Hub 를 열어 두지 않아도 알림이 오게(Hub 의 브라우저 알림은 Hub 탭이 열려 있을 때만 뜬다)
+        /// </summary>
+        private async Task CheckBlog()
+        {
+            if (_demo || _blogBusy || NeedLogin || !Settings.BlogNotify) return;
+            var uid = Api.Current?.Uid ?? "";
+            if (uid == "") return;
+            _blogBusy = true;
+            int epoch = Api.Epoch;
+            try
+            {
+                var fresh = await _blog.Check(uid);
+                if (epoch != Api.Epoch || !Settings.BlogNotify) return;
+                if (fresh.Count > 0)
+                {
+                    Announce(fresh);
+                    _widget?.Render();
+                }
+            }
+            catch (ApiException e) when (e.Stale) { /* 그사이 로그아웃 · 다른 계정 - 다음에 새 계정으로 */ }
+            catch (ApiException e)
+            {
+                Program.Log("blog: " + e.Message);
+                if (e.NeedLogin)
+                {
+                    LoginMessage = e.Message;
+                    Data = new Snapshot();
+                    Loaded = false;
+                    Error = null;
+                    _widget?.Render();
+                    _tray?.Update();
+                }
+            }
+            catch (Exception e) { Program.Log("blog: " + e); }
+            finally { _blogBusy = false; }
+        }
+
+        public string NameOf(string? id) => Data.Members.FirstOrDefault(m => m.Id == id)?.Name is string n && n != "" ? n : "팀원";
+
+        /// <summary>
+        /// 하나면 그 소식을, 둘 이상이면 '블로그 새 소식 n건' 한 장으로(풍선 알림은 한 번에 하나만 보인다).
+        /// Hub 를 보고 있으면 Hub 가 그 아래 알림으로 알리므로 두 번 알리지 않고 본 것으로 둔다
+        /// </summary>
+        private void Announce(List<BlogItem> fresh)
+        {
+            if (HubInFront())
+            {
+                _blog.MarkSeen(fresh.Select(i => i.Id));
+                return;
+            }
+            var a = fresh[0];
+            var name = NameOf(a.Who);
+            if (fresh.Count == 1)
+                _tray?.Notify(BlogWatch.Title(a, name),
+                    $"‘{BlogWatch.Clip(a.PostTitle, 60)}’" + (a.Text != "" ? "\n" + BlogWatch.Clip(a.Text, 140) : ""), () => OpenBlogItem(a));
+            else
+                _tray?.Notify($"블로그 새 소식 {fresh.Count}건", $"{BlogWatch.Line(a, name)} 외 {fresh.Count - 1}건", OpenBlogNews);
+        }
+
+        /// <summary>앞 창이 Hub 를 보는 브라우저인가 - 브라우저 창 제목은 보고 있는 탭의 제목(Hub | Mate 외주개발팀)으로 시작한다</summary>
+        private static bool HubInFront()
+        {
+            try { return Native.TitleOf(Native.GetForegroundWindow()).StartsWith("Hub | Mate", StringComparison.Ordinal); }
+            catch { return false; }
+        }
+
+        /// <summary>그 글을 Hub 에서 연다 - 댓글이면 그 댓글 자리로</summary>
+        public void OpenBlogItem(BlogItem a)
+        {
+            Open(Api.Web + "?post=" + Uri.EscapeDataString(a.Post) + (a.Comment != null ? "&comment=" + Uri.EscapeDataString(a.Comment) : ""));
+            _blog.MarkSeen(new[] { a.Id });
+            _widget?.Render();
+        }
+
+        /// <summary>Hub 블로그의 '내 글 소식' 모아 보기를 열고 위젯의 종을 끈다</summary>
+        public void OpenBlogNews()
+        {
+            Open(Api.Web + "?blog=activity");
+            _blog.MarkSeen();
+            _widget?.Render();
+        }
+
+        private void ToggleBlog()
+        {
+            Settings.BlogNotify = !Settings.BlogNotify;
+            Settings.Save();
+            // 다시 켜면 그사이 쌓인 소식을 한꺼번에 알리지 않게 기준을 새로 잡는다
+            if (Settings.BlogNotify && !_demo && Api.SignedIn)
+            {
+                _blog.Reset(Api.Current!.Uid);
+                _ = CheckBlog();
+            }
+            _widget?.Render();
+        }
+
         private static void Open(string url)
         {
             try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
@@ -494,6 +634,8 @@ namespace MateCalendar
                     Loaded = false;
                     _widget?.Render();
                     _ = Refresh(true);
+                    if (Api.SignedIn) _blog.Restore(Api.Current!.Uid);
+                    Ui(async () => { await Task.Delay(3000); await CheckBlog(); });
                 }
             };
             _login.Show();
@@ -734,8 +876,14 @@ namespace MateCalendar
             }
             if (Installer.IsInstalledCopy || _demo)
                 m.Items.Add(Item("자동 업데이트", () => Set(() => Settings.AutoUpdate = !Settings.AutoUpdate), Settings.AutoUpdate));
+            m.Items.Add(Item("블로그 알림", ToggleBlog, Settings.BlogNotify));
             m.Items.Add(new Separator());
             m.Items.Add(Item("Hub 열기", () => OpenHub(null)));
+            if (!NeedLogin && Settings.BlogNotify)
+            {
+                int n = BlogUnseen.Count;
+                m.Items.Add(Item(n > 0 ? $"블로그 새 소식 {n}건 보기" : "블로그 내 글 소식", OpenBlogNews));
+            }
             if (_update != null)
                 m.Items.Add(Updating ? Item("업데이트 받는 중…", null, false, false)
                     : Item($"업데이트 설치 ({_update.Version.ToString(3)})", () => _ = InstallUpdate()));
@@ -747,6 +895,7 @@ namespace MateCalendar
             }
             m.Items.Add(Item($"정보 · MATE 캘린더 {Program.Version}", () => MessageBox.Show(
                 $"MATE 캘린더 {Program.Version}\n\nHub 의 작업 가운데 마감일이 있는 것을 바탕화면 캘린더로 보여 줍니다. 위젯에서는 작업을 고치지 않고, 누르면 Hub 에서 엽니다.\n" +
+                "내 블로그 글에 달린 댓글 · 공감, 내 댓글의 답글은 Windows 알림으로 알립니다(메뉴의 '블로그 알림'으로 끔).\n" +
                 "화면 디자인: Calendr (github.com/pakerwreah/Calendr, MIT 라이선스)\n글꼴: Pretendard (SIL Open Font License 1.1)",
                 "MATE 캘린더", MessageBoxButton.OK, MessageBoxImage.Information)));
             m.Items.Add(Item("끝내기", Quit));
@@ -814,7 +963,24 @@ namespace MateCalendar
                 if (e.Button == System.Windows.Forms.MouseButtons.Right) _c.ShowMenu(null);
                 else if (e.Button == System.Windows.Forms.MouseButtons.Left) _c.Reveal();
             };
+            _icon.BalloonTipClicked += (s, e) => _balloonClick?.Invoke();
             Update();
+        }
+
+        private Action? _balloonClick;
+
+        /// <summary>
+        /// Windows 알림 - 알림 영역 아이콘의 풍선(Windows 10 · 11 은 알림 센터 토스트로 보인다).
+        /// 앱 등록(AUMID) 없이 되는 길이라 따로 깔 것이 없다. 누르면 onClick(마지막 알림 것)
+        /// </summary>
+        public void Notify(string title, string text, Action onClick)
+        {
+            static string Cut(string v, int n) => v.Length > n ? v.Substring(0, n - 1) + "…" : v;
+            _balloonClick = onClick;
+            _icon.BalloonTipTitle = Cut(title, 63);
+            _icon.BalloonTipText = Cut(text == "" ? " " : text, 255);
+            _icon.BalloonTipIcon = System.Windows.Forms.ToolTipIcon.None;
+            _icon.ShowBalloonTip(8000);
         }
 
         public void Update()
@@ -890,6 +1056,21 @@ namespace MateCalendar
             };
             return s;
         }
+
+        /// <summary>점검용 블로그 소식(--blog N) - 새것부터</summary>
+        public static List<BlogItem> Blog(int n)
+        {
+            var now = DateTimeOffset.UtcNow;
+            var all = new List<BlogItem>
+            {
+                new BlogItem { Id = "c:1", Kind = "comment", Post = Guid.NewGuid().ToString(), PostTitle = "Hub 위키 편집 중 표시를 붙였습니다", Who = "m2", Text = "트리에 연필이 떠서 누가 고치는지 바로 보여요. 좋습니다!", Comment = Guid.NewGuid().ToString(), At = BlogWatch.Iso(now.AddMinutes(-2)) },
+                new BlogItem { Id = "l:1", Kind = "like", Post = Guid.NewGuid().ToString(), PostTitle = "12월 회고", Who = "m3", At = BlogWatch.Iso(now.AddMinutes(-20)) },
+                new BlogItem { Id = "c:2", Kind = "reply", Post = Guid.NewGuid().ToString(), PostTitle = "유니티 셰이더 정리", Who = "m3", Text = "저도 같은 문제를 겪었는데 URP 설정에서 풀렸어요.", Comment = Guid.NewGuid().ToString(), At = BlogWatch.Iso(now.AddHours(-3)) },
+            };
+            for (int i = all.Count; i < n; i++)
+                all.Add(new BlogItem { Id = "c:x" + i, Kind = "comment", Post = Guid.NewGuid().ToString(), PostTitle = "지난 글 " + i, Who = "m1", Text = "댓글 " + i, Comment = Guid.NewGuid().ToString(), At = BlogWatch.Iso(now.AddDays(-1).AddMinutes(-i)) });
+            return all.Take(Math.Max(0, n)).ToList();
+        }
     }
 
     /// <summary>창을 띄우지 않고 위젯을 PNG 로 그린다 - 디자인 점검용</summary>
@@ -920,6 +1101,7 @@ namespace MateCalendar
             c.Settings.WideRowPt = Pt("--row");
             // --update-ready : 새 판이 나왔을 때의 업데이트 단추
             if (args.Contains("--update-ready")) c.DemoUpdate("1.0.2");
+            if (int.TryParse(Arg("--blog", ""), out var blogN)) c.DemoBlog(blogN);
             c.Settings.WeekNumbers = args.Contains("--weeks");
             // 점검용 설정: --scope all · --color domain|label|member · --transparency 0~2 · --upcoming N · --no-outline · --no-summary
             c.Settings.Scope = Arg("--scope", "mine");

@@ -214,8 +214,11 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
   const [route, setRouteNow] = useState<Route>(() => {
     if (jumpTo) return { kind: 'post', id: jumpTo.post };
     if (typeof window === 'undefined') return { kind: 'list' };
-    const id = new URLSearchParams(window.location.search).get('post');
-    return id ? { kind: 'post', id } : { kind: 'list' };
+    const q = new URLSearchParams(window.location.search);
+    const id = q.get('post');
+    if (id) return { kind: 'post', id };
+    // Windows 위젯의 블로그 알림 · 종 - '내 글 소식' 모아 보기
+    return q.get('blog') === 'activity' ? { kind: 'activity' } : { kind: 'list' };
   });
   const [filter, setFilter] = useState<Filter>(NO_FILTER);
   const [page, setPage] = useState(1);
@@ -223,8 +226,15 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
   const [manage, setManage] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   /** 블로그 소식에서 누른 댓글 - 글을 열고 그 자리로 내려가 잠깐 밝힌다(n 이 바뀌면 다시) */
-  const [focus, setFocus] = useState<{ post: string; comment: string; n: number } | null>(
-    () => (jumpTo?.comment ? { post: jumpTo.post, comment: jumpTo.comment, n: jumpTo.n } : null));
+  const [focus, setFocus] = useState<{ post: string; comment: string; n: number } | null>(() => {
+    if (jumpTo) return jumpTo.comment ? { post: jumpTo.post, comment: jumpTo.comment, n: jumpTo.n } : null;
+    if (typeof window === 'undefined') return null;
+    // Windows 위젯 알림에서 연 댓글(?post=<글>&comment=<댓글>)
+    const q = new URLSearchParams(window.location.search);
+    const post = q.get('post');
+    const comment = q.get('comment');
+    return post && comment ? { post, comment, n: Date.now() } : null;
+  });
   const looking = useLooking();
 
   useEffect(() => { setModeNow(readMode()); }, []);
@@ -253,7 +263,14 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jumpN]);
 
-  /* 글 주소(?post=) - 보는 글을 주소에 적고, 블로그를 떠나면 지운다 */
+  /* 글 주소(?post=) - 보는 글을 주소에 적고, 블로그를 떠나면 지운다. 한 번 쓰는 ?comment= · ?blog= 는 읽은 뒤 지운다 */
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('comment') && !url.searchParams.has('blog')) return;
+    url.searchParams.delete('comment');
+    url.searchParams.delete('blog');
+    window.history.replaceState(window.history.state, '', url);
+  }, []);
   useEffect(() => {
     const url = new URL(window.location.href);
     const want = route.kind === 'post' ? route.id : null;

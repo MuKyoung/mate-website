@@ -348,6 +348,7 @@ function WindowsWidgetDialog({ onClose }: { onClose: () => void }) {
         <li><b>설치</b>를 누릅니다. 내 Windows 계정에만 깔려 관리자 권한이 필요 없습니다.</li>
         <li>Hub 와 같은 메일 · 비밀번호로 로그인하면 바탕화면 오른쪽 위에 캘린더가 뜹니다. 달 이름을 끌어 옮기고, <b>가장자리 · 아래 모서리를 끌어</b> 크기를 바꿉니다. 화살표 단추로 <b>넓게 펼쳐</b> 큰 달력과 목록을 나란히 봅니다. &hellip; 메뉴에서 크기 · 모양 · 팀 전체 보기를 바꿉니다.</li>
         <li>새 판이 나오면 위젯이 <b>저절로</b> 받아 바꿉니다(잠깐 꺼졌다가 다시 뜹니다). 바로 바꾸려면 위젯의 파란 <b>업데이트 설치</b> 단추를 누릅니다. &hellip; 메뉴의 자동 업데이트로 끌 수 있습니다.</li>
+        <li>내 블로그 글에 댓글 · 공감이 달리거나 내 댓글에 답글이 오면 Hub 를 닫아 두어도 <b>Windows 알림</b>이 뜹니다. 누르면 그 댓글로 갑니다. 놓친 소식은 위젯의 <b>종</b>에 숫자로 남습니다. &hellip; 메뉴의 블로그 알림으로 끌 수 있습니다.</li>
       </ol>
     </Modal>
   );
@@ -551,8 +552,8 @@ function Workspace({ account }: { account?: Account }) {
     if (v && VIEWS.some((x) => x.id === v)) { setSection('tasks'); setView(v as View); }
     // 보고 링크(?view=daily&date= · ?view=weekly&week=) - 날짜 · 주는 보고 화면이 읽는다
     if (v === 'daily' || v === 'weekly') setSection(v);
-    // 블로그 글 링크(?post=<id>) · ?view=blog - 글은 블로그 화면이 읽는다
-    if (v === 'blog' || q.has('post')) setSection('blog');
+    // 블로그 글 링크(?post=<id>[&comment=<id>]) · ?view=blog · 내 글 소식(?blog=activity, Windows 위젯 알림) - 블로그 화면이 읽는다
+    if (v === 'blog' || q.has('post') || q.has('blog')) setSection('blog');
     // 회의록 링크(?meeting=<id>) · ?view=meetings - 회의록은 회의록 화면이 읽는다
     if (v === 'meetings' || q.has('meeting')) setSection('meetings');
     // 팀 일정 링크(?view=schedule)

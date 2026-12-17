@@ -83,6 +83,16 @@ namespace MateCalendar
             return sb.ToString();
         }
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hwnd, StringBuilder s, int n);
+
+        /// <summary>창 제목 - 브라우저 창이면 보고 있는 탭의 제목이 들어 있다</summary>
+        public static string TitleOf(IntPtr hwnd)
+        {
+            var sb = new StringBuilder(512);
+            GetWindowText(hwnd, sb, sb.Capacity);
+            return sb.ToString();
+        }
+
         /// <summary>바탕화면 아이콘 층(SHELLDLL_DefView)을 품은 맨 위 창 - Windows 11 24H2 부터는 Progman, 그 전에는 WorkerW 일 수 있다</summary>
         public static IntPtr DesktopHost()
         {

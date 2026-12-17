@@ -106,6 +106,7 @@ namespace MateCalendar
             _epoch++;
             Persist();
             Vault.Delete("cache.bin");
+            Vault.Delete(BlogWatch.File);
         }
 
         private static void Save(Dictionary<string, object?> s, bool newLogin = false)
@@ -310,6 +311,60 @@ namespace MateCalendar
             if (r.Code >= 300) throw new ApiException($"색 정보를 읽지 못했습니다({r.Code}).", false);
             foreach (var d in Json.Rows(ParseBody(r))) map[d.Str("id")] = d.Str("color", "gray");
             return map;
+        }
+
+        /// <summary>
+        /// 블로그 소식(1.0.9) - since 뒤에 달린 댓글 · 공감 가운데 나에게 온 것(내 글의 댓글 · 공감, 내 댓글의 답글).
+        /// Hub 의 blogNotify.ts(readRemote · activityOf)와 같은 규칙이다. 글 본문은 받지 않는다.
+        /// 모든 새 줄의 가장 늦은 시각(서버 시계)을 함께 돌려준다 - 다음에는 그 뒤만 읽는다. 블로그 표가 없는 DB(404)면 빈 목록
+        /// </summary>
+        public static async Task<BlogRead> BlogSince(string since)
+        {
+            var me = Current?.Uid ?? "";
+            var at = Uri.EscapeDataString(since);
+            var cr = await Get("/rest/v1/tm_blog_comments?select=id,post,parent_id,author,body,removed,created_at"
+                + $"&created_at=gt.{at}&order=created_at.asc&limit=200");
+            var lr = await Get($"/rest/v1/tm_blog_likes?select=id,post,member,created_at&created_at=gt.{at}&order=created_at.asc&limit=200");
+            var read = new BlogRead();
+            if (cr.Code == 404 || lr.Code == 404) return read;
+            if (cr.Code >= 300 || lr.Code >= 300) throw new ApiException($"블로그 소식을 읽지 못했습니다({Math.Max(cr.Code, lr.Code)}).", false);
+            var comments = Json.Rows(ParseBody(cr)).ToList();
+            var likes = Json.Rows(ParseBody(lr)).ToList();
+            // 다음에 읽을 자리 - 두 표의 마지막 줄 가운데 늦은 쪽. 한쪽이 200줄로 잘렸으면 그 표의 마지막 줄까지만(뒤를 건너뛰지 않게)
+            string? lastC = comments.Count > 0 ? comments[comments.Count - 1].Str("created_at") : null;
+            string? lastL = likes.Count > 0 ? likes[likes.Count - 1].Str("created_at") : null;
+            read.Mark = BlogWatch.Later(lastC, lastL);
+            if (comments.Count >= 200) { read.Mark = BlogWatch.Earlier(read.Mark, lastC); read.Truncated = true; }
+            if (likes.Count >= 200) { read.Mark = BlogWatch.Earlier(read.Mark, lastL); read.Truncated = true; }
+
+            var cand = comments.Where(c => !c.Bool("removed") && c.StrOrNull("author") != me).ToList();
+            var candLikes = likes.Where(l => l.Str("member") != me).ToList();
+            if (cand.Count == 0 && candLikes.Count == 0) return read;
+
+            // 그 글들의 제목 · 쓴이, 답글이 가리키는 댓글 가운데 내 것
+            var postIds = cand.Select(c => c.Str("post")).Concat(candLikes.Select(l => l.Str("post")))
+                .Where(BlogWatch.IsId).Distinct().Take(100).ToList();
+            var posts = new Dictionary<string, (string Title, string? Author)>();
+            if (postIds.Count > 0)
+            {
+                var pr = await Get("/rest/v1/tm_blog_posts?select=id,title,author&id=in.(" + string.Join(",", postIds) + ")");
+                if (pr.Code >= 300) throw new ApiException($"블로그 글을 읽지 못했습니다({pr.Code}).", false);
+                foreach (var p in Json.Rows(ParseBody(pr))) posts[p.Str("id")] = (p.Str("title"), p.StrOrNull("author"));
+            }
+            var parentIds = cand.Select(c => c.StrOrNull("parent_id") ?? "").Where(BlogWatch.IsId).Distinct().Take(100).ToList();
+            var mine = new HashSet<string>();
+            if (parentIds.Count > 0)
+            {
+                var mr = await Get("/rest/v1/tm_blog_comments?select=id&author=eq." + Uri.EscapeDataString(me)
+                    + "&id=in.(" + string.Join(",", parentIds) + ")");
+                if (mr.Code >= 300) throw new ApiException($"블로그 댓글을 읽지 못했습니다({mr.Code}).", false);
+                foreach (var m in Json.Rows(ParseBody(mr))) mine.Add(m.Str("id"));
+            }
+            read.Items = BlogWatch.Pick(me,
+                cand.Select(c => new BlogWatch.RawComment(c.Str("id"), c.Str("post"), c.StrOrNull("parent_id"), c.StrOrNull("author"), c.Str("body"), c.Str("created_at"))),
+                candLikes.Select(l => new BlogWatch.RawLike(l.Str("id"), l.Str("post"), l.Str("member"), l.Str("created_at"))),
+                posts, mine);
+            return read;
         }
 
         /// <summary>팀원 - 웹처럼 가입 순서. 사람 자동 색이 이 순서를 따른다</summary>

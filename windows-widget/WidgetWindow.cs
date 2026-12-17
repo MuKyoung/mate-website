@@ -1442,6 +1442,8 @@ namespace MateCalendar
         /// <summary>⚠ ☰ 📅 ⤢ ⋯ - 두 화면이 같은 단추를 쓴다</summary>
         private void AddActions(Panel panel)
         {
+            var bell = BellButton();
+            if (bell != null) panel.Children.Add(bell);
             if (_c.Error != null && !_c.NeedLogin)
             {
                 panel.Children.Add(IconButton(Icons.Warning, _c.Error + "\n누르면 다시 읽습니다", () => _ = _c.Refresh(true, manual: true), 16, _t.Secondary));
@@ -1456,6 +1458,34 @@ namespace MateCalendar
             more = IconButton(Icons.More, "메뉴 열기", () => _c.ShowMenu(more!), 17, null, _c.UpdateReady);
             _moreButton = more;
             panel.Children.Add(more);
+        }
+
+        /// <summary>
+        /// 블로그 새 소식(1.0.9) - 위젯에서 아직 안 본 소식이 있을 때만 보이는 종과 빨간 수.
+        /// 누르면 Hub 블로그의 '내 글 소식'을 열고 종을 끈다
+        /// </summary>
+        private FrameworkElement? BellButton()
+        {
+            var list = _c.BlogUnseen;
+            if (list.Count == 0) return null;
+            var lines = list.Take(3).Select(a => "· " + BlogWatch.Line(a, _c.NameOf(a.Who)));
+            string tip = $"블로그 새 소식 {list.Count}건\n" + string.Join("\n", lines)
+                + (list.Count > 3 ? $"\n외 {list.Count - 3}건" : "") + "\n누르면 Hub 블로그에서 모아 봅니다";
+            var b = (Border)IconButton(Icons.Bell, tip, _c.OpenBlogNews, 16);
+            if (b.Child is Grid g)
+            {
+                var count = Text(list.Count > 9 ? "9+" : list.Count.ToString(CultureInfo.InvariantCulture), 8.5, Colors.White, Theme.Bold);
+                count.HorizontalAlignment = HorizontalAlignment.Center;
+                count.VerticalAlignment = VerticalAlignment.Center;
+                count.Margin = new Thickness(0, -1, 0, 0);
+                g.Children.Add(new Border
+                {
+                    Background = Theme.Brush(_t.Red), CornerRadius = new CornerRadius(5.5), Height = 11, MinWidth = 11,
+                    Padding = new Thickness(2.5, 0, 2.5, 0), Child = count, IsHitTestVisible = false,
+                    HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -1, -2, 0),
+                });
+            }
+            return b;
         }
 
         /// <summary>⟳ 새로 읽기 - Hub 에서 바꾼 것을 3분 기다리지 않고 바로 가져온다. 읽는 동안 돈다</summary>
