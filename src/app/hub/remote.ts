@@ -1095,9 +1095,11 @@ export interface PresenceEntry {
 export interface Presence {
   /** 문서 id → 그 문서를 보고 있는 팀원(나 빼고) */
   byDoc: ReadonlyMap<string, PresenceEntry[]>;
+  /** 문서 id → 내가 편집 중(이 탭 + 내 다른 탭 · 기기). 남에게 보이는 표시를 나도 보게(2026-12-18) */
+  mine: ReadonlyMap<string, PresenceEntry>;
 }
 
-const PRESENCE_NONE: Presence = { byDoc: new Map() };
+const PRESENCE_NONE: Presence = { byDoc: new Map(), mine: new Map() };
 
 type PresencePayload = { member: string; doc: string | null; editing: boolean; since?: number | null };
 
@@ -1118,6 +1120,26 @@ export function presenceByDoc(raw: Record<string, PresencePayload[]>, me: string
     byDoc.set(p.doc, list);
   });
   return byDoc;
+}
+
+/** 내 다른 탭 · 기기에서 편집 중인 문서 - 이 탭(selfKey)은 빼고, 이 탭의 편집은 화면 상태로 더한다 */
+export function myEditsElsewhere(raw: Record<string, PresencePayload[]>, me: string, selfKey: string): Map<string, PresenceEntry> {
+  const mine = new Map<string, PresenceEntry>();
+  Object.entries(raw).forEach(([key, list]) => {
+    if (key === selfKey) return;
+    list.forEach((p) => {
+      if (!p || !p.doc || p.member !== me || !p.editing) return;
+      const since = typeof p.since === 'number' && Number.isFinite(p.since) ? p.since : undefined;
+      mine.set(p.doc, withSince(me, mine.get(p.doc)?.since, since));
+    });
+  });
+  return mine;
+}
+
+/** 편집 중 항목 - 시작 시각은 둘 중 이른 것, 모르면 적지 않는다 */
+function withSince(member: string, a: number | undefined, b: number | undefined): PresenceEntry {
+  const since = a === undefined ? b : b === undefined ? a : Math.min(a, b);
+  return since === undefined ? { member, editing: true } : { member, editing: true, since };
 }
 
 /**
@@ -1156,7 +1178,8 @@ export function useRemotePresence(me: string, docId: string | null, editing: boo
       ch = c;
       channel.current = c;
       c.on('presence', { event: 'sync' }, () => {
-        setState({ byDoc: presenceByDoc(c.presenceState<PresencePayload>(), me) });
+        const raw = c.presenceState<PresencePayload>();
+        setState({ byDoc: presenceByDoc(raw, me), mine: myEditsElsewhere(raw, me, key) });
       }).subscribe((status) => {
         joined.current = status === 'SUBSCRIBED';
         const m = mine.current;
@@ -1176,7 +1199,13 @@ export function useRemotePresence(me: string, docId: string | null, editing: boo
     if (joined.current) void channel.current?.track({ member: me, doc: docId, editing, since } satisfies PresencePayload);
   }, [me, docId, editing, since]);
 
-  return state;
+  /* 이 탭의 편집은 서버를 거치지 않고 바로 - 채널 권한(enabled)이 없으면 남에게도 안 보이니 나에게도 띄우지 않는다 */
+  return useMemo(() => {
+    if (!enabled || !editing || !docId) return state;
+    const edits = new Map(state.mine);
+    edits.set(docId, withSince(me, edits.get(docId)?.since, since ?? undefined));
+    return { ...state, mine: edits };
+  }, [state, enabled, editing, docId, since, me]);
 }
 
 /** 브라우저 저장 모드 - 함께 보는 사람이 없다 */

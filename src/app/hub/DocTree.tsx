@@ -76,7 +76,7 @@ interface Props {
   canDrag: boolean;
   /** 다른 팀원이 보고 있는 문서 */
   watched?: ReadonlySet<string>;
-  /** 다른 팀원이 편집 중인 문서 → 그 사람 이름들 - 연필 표시 */
+  /** 편집 중인 문서 → '개발 2 님이 편집 중' · '내가 편집 중' 같은 안내 - 연필 표시 */
   editors?: ReadonlyMap<string, string>;
   /** 남이 만들거나 고친 뒤 아직 안 본 문서(읽음 표시, reads.ts) - 빨간 점 */
   fresh?: ReadonlySet<string>;
@@ -328,12 +328,12 @@ export default function DocTree({ roots, activeId, openSet, onToggle, onToggleAl
                 className={active ? 'ring-2 ring-white' : ''} />
             )}
             {editors?.has(node.id) ? (
-              <span role="img" aria-label={`${editors.get(node.id)} 님이 편집 중`} title={`${editors.get(node.id)} 님이 편집 중`}
+              <span role="img" aria-label={editors.get(node.id)} title={editors.get(node.id)}
                 className={`flex-none ${active ? 'text-white' : 'text-tm-warn'}`}>
                 <PencilGlyph size={14} />
               </span>
             ) : !expanded && editingUnder.has(node.id) ? (
-              <span role="img" aria-label="아래 문서를 편집 중인 팀원이 있습니다" title="아래 문서를 편집 중인 팀원이 있습니다"
+              <span role="img" aria-label="아래에 편집 중인 문서가 있습니다" title="아래에 편집 중인 문서가 있습니다"
                 className={`flex-none ${active ? 'text-white/70' : 'text-tm-warn opacity-60'}`}>
                 <PencilGlyph size={12} />
               </span>

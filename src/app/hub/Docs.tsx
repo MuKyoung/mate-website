@@ -64,6 +64,12 @@ function editFor(since: number | undefined, now: number): string {
   return `${Math.floor(m / 60)}시간째`;
 }
 
+/** 편집 중인 사람을 문장 앞머리로 - '개발 2 님이' · '내가' · '개발 2 님과 내가' */
+function editWho(names: readonly string[], mine: boolean): string {
+  if (names.length === 0) return mine ? '내가' : '';
+  return `${names.join(', ')} 님${mine ? '과 내가' : '이'}`;
+}
+
 /** 받침에 맞춘 '로 · 으로' - 한글이 아니면 '(으)로' */
 function ro(word: string): string {
   const c = word.trim().slice(-1).charCodeAt(0) - 0xac00;
@@ -201,22 +207,28 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
 
   /* 누가 어느 문서를 편집 중인가(2026-12-17) - 왼쪽 '지금 편집 중' · 트리의 연필 · 문서 머리 · 함께 편집 알림 */
   const nameOf = useCallback((id: string) => members.find((m) => m.id === id)?.name ?? '팀원', [members]);
+  /* 내 편집도 넣는다(2026-12-18) - 남에게 보이는 표시를 나도 확인하게. who 는 남, mine 은 나(이 탭 · 내 다른 탭) */
   const editingNow = useMemo(() => {
-    const out: { doc: Doc; who: PresenceEntry[]; since?: number }[] = [];
-    presence.byDoc.forEach((list, id) => {
+    const out: { doc: Doc; who: PresenceEntry[]; mine: boolean; since?: number }[] = [];
+    new Set([...presence.byDoc.keys(), ...presence.mine.keys()]).forEach((id) => {
       const d = byId.get(id);
-      const who = list.filter((p) => p.editing);
-      if (!d || who.length === 0 || hidden.has(id)) return;
+      const who = (presence.byDoc.get(id) ?? []).filter((p) => p.editing);
+      const self = presence.mine.get(id);
+      if (!d || (who.length === 0 && !self) || hidden.has(id)) return;
       // 옛 화면은 시작 시각을 보내지 않는다 - 그때는 시간을 적지 않는다
-      const known = who.flatMap((p) => (p.since === undefined ? [] : [p.since]));
-      out.push(known.length > 0 ? { doc: d, who, since: Math.min(...known) } : { doc: d, who });
+      const known = [...who, ...(self ? [self] : [])].flatMap((p) => (p.since === undefined ? [] : [p.since]));
+      const row = { doc: d, who, mine: !!self };
+      out.push(known.length > 0 ? { ...row, since: Math.min(...known) } : row);
     });
     return out.sort((a, b) => (a.since ?? Infinity) - (b.since ?? Infinity) || titleOf(a.doc).localeCompare(titleOf(b.doc), 'ko'));
   }, [presence, byId, hidden]);
-  const editorNames = useMemo(
-    () => new Map(editingNow.map((e) => [e.doc.id, e.who.map((p) => nameOf(p.member)).join(', ')])),
+  /** 문서 id → '개발 2 님이 편집 중' · '내가 편집 중' · '개발 2 님과 내가 편집 중' */
+  const editLabels = useMemo(
+    () => new Map(editingNow.map((e) => [e.doc.id, `${editWho(e.who.map((p) => nameOf(p.member)), e.mine)} 편집 중`])),
     [editingNow, nameOf],
   );
+  const meHere = !!doc && presence.mine.has(doc.id);
+  const hereWho = editWho(othersEditing.map((p) => nameOf(p.member)), meHere);
   /** 'n분째' 를 고쳐 쓰려고 - 누가 편집 중일 때만 30초마다 */
   const [clock, setClock] = useState(() => Date.now());
   const anyEditing = editingNow.length > 0;
@@ -1106,7 +1118,7 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
                       return (
                         <li key={e.doc.id}>
                           <FlatRow doc={e.doc} active={e.doc.id === activeId} onSelect={() => pick(e.doc.id)}
-                            sub={`${editorNames.get(e.doc.id)} 님 편집 중${time ? ` · ${time}` : ''}`} />
+                            sub={`${editLabels.get(e.doc.id)}${time ? ` · ${time}` : ''}`} />
                         </li>
                       );
                     })}
@@ -1165,8 +1177,8 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
                         {home.icon ? <DocIcon icon={home.icon} /> : <IconNav name="home" size={16} />}
                       </span>
                       <span className="min-w-0 flex-1 truncate">{homeTitle}</span>
-                      {editorNames.has(home.id) ? (
-                        <span role="img" aria-label={`${editorNames.get(home.id)} 님이 편집 중`} title={`${editorNames.get(home.id)} 님이 편집 중`}
+                      {editLabels.has(home.id) ? (
+                        <span role="img" aria-label={editLabels.get(home.id)} title={editLabels.get(home.id)}
                           className={`flex-none ${on ? 'text-white' : 'text-tm-warn'}`}>
                           <PencilGlyph size={14} />
                         </span>
@@ -1190,7 +1202,7 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
               })()}
               <DocTree roots={tree} activeId={activeId} openSet={openSet} onToggle={toggleOpen} onToggleAll={toggleAll} onSelect={select}
                 onAfterSelect={inDrawer ? () => closeDrawer() : undefined} topTitle={homeTitle}
-                onAddChild={(id) => setCreatingUnder(id)} onDrop={onDrop} onBlockedDrop={onBlockedDrop} canDrag={!inDrawer} watched={watched} editors={editorNames} fresh={freshSet} menuFor={rowMenu}
+                onAddChild={(id) => setCreatingUnder(id)} onDrop={onDrop} onBlockedDrop={onBlockedDrop} canDrag={!inDrawer} watched={watched} editors={editLabels} fresh={freshSet} menuFor={rowMenu}
                 onDelete={(id) => { const d = byId.get(id); if (d) void trashFromTree(d); }} />
             </>
           )}
@@ -1453,11 +1465,11 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
                     ))}
                   </span>
                 )}
-                {othersEditing.length > 0 && (
-                  <span role="status" title={`${othersEditing.map((p) => nameOf(p.member)).join(', ')} 님이 이 문서를 편집 중`}
+                {hereWho && (
+                  <span role="status" title={`이 문서를 ${hereWho} 편집 중`}
                     className="mr-1 inline-flex h-[30px] min-w-0 max-w-[260px] items-center gap-1.5 rounded-full bg-tm-warn-tint px-2.5 text-[13px] font-bold text-tm-warn-deep max-[720px]:px-2">
                     <PencilGlyph size={13} />
-                    <span className="min-w-0 truncate max-[720px]:sr-only">{othersEditing.map((p) => nameOf(p.member)).join(', ')}</span>
+                    <span className="min-w-0 truncate max-[720px]:sr-only">{hereWho}</span>
                     <span className="flex-none max-[720px]:sr-only">편집 중</span>
                   </span>
                 )}
