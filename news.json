@@ -1,7 +1,58 @@
 {
  "version": 1,
- "updatedAt": "2026-12-16T09:45:38.259Z",
+ "updatedAt": "2026-12-17T02:08:09.206Z",
  "items": [
+  {
+   "id": "naa815024aa89",
+   "date": "2026-12-17",
+   "collectedAt": "2026-12-17T02:08:09.206Z",
+   "publishedAt": "2026-12-16",
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "video"
+   ],
+   "platform": "x",
+   "source": "@AIatMeta",
+   "title": "메타 Muse Video 2 · Muse Image 2 공개, 소리 맞춘 30초 영상과 여러 컷 이어 붙이기",
+   "cover": "메타, 30초 소리 영상 모델",
+   "summary": "메타가 지금까지 가장 강한 영상 · 이미지 생성 · 편집 모델이라며 Muse Video 2와 Muse Image 2를 공개했다. 영상 모델은 소리가 맞는 최대 30초 클립, 여러 컷 생성, 영상 늘리기, 글로 하는 영상 편집을 지원하고, 이미지 모델은 사실감과 한 장 편집, 여러 번 고쳐도 인물이 유지되는 점이 나아졌다. Muse 앱 · 메타 앱과 Meta Model API로 풀리기 시작했다.",
+   "cards": [
+    "메타가 영상 모델 Muse Video 2와 이미지 모델 Muse Image 2를 내놓았어요.",
+    "Muse Video 2는 소리가 화면과 맞는 최대 30초 영상을 만들고, 여러 장면을 이어 긴 영상도 만들어요.",
+    "만든 영상을 이어서 늘리거나 말로 고칠 수 있고, 참고 이미지로 캐릭터 · 화풍을 맞춰요.",
+    "Muse 앱과 메타 앱들, 개발자용 Meta Model API로 차례로 풀리고 있어요."
+   ],
+   "use": "게임 트레일러 · 홍보 영상 초안과 캐릭터 일관된 컷 이어 만들기",
+   "url": "https://x.com/AIatMeta/status/2133323393197887676",
+   "image": null,
+   "importance": 3
+  },
+  {
+   "id": "ncf9c16c52680",
+   "date": "2026-12-17",
+   "collectedAt": "2026-12-17T02:08:09.206Z",
+   "publishedAt": "2026-12-16",
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "video"
+   ],
+   "platform": "web",
+   "source": "TestingCatalog",
+   "title": "바이트댄스 영상 모델 Seedance 2.6 출시, Flagship · Flash 두 가지",
+   "cover": "Seedance 2.6, 두 버전 출시",
+   "summary": "바이트댄스가 12월 16일 화산엔진 FORCE 행사에서 새 영상 생성 모델 Seedance 2.6을 Flagship과 Flash 두 버전으로 공개했다. 네이티브 4K를 지원한다고 소개됐고, API는 곧 열릴 예정이다.",
+   "cards": [
+    "바이트댄스가 상하이 화산엔진 FORCE 행사에서 영상 생성 모델 Seedance 2.6을 내놓았어요.",
+    "무거운 Flagship과 가벼운 Flash 두 버전으로 나왔고, 4K 영상을 바로 만든다고 소개됐어요.",
+    "API는 곧 열린다고 해요. 행사에서는 이 모델로 만든 3분 넘는 쿵후 단편을 보여 줬어요."
+   ],
+   "use": "API가 열리면 고화질 홍보 영상 · 시네마틱 컷 시험 생성",
+   "url": "https://testingcatalog.com/capcut-says-bytedances-seedance-2-6-is-coming-soon",
+   "image": "https://storage.ghost.io/c/2a/1b/2a1b1782-8506-4d7d-bf53-ad3fb52e2a0f/content/images/size/w1200/2026/12/capcut.jpg",
+   "importance": 2
+  },
   {
    "id": "n2f202235d039",
    "date": "2026-12-16",
@@ -899,6 +950,21 @@
   }
  ],
  "runs": [
+  {
+   "date": "2026-12-17",
+   "at": "2026-12-17T02:08:09.206Z",
+   "added": 2,
+   "searched": [
+    "x",
+    "threads",
+    "instagram",
+    "facebook",
+    "youtube",
+    "github",
+    "web"
+   ],
+   "note": "새 소식은 영상 모델 두 건(메타 Muse Video 2 · Image 2, 바이트댄스 Seedance 2.6)뿐. 클로드 changelog 12/16 항목은 팀 일과 거리가 있어 뺐고, 검색 한도가 일찍 차서 마저 찾지 못함."
+  },
   {
    "date": "2026-12-16",
    "at": "2026-12-16T09:45:38.259Z",
