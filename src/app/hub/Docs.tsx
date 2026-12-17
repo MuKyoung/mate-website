@@ -9,9 +9,9 @@ import { TEMPLATE_LABEL, WIKI_HOME_ID, WIKI_HOME_TITLE, isUntouchedSampleDoc, is
 import { docLinkIds, fillTemplate, plainText, templateVars } from './docMarkdown';
 import { isRemote } from './supabase';
 import McpConnect from './McpConnect';
-import { useNoPresence, useRemotePresence, type Presence } from './remote';
+import { useNoPresence, useRemotePresence, type Presence, type PresenceEntry } from './remote';
 import DocEditor, { focusEditor, scrollToAnchor, scrollToPos, type WikiHeading, type WikiRefs } from './DocEditor';
-import DocTree, { FlatRow, buildTree, type DropZone } from './DocTree';
+import DocTree, { FlatRow, PencilGlyph, buildTree, type DropZone } from './DocTree';
 import { freshDocs, markRead, useUnread } from './reads';
 import { useDocShares } from './docShare';
 import {
@@ -54,6 +54,15 @@ type HomeTry = 'idle' | 'pending' | 'ok' | 'failed';
 
 /** 위 문서 - 맨 위 문서(팀 위키 자체) 바로 아래는 null(카테고리)로 센다 */
 const parentKey = (d: Doc) => (d.parentId && !isWikiHome(d.parentId) ? d.parentId : null);
+
+/** 편집을 시작한 뒤 지난 시간 - '방금 시작' · '12분째' · '2시간째'. 모르면 빈 글 */
+function editFor(since: number | undefined, now: number): string {
+  if (since === undefined) return '';
+  const m = Math.floor(Math.max(0, now - since) / 60000);
+  if (m < 1) return '방금 시작';
+  if (m < 60) return `${m}분째`;
+  return `${Math.floor(m / 60)}시간째`;
+}
 
 /** 받침에 맞춘 '로 · 으로' - 한글이 아니면 '(으)로' */
 function ro(word: string): string {
@@ -189,6 +198,54 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
   const watched = useMemo(() => new Set(presence.byDoc.keys()), [presence]);
   const here2 = doc ? presence.byDoc.get(doc.id) ?? [] : [];
   const othersEditing = here2.filter((p) => p.editing);
+
+  /* 누가 어느 문서를 편집 중인가(2026-12-17) - 왼쪽 '지금 편집 중' · 트리의 연필 · 문서 머리 · 함께 편집 알림 */
+  const nameOf = useCallback((id: string) => members.find((m) => m.id === id)?.name ?? '팀원', [members]);
+  const editingNow = useMemo(() => {
+    const out: { doc: Doc; who: PresenceEntry[]; since?: number }[] = [];
+    presence.byDoc.forEach((list, id) => {
+      const d = byId.get(id);
+      const who = list.filter((p) => p.editing);
+      if (!d || who.length === 0 || hidden.has(id)) return;
+      // 옛 화면은 시작 시각을 보내지 않는다 - 그때는 시간을 적지 않는다
+      const known = who.flatMap((p) => (p.since === undefined ? [] : [p.since]));
+      out.push(known.length > 0 ? { doc: d, who, since: Math.min(...known) } : { doc: d, who });
+    });
+    return out.sort((a, b) => (a.since ?? Infinity) - (b.since ?? Infinity) || titleOf(a.doc).localeCompare(titleOf(b.doc), 'ko'));
+  }, [presence, byId, hidden]);
+  const editorNames = useMemo(
+    () => new Map(editingNow.map((e) => [e.doc.id, e.who.map((p) => nameOf(p.member)).join(', ')])),
+    [editingNow, nameOf],
+  );
+  /** 'n분째' 를 고쳐 쓰려고 - 누가 편집 중일 때만 30초마다 */
+  const [clock, setClock] = useState(() => Date.now());
+  const anyEditing = editingNow.length > 0;
+  useEffect(() => {
+    if (!anyEditing) return undefined;
+    setClock(Date.now());
+    const t = setInterval(() => setClock(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, [anyEditing]);
+  /*
+   * 함께 편집 알림 - 내가 편집을 시작했는데 이미 누가 편집 중이거나, 내가 편집하는 문서를 누가 편집하기 시작하면.
+   * 본문을 아래로 내려 고치는 중에는 문서 위쪽 안내가 안 보이므로 아래 알림으로 한 번 더 알린다
+   */
+  const editorKey = othersEditing.map((p) => p.member).sort().join(',');
+  const lastEditors = useRef<{ doc: string | null; editing: boolean; ids: ReadonlySet<string> }>({ doc: null, editing: false, ids: new Set() });
+  useEffect(() => {
+    const prev = lastEditors.current;
+    const docId = doc?.id ?? null;
+    const ids = new Set(editorKey ? editorKey.split(',') : []);
+    lastEditors.current = { doc: docId, editing, ids };
+    if (!editing || !docId || ids.size === 0) return;
+    const fresh = prev.editing && prev.doc === docId ? [...ids].filter((id) => !prev.ids.has(id)) : [...ids];
+    if (fresh.length === 0) return;
+    const names = fresh.map(nameOf).join(', ');
+    noticeRef.current?.(prev.editing && prev.doc === docId
+      ? `${names} 님도 이 문서를 편집하기 시작했습니다. 같은 곳을 함께 고치면 나중에 저장한 쪽만 남으니 말을 맞추세요`
+      : `${names} 님이 이 문서를 편집하고 있습니다. 같은 곳을 함께 고치면 나중에 저장한 쪽만 남으니 말을 맞추세요`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc?.id, editing, editorKey]);
 
   /*
    * 맨 위 문서 - 없으면 만들고(모든 팀원이 같은 id 라 동시에 만들어도 하나), 예전 화면에서 휴지통에 넣었으면 되살린다.
@@ -1038,6 +1095,24 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
             )
           ) : (
             <>
+              {editingNow.length > 0 && (
+                <section aria-label="지금 편집 중인 문서" className="mb-2 border-b border-tm-line pb-2">
+                  <p className="mx-2 mb-1 mt-1 flex items-center gap-1.5 text-[12.5px] font-bold text-tm-warn-deep">
+                    <PencilGlyph size={13} />지금 편집 중 <span className="tabular-nums">{editingNow.length}</span>
+                  </p>
+                  <ul className="space-y-0.5">
+                    {editingNow.map((e) => {
+                      const time = editFor(e.since, clock);
+                      return (
+                        <li key={e.doc.id}>
+                          <FlatRow doc={e.doc} active={e.doc.id === activeId} onSelect={() => pick(e.doc.id)}
+                            sub={`${editorNames.get(e.doc.id)} 님 편집 중${time ? ` · ${time}` : ''}`} />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              )}
               {freshList.length > 0 && (
                 <div className="mb-2 border-b border-tm-line pb-2">
                   <div className="mx-2 mb-1 mt-1 flex items-center justify-between gap-2">
@@ -1090,7 +1165,12 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
                         {home.icon ? <DocIcon icon={home.icon} /> : <IconNav name="home" size={16} />}
                       </span>
                       <span className="min-w-0 flex-1 truncate">{homeTitle}</span>
-                      {watched.has(home.id) && (
+                      {editorNames.has(home.id) ? (
+                        <span role="img" aria-label={`${editorNames.get(home.id)} 님이 편집 중`} title={`${editorNames.get(home.id)} 님이 편집 중`}
+                          className={`flex-none ${on ? 'text-white' : 'text-tm-warn'}`}>
+                          <PencilGlyph size={14} />
+                        </span>
+                      ) : watched.has(home.id) && (
                         <span aria-label="다른 팀원이 보는 중" title="다른 팀원이 보는 중"
                           className={`h-2 w-2 flex-none rounded-full ${on ? 'bg-tm-card' : 'bg-tm-ok'}`} />
                       )}
@@ -1110,7 +1190,7 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
               })()}
               <DocTree roots={tree} activeId={activeId} openSet={openSet} onToggle={toggleOpen} onToggleAll={toggleAll} onSelect={select}
                 onAfterSelect={inDrawer ? () => closeDrawer() : undefined} topTitle={homeTitle}
-                onAddChild={(id) => setCreatingUnder(id)} onDrop={onDrop} onBlockedDrop={onBlockedDrop} canDrag={!inDrawer} watched={watched} fresh={freshSet} menuFor={rowMenu}
+                onAddChild={(id) => setCreatingUnder(id)} onDrop={onDrop} onBlockedDrop={onBlockedDrop} canDrag={!inDrawer} watched={watched} editors={editorNames} fresh={freshSet} menuFor={rowMenu}
                 onDelete={(id) => { const d = byId.get(id); if (d) void trashFromTree(d); }} />
             </>
           )}
@@ -1366,10 +1446,19 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
                 {here2.length > 0 && (
                   <span className="mr-1 flex items-center -space-x-1.5" aria-label={`함께 보는 사람 ${here2.length}명`}>
                     {here2.slice(0, 4).map((p) => (
-                      <span key={p.member} className={`rounded-full ring-2 ${p.editing ? 'ring-tm-ok' : 'ring-tm-card'}`}>
+                      <span key={p.member} title={`${nameOf(p.member)} · ${p.editing ? '편집 중' : '보는 중'}`}
+                        className={`rounded-full ring-2 ${p.editing ? 'ring-tm-warn' : 'ring-tm-card'}`}>
                         <Avatar id={p.member} size={26} />
                       </span>
                     ))}
+                  </span>
+                )}
+                {othersEditing.length > 0 && (
+                  <span role="status" title={`${othersEditing.map((p) => nameOf(p.member)).join(', ')} 님이 이 문서를 편집 중`}
+                    className="mr-1 inline-flex h-[30px] min-w-0 max-w-[260px] items-center gap-1.5 rounded-full bg-tm-warn-tint px-2.5 text-[13px] font-bold text-tm-warn-deep max-[720px]:px-2">
+                    <PencilGlyph size={13} />
+                    <span className="min-w-0 truncate max-[720px]:sr-only">{othersEditing.map((p) => nameOf(p.member)).join(', ')}</span>
+                    <span className="flex-none max-[720px]:sr-only">편집 중</span>
                   </span>
                 )}
                 {isRemote && (
@@ -1438,8 +1527,11 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
                   {othersEditing.length > 0 && (
                     <div role="status" className={`${tmCallout} mb-5 border-l-tm-warn`}>
                       <p className="min-w-0 flex-[1_1_280px]">
-                        <b className="font-bold text-tm-deep">{othersEditing.map((p) => members.find((m) => m.id === p.member)?.name ?? '팀원').join(', ')}</b>
-                        님이 이 문서를 편집하고 있습니다. 같은 곳을 함께 고치면 나중에 저장한 쪽만 남고, 덮인 글이 기록에 남지 않을 수도 있으니 미리 말을 맞추세요.
+                        <b className="font-bold text-tm-deep">{othersEditing.map((p) => nameOf(p.member)).join(', ')}</b>
+                        님이 이 문서를 편집하고 있습니다{(() => {
+                          const t = editFor(editingNow.find((e) => e.doc.id === doc.id)?.since, clock);
+                          return t ? ` (${t})` : '';
+                        })()}. 같은 곳을 함께 고치면 나중에 저장한 쪽만 남고, 덮인 글이 기록에 남지 않을 수도 있으니 미리 말을 맞추세요.
                       </p>
                     </div>
                   )}

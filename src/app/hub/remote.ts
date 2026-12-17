@@ -1084,12 +1084,41 @@ export function useRemoteColorStore(opts: StoreOptions = {}): ColorStore {
 
 /* ── 함께 보는 사람 ───────────────────────────────────────── */
 
+export interface PresenceEntry {
+  member: string;
+  /** 편집 중 */
+  editing: boolean;
+  /** 편집을 시작한 시각(ms) - 2026-12-17 부터 보낸다. 옛 화면은 보내지 않는다 */
+  since?: number;
+}
+
 export interface Presence {
-  /** 문서 id → 그 문서를 보고 있는 팀원(나 빼고). editing = 편집 중 */
-  byDoc: ReadonlyMap<string, { member: string; editing: boolean }[]>;
+  /** 문서 id → 그 문서를 보고 있는 팀원(나 빼고) */
+  byDoc: ReadonlyMap<string, PresenceEntry[]>;
 }
 
 const PRESENCE_NONE: Presence = { byDoc: new Map() };
+
+type PresencePayload = { member: string; doc: string | null; editing: boolean; since?: number | null };
+
+/** 채널의 presence 상태 → 문서별 팀원. 같은 사람의 탭 여럿은 하나로 묶는다(하나라도 편집 중이면 편집 중, 가장 이른 시작 시각) */
+export function presenceByDoc(raw: Record<string, PresencePayload[]>, me: string): Map<string, PresenceEntry[]> {
+  const byDoc = new Map<string, PresenceEntry[]>();
+  Object.values(raw).flat().forEach((p) => {
+    if (!p || !p.doc || !p.member || p.member === me) return;
+    const since = p.editing && typeof p.since === 'number' && Number.isFinite(p.since) ? p.since : undefined;
+    const list = byDoc.get(p.doc) ?? [];
+    const same = list.find((x) => x.member === p.member);
+    if (same) {
+      same.editing = same.editing || !!p.editing;
+      if (since !== undefined) same.since = same.since === undefined ? since : Math.min(same.since, since);
+    } else {
+      list.push(since !== undefined ? { member: p.member, editing: !!p.editing, since } : { member: p.member, editing: !!p.editing });
+    }
+    byDoc.set(p.doc, list);
+  });
+  return byDoc;
+}
 
 /**
  * 지금 어느 문서를 누가 보고 · 고치는지 - Supabase Realtime presence.
@@ -1099,8 +1128,13 @@ export function useRemotePresence(me: string, docId: string | null, editing: boo
   const [state, setState] = useState<Presence>(PRESENCE_NONE);
   const channel = useRef<ReturnType<ReturnType<typeof sb>['channel']> | null>(null);
   const joined = useRef(false);
-  const mine = useRef({ docId, editing });
-  mine.current = { docId, editing };
+  /* 편집을 시작한 시각 - 같은 문서를 계속 고치는 동안은 그대로, 다른 문서로 가거나 편집을 끝내면 새로 */
+  const started = useRef<{ doc: string | null; at: number } | null>(null);
+  if (!editing || !docId) started.current = null;
+  else if (started.current?.doc !== docId) started.current = { doc: docId, at: Date.now() };
+  const since = started.current?.at ?? null;
+  const mine = useRef({ docId, editing, since });
+  mine.current = { docId, editing, since };
 
   useEffect(() => {
     // 위키 SQL(채널 권한)을 넣기 전에는 붙지 않는다 - 권한 없이 붙으면 거절당한 채 계속 다시 붙으려 한다
@@ -1122,20 +1156,11 @@ export function useRemotePresence(me: string, docId: string | null, editing: boo
       ch = c;
       channel.current = c;
       c.on('presence', { event: 'sync' }, () => {
-        const raw = c.presenceState<{ member: string; doc: string | null; editing: boolean }>();
-        const byDoc = new Map<string, { member: string; editing: boolean }[]>();
-        Object.values(raw).flat().forEach((p) => {
-          if (!p.doc || p.member === me) return;
-          const list = byDoc.get(p.doc) ?? [];
-          const same = list.find((x) => x.member === p.member);
-          if (same) same.editing = same.editing || p.editing;
-          else list.push({ member: p.member, editing: p.editing });
-          byDoc.set(p.doc, list);
-        });
-        setState({ byDoc });
+        setState({ byDoc: presenceByDoc(c.presenceState<PresencePayload>(), me) });
       }).subscribe((status) => {
         joined.current = status === 'SUBSCRIBED';
-        if (joined.current) void c.track({ member: me, doc: mine.current.docId, editing: mine.current.editing });
+        const m = mine.current;
+        if (joined.current) void c.track({ member: me, doc: m.docId, editing: m.editing, since: m.since } satisfies PresencePayload);
       });
     };
     void start().catch(() => { /* 함께 보기는 덤이다 - 붙지 못하면 아무도 안 보일 뿐 */ });
@@ -1148,8 +1173,8 @@ export function useRemotePresence(me: string, docId: string | null, editing: boo
   }, [me, enabled]);
 
   useEffect(() => {
-    if (joined.current) void channel.current?.track({ member: me, doc: docId, editing });
-  }, [me, docId, editing]);
+    if (joined.current) void channel.current?.track({ member: me, doc: docId, editing, since } satisfies PresencePayload);
+  }, [me, docId, editing, since]);
 
   return state;
 }

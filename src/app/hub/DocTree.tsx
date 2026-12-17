@@ -45,6 +45,16 @@ export function buildTree(docs: Doc[]): TreeNode[] {
   return roots;
 }
 
+/** 편집 중 표시 - 연필 */
+export function PencilGlyph({ size = 14 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 20 20" width={size} height={size} fill="none" aria-hidden>
+      <path d="M13.2 3.6l3.2 3.2L7.2 16H4v-3.2l9.2-9.2z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M11.4 5.4l3.2 3.2" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
 /** 그 문서와 아래 문서 가운데 꺾쇠가 있는(하위 문서가 있는) 것 */
 const branchesOf = (n: TreeNode): string[] => (n.children.length ? [n.id, ...n.children.flatMap(branchesOf)] : []);
 
@@ -66,6 +76,8 @@ interface Props {
   canDrag: boolean;
   /** 다른 팀원이 보고 있는 문서 */
   watched?: ReadonlySet<string>;
+  /** 다른 팀원이 편집 중인 문서 → 그 사람 이름들 - 연필 표시 */
+  editors?: ReadonlyMap<string, string>;
   /** 남이 만들거나 고친 뒤 아직 안 본 문서(읽음 표시, reads.ts) - 빨간 점 */
   fresh?: ReadonlySet<string>;
   /** 줄 메뉴(⋯) 항목 - 없으면 메뉴 단추를 두지 않는다 */
@@ -78,7 +90,7 @@ interface Props {
   topTitle?: string;
 }
 
-export default function DocTree({ roots, activeId, openSet, onToggle, onToggleAll, onSelect, onAddChild, onDrop, onBlockedDrop, canDrag, watched, fresh, menuFor, onDelete, onAfterSelect, topTitle }: Props) {
+export default function DocTree({ roots, activeId, openSet, onToggle, onToggleAll, onSelect, onAddChild, onDrop, onBlockedDrop, canDrag, watched, editors, fresh, menuFor, onDelete, onAfterSelect, topTitle }: Props) {
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<{ id: string | null; zone: DropZone } | null>(null);
   /* 끄는 문서와 그 아래 문서 - 그 위로는 놓을 수 없다 */
@@ -138,6 +150,19 @@ export default function DocTree({ roots, activeId, openSet, onToggle, onToggleAl
     roots.forEach(walk);
     return out;
   }, [roots, fresh]);
+  /** 아래 어딘가를 누가 편집 중인 줄 - 접혀 있으면 그 줄에 흐린 연필을 단다 */
+  const editingUnder = useMemo(() => {
+    const out = new Set<string>();
+    if (!editors?.size) return out;
+    const walk = (n: TreeNode): boolean => {
+      let any = false;
+      n.children.forEach((c) => { if (walk(c)) any = true; });
+      if (any) out.add(n.id);
+      return any || editors.has(n.id);
+    };
+    roots.forEach(walk);
+    return out;
+  }, [roots, editors]);
 
   const start = (id: string) => {
     const out = new Set<string>();
@@ -302,7 +327,17 @@ export default function DocTree({ roots, activeId, openSet, onToggle, onToggleAl
               <NewDot title={fresh?.has(node.id) ? '아직 안 본 변경' : '아래에 아직 안 본 문서가 있습니다'}
                 className={active ? 'ring-2 ring-white' : ''} />
             )}
-            {watched?.has(node.id) && (
+            {editors?.has(node.id) ? (
+              <span role="img" aria-label={`${editors.get(node.id)} 님이 편집 중`} title={`${editors.get(node.id)} 님이 편집 중`}
+                className={`flex-none ${active ? 'text-white' : 'text-tm-warn'}`}>
+                <PencilGlyph size={14} />
+              </span>
+            ) : !expanded && editingUnder.has(node.id) ? (
+              <span role="img" aria-label="아래 문서를 편집 중인 팀원이 있습니다" title="아래 문서를 편집 중인 팀원이 있습니다"
+                className={`flex-none ${active ? 'text-white/70' : 'text-tm-warn opacity-60'}`}>
+                <PencilGlyph size={12} />
+              </span>
+            ) : watched?.has(node.id) && (
               <span aria-label="다른 팀원이 보는 중" title="다른 팀원이 보는 중"
                 className={`h-2 w-2 flex-none rounded-full ${active ? 'bg-tm-card' : 'bg-tm-ok'}`} />
             )}
