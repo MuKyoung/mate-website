@@ -1,7 +1,60 @@
 {
  "version": 1,
- "updatedAt": "2026-12-18T01:18:46.471Z",
+ "updatedAt": "2026-12-19T01:05:38.438Z",
  "items": [
+  {
+   "id": "n0b322c7f8482",
+   "date": "2026-12-19",
+   "collectedAt": "2026-12-19T01:05:38.438Z",
+   "publishedAt": "2026-12-17",
+   "kind": "tool",
+   "claude": false,
+   "topics": [
+    "game",
+    "unity3d",
+    "unity2d"
+   ],
+   "platform": "web",
+   "source": "Unity 공식 블로그",
+   "title": "유니티 Unity Pipeline 클로즈드 베타, 에디터 안 열고 AI 에이전트가 검사·수정·빌드",
+   "cover": "에디터 없이 일하는 유니티 에이전트",
+   "summary": "유니티가 AI 에이전트가 에디터를 열지 않고 유니티 프로젝트에서 에셋 검사, 문제 수정, 버전 저장, 빌드를 할 수 있게 해 주는 Unity Pipeline 클로즈드 베타를 열었다. 쓰던 GitHub · Unity Version Control 저장소에 그대로 붙고, 기획 · 아트 팀원은 브라우저로 결과를 보고 피드백을 남길 수 있다. 공식 Unity 플러그인(Claude Code · Codex 등 지원)과 Unity CLI 위에서 함께 돌아간다.",
+   "cards": [
+    "유니티가 Unity Pipeline을 내놓고 클로즈드 베타 신청을 받기 시작했어요. 베타 동안은 무료예요.",
+    "고른 AI 에이전트가 에디터를 열지 않고 에셋 검사, 문제 수정, 버전 저장, 빌드까지 해요.",
+    "쓰던 GitHub · Unity Version Control 저장소에 그대로 붙어요. 옮겨 갈 필요가 없어요.",
+    "팀원은 에디터 없이 브라우저 링크로 결과를 보고, 보고 있는 부분에 바로 의견을 남겨요."
+   ],
+   "use": "Claude Code로 짠 유니티 변경을 아트 · 기획 팀원이 브라우저로 검토하고 빌드까지 자동으로 돌릴 때",
+   "url": "https://unity.com/blog/unity-pipeline-meet-you-where-you-work",
+   "image": "https://cdn.sanity.io/images/fuvbjjlp/production/e854ad834a3896d4c04f1c92cf1764b6bed7651f-1920x1080.png",
+   "importance": 3
+  },
+  {
+   "id": "n2a906be45de5",
+   "date": "2026-12-19",
+   "collectedAt": "2026-12-19T01:05:38.438Z",
+   "publishedAt": "2026-12-15",
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "unity3d"
+   ],
+   "platform": "x",
+   "source": "@Sandflow_ai",
+   "title": "Sandflow Dust 9B 공개, 3D 에셋을 코드로 짜는 오픈 웨이트 모델",
+   "cover": "3D를 코드로 짜는 9B 오픈 모델",
+   "summary": "Sandflow가 3D 에셋을 코드로 작성해 만드는 90억 파라미터 모델 Dust 9B를 공개했다. 연구용으로 가중치를 Hugging Face에 열었고, 논문과 코드로 쓴 3D 에셋 데이터셋 Sand3D도 함께 내놓았다. 회사는 3D 벤치마크에서 오픈 웨이트 모델 가운데 1위라고 밝혔다.",
+   "cards": [
+    "Sandflow가 첫 3D 파운데이션 모델 Dust 9B를 공개했어요. 90억 파라미터 크기예요.",
+    "3D 에셋을 메시가 아니라 코드(3D-as-code)로 써서 만들어요.",
+    "연구용으로 가중치를 Hugging Face에 풀었고, 코드로 짠 3D 에셋 데이터셋 Sand3D도 함께 냈어요."
+   ],
+   "use": "로컬에서 소품 같은 간단한 3D 에셋을 코드로 뽑아 블렌더 · 유니티로 옮겨 볼 때",
+   "url": "https://x.com/Sandflow_ai/status/2132808165926285680",
+   "image": null,
+   "importance": 2
+  },
   {
    "id": "nfbbdad954270",
    "date": "2026-12-18",
@@ -1082,6 +1135,21 @@
   }
  ],
  "runs": [
+  {
+   "date": "2026-12-19",
+   "at": "2026-12-19T01:05:38.438Z",
+   "added": 2,
+   "searched": [
+    "x",
+    "threads",
+    "instagram",
+    "facebook",
+    "youtube",
+    "github",
+    "web"
+   ],
+   "note": "새 소식은 2건이에요. 유니티 Unity Pipeline 클로즈드 베타(에이전트가 에디터 없이 검사·수정·빌드)와 3D를 코드로 짜는 오픈 모델 Sandflow Dust 9B예요. 검색 한도에 걸려 일부 검색어는 못 돌렸어요. Claude 변경 기록에서 12월 18일에 새로 올라온 항목은 대부분 기업 관리용이라 뺐어요."
+  },
   {
    "date": "2026-12-18",
    "at": "2026-12-18T01:18:46.471Z",
