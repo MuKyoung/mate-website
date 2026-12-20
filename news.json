@@ -1,7 +1,87 @@
 {
  "version": 1,
- "updatedAt": "2026-12-19T01:05:38.438Z",
+ "updatedAt": "2026-12-20T00:36:32.455Z",
  "items": [
+  {
+   "id": "ncfbb63e923cc",
+   "date": "2026-12-20",
+   "collectedAt": "2026-12-20T00:36:32.455Z",
+   "publishedAt": null,
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "unity3d"
+   ],
+   "platform": "web",
+   "source": "AI TL;DR (Apple FLiTo 공개 정리)",
+   "title": "애플 FLiTo 공개, 사진 한 장을 한 번에 3D로 바꾸는 오픈 모델",
+   "cover": "사진 한 장, 맥에서 3초 만에 3D",
+   "summary": "애플이 사진 한 장으로 3D 결과물을 한 단계 만에 만드는 FLiTo를 허깅페이스와 GitHub에 공개했습니다. 결과는 3D 가우시안과 SDF·PBR 메시로 나오고, 맥(Apple 실리콘)에서도 몇 초 만에 돌아갑니다. 가중치는 애플 연구용 라이선스이고, 함께 쓰는 배경 제거 모델은 비상업용이라 실제 작업에 쓰기 전에 조건을 봐야 합니다.",
+   "cards": [
+    "애플이 UC 리버사이드와 함께 이미지→3D 모델 FLiTo를 허깅페이스에 올렸습니다.",
+    "사진 한 장을 넣으면 한 단계 만에 3D 가우시안과 SDF·PBR 메시를 만듭니다.",
+    "H100에선 0.2초, M5 Max 맥북에선 3.2초쯤 걸린다고 모델 카드에 적혀 있습니다.",
+    "MLX 기반 로컬 데모라 엔비디아 GPU 없이 맥에서 써 볼 수 있습니다. 상업용 라이선스 조건은 따로 확인해야 합니다."
+   ],
+   "use": "유니티 3D 소품 · 배경 오브젝트를 참고 사진 한 장으로 빠르게 초안 메시로 뽑아 볼 때",
+   "url": "https://ai-tldr.dev/releases/apple-flito",
+   "image": null,
+   "importance": 3
+  },
+  {
+   "id": "nf2157f8c8a40",
+   "date": "2026-12-20",
+   "collectedAt": "2026-12-20T00:36:32.455Z",
+   "publishedAt": "2026-12-18",
+   "kind": "skill",
+   "claude": true,
+   "topics": [
+    "game",
+    "unity3d",
+    "web"
+   ],
+   "platform": "web",
+   "source": "Claude 공식 체인지로그",
+   "title": "MCP 서버가 함께 주는 스킬 기능 정식 출시, Pro · Max · Ultra는 기본으로 켜짐",
+   "cover": "MCP 붙이면 스킬도 따라온다",
+   "summary": "Claude와 Claude Code에 MCP 서버를 연결하면 서버가 주는 도구뿐 아니라 스킬까지 함께 받아 쓰는 기능이 정식 출시됐습니다. 개인 유료 요금제는 기본으로 켜지고, 팀 · 기업 요금제는 관리자가 켜야 하며 2027년 1월 21일부터 기본값이 켜짐으로 바뀝니다.",
+   "cards": [
+    "MCP 서버가 도구와 함께 스킬(일 잘하는 방법 안내)을 Claude에 주는 기능이 베타를 벗어났습니다.",
+    "Pro · Max · Ultra 요금제는 따로 켤 것 없이 바로 쓰입니다.",
+    "Team · Enterprise는 기본으로 꺼져 있고, 2027년 1월 21일부터 기본으로 켜집니다."
+   ],
+   "use": "유니티 · 블렌더 MCP 서버가 함께 주는 작업 스킬을 별도 설치 없이 Claude Code에서 바로 쓸 때",
+   "url": "https://claude.com/changelog/skills-from-mcp-servers-are-generally-available",
+   "image": "https://assets.claude.com/4d5195f0a5adca6a85c5f0e280d497b45ef01092.png?rect=0%2C72%2C3840%2C2016&w=2400&h=1260&fit=crop",
+   "importance": 2
+  },
+  {
+   "id": "na8638e58ab66",
+   "date": "2026-12-20",
+   "collectedAt": "2026-12-20T00:36:32.455Z",
+   "publishedAt": "2026-12-18",
+   "kind": "skill",
+   "claude": true,
+   "topics": [
+    "game",
+    "unity3d",
+    "web"
+   ],
+   "platform": "web",
+   "source": "Claude 공식 체인지로그",
+   "title": "Messages API의 MCP 커넥터, 원격 MCP 도구가 돌려준 이미지를 Claude가 직접 봄(베타)",
+   "cover": "MCP 도구 결과 이미지, 이제 Claude가 본다",
+   "summary": "Claude Platform의 Messages API에서 원격 MCP 서버 도구가 이미지를 돌려주면 Claude가 실제 이미지를 받아 보게 됐습니다(베타). 이전에는 이미지가 반환됐다는 텍스트만 받았습니다. mcp-client-2026-11-21 베타 헤더를 보내면 켜집니다.",
+   "cards": [
+    "원격 MCP 서버 도구가 이미지를 돌려주면 MCP 커넥터가 그 이미지를 Claude에 그대로 넘깁니다.",
+    "전에는 이미지가 왔다는 글 한 줄만 받아서 그림 내용을 볼 수 없었습니다.",
+    "Messages API에서 mcp-client-2026-11-21 베타 헤더 하나만 보내면 켜집니다."
+   ],
+   "use": "렌더 스크린샷을 돌려주는 자체 MCP 서버(유니티 · 블렌더 · 웹 미리보기)로 API 자동화 파이프라인을 짤 때",
+   "url": "https://claude.com/changelog/mcp-tool-images-on-the-messages-api",
+   "image": "https://assets.claude.com/89276e91c8f6d20b3d03a9668e122a6875f82f1a.png?rect=0%2C72%2C3840%2C2016&w=2400&h=1260&fit=crop",
+   "importance": 1
+  },
   {
    "id": "n0b322c7f8482",
    "date": "2026-12-19",
@@ -1135,6 +1215,21 @@
   }
  ],
  "runs": [
+  {
+   "date": "2026-12-20",
+   "at": "2026-12-20T00:36:32.455Z",
+   "added": 3,
+   "searched": [
+    "x",
+    "threads",
+    "instagram",
+    "facebook",
+    "youtube",
+    "github",
+    "web"
+   ],
+   "note": "새 소식 3건: 애플 이미지→3D 모델 FLiTo, Claude의 MCP 스킬 정식 출시, MCP 커넥터 이미지 전달 베타. 검색 한도에 걸려 영상 · 2D 쪽은 더 찾지 못함"
+  },
   {
    "date": "2026-12-19",
    "at": "2026-12-19T01:05:38.438Z",
