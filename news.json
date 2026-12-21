@@ -1,7 +1,111 @@
 {
  "version": 1,
- "updatedAt": "2026-12-20T00:36:32.455Z",
+ "updatedAt": "2026-12-21T01:00:53.194Z",
  "items": [
+  {
+   "id": "naa16d50feadf",
+   "date": "2026-12-21",
+   "collectedAt": "2026-12-21T01:00:53.194Z",
+   "publishedAt": "2026-12-18",
+   "kind": "tool",
+   "claude": true,
+   "topics": [
+    "web",
+    "video"
+   ],
+   "platform": "web",
+   "source": "Claude 공식 체인지로그",
+   "title": "Claude가 연결된 앱으로 파일 보내기 · 받아 오기 정식 출시",
+   "cover": "만든 파일, 앱으로 바로 보내기",
+   "summary": "Claude에게 파일을 연결된 앱으로 보내거나 그 앱의 파일을 저장해 오라고 시킬 수 있게 됐다. 개발사가 파일 기능을 넣은 디렉터리 커넥터에서 되고, 웹 · Claude Desktop · iOS · Android · Claude Code(웹판 제외)에서 정식 지원한다. Pro · Max · Ultra는 켜져 있고, Team · Enterprise는 관리자가 켜야 한다.",
+   "cards": [
+    "Claude가 연결된 앱(커넥터)과 파일을 주고받는 기능이 정식 출시됐어요.",
+    "Claude가 만든 파일을 클라우드 저장소 같은 앱에 넣거나, 앱에 있는 파일을 가져올 수 있어요.",
+    "파일 기능을 넣은 커넥터에서만 되고, 앱마다 처음 보낼 때는 Claude가 먼저 물어봐요.",
+    "웹 · 데스크톱 · 모바일 · Claude Code에서 쓰고, 팀 · 기업 플랜은 관리자가 켜야 해요."
+   ],
+   "use": "Claude로 만든 웹 시안 · 영상 대본 파일을 팀 클라우드 저장소에 바로 올릴 때",
+   "url": "https://claude.com/changelog/files-now-work-with-connectors",
+   "image": "https://assets.claude.com/5a868c186e695c7b873eda4fa7b54794e107d261.png?rect=0%2C72%2C3840%2C2016&w=2400&h=1260&fit=crop",
+   "importance": 2
+  },
+  {
+   "id": "na073f26adafb",
+   "date": "2026-12-21",
+   "collectedAt": "2026-12-21T01:00:53.194Z",
+   "publishedAt": "2026-12-19",
+   "kind": "tool",
+   "claude": true,
+   "topics": [
+    "game",
+    "web"
+   ],
+   "platform": "web",
+   "source": "Claude 공식 체인지로그",
+   "title": "Claude Code 이번 주 추가 기능 모음, 쌓인 브랜치 한 번에 리뷰 · 저장소별 diff 탭",
+   "cover": "브랜치 묶음을 한 번에 리뷰",
+   "summary": "Claude Code의 12월 14~18일 소소한 업데이트 모음이다. /code-review --stack 으로 쌓인 브랜치를 한 번에 리뷰하고, /diff 가 저장소별 탭을 보여 주며, VS Code에서 예전 메시지를 다시 불러올 수 있다. 전체 화면 모드에서 키보드로 글을 고르고 링크를 여는 기능도 들어갔다.",
+   "cards": [
+    "Anthropic이 12월 14~18일 Claude Code에 더한 작은 기능들을 묶어 공개했어요.",
+    "/code-review --stack 으로 브랜치와 그 아래 쌓인 브랜치를 한 번에 리뷰하고, 결과를 브랜치별로 나눠 줘요.",
+    "/diff 가 세션의 저장소마다 탭을 따로 보여 줘서 여러 저장소를 함께 볼 수 있어요.",
+    "VS Code에서는 압축된 긴 세션의 예전 메시지를 다시 불러올 수 있어요."
+   ],
+   "use": "유니티 프로젝트와 웹 저장소를 한 세션에서 함께 다루며 변경 사항을 검토할 때",
+   "url": "https://claude.com/changelog/also-shipped-december-14-2026",
+   "image": "https://assets.claude.com/68d96e266a3e378dfc2a9ecfd63b8a63eb47ec46.png?rect=0%2C72%2C3840%2C2016&w=2400&h=1260&fit=crop",
+   "importance": 1
+  },
+  {
+   "id": "n31c5a99a1a50",
+   "date": "2026-12-21",
+   "collectedAt": "2026-12-21T01:00:53.194Z",
+   "publishedAt": "2026-12-15",
+   "kind": "tool",
+   "claude": true,
+   "topics": [
+    "game"
+   ],
+   "platform": "github",
+   "source": "anthropics/claude-code GitHub 릴리스",
+   "title": "Claude Code v2.1.348, 프롬프트 훅이 첨부 이미지 · 문서까지 받음",
+   "cover": "훅에서 첨부 이미지 읽기",
+   "summary": "Claude Code v2.1.348은 UserPromptSubmit 훅이 프롬프트에 붙은 이미지 · 문서를 받도록 바꿨다. 이미지마다 파일 경로가 함께 들어온다. 짧은 네트워크 끊김 뒤 일부 HTTP MCP 서버 도구가 사라지던 문제와 자동 모드 오작동도 고쳤다.",
+   "cards": [
+    "Claude Code v2.1.348이 나왔어요.",
+    "UserPromptSubmit 훅 입력에 프롬프트와 함께 보낸 이미지 · 문서가 들어가고, 이미지마다 파일 경로도 줘요.",
+    "2.1.347에서 생긴 HTTP MCP 서버 도구가 사라지는 문제 등 여러 버그도 고쳤어요."
+   ],
+   "use": "스크린샷 · 컨셉 이미지를 붙여 넣을 때 훅으로 자동 저장 · 정리하는 유니티 작업 흐름을 만들 때",
+   "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.348",
+   "image": null,
+   "importance": 1
+  },
+  {
+   "id": "n2c046e66b4e3",
+   "date": "2026-12-21",
+   "collectedAt": "2026-12-21T01:00:53.194Z",
+   "publishedAt": "2026-12-18",
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "game",
+    "web"
+   ],
+   "platform": "web",
+   "source": "Meta AI 리서치 블로그",
+   "title": "메타 Muse Glimmer 1.5 공개, 내 PC · 맥에서 돌리는 30B 멀티모달 모델",
+   "cover": "내 컴퓨터에서 도는 메타 모델",
+   "summary": "메타가 일반 맥 · PC에서 로컬로 쓰도록 설계한 300억 매개변수 멀티모달 모델 Muse Glimmer 1.5를 공개했다. 메타는 이전 버전보다 코딩과 다단계 에이전트 성능이 나아졌다고 설명한다.",
+   "cards": [
+    "메타가 소비자용 맥 · PC에서 로컬로 돌리도록 만든 30B 멀티모달 모델 Muse Glimmer 1.5를 내놨어요.",
+    "이전 Muse Glimmer보다 코딩과 여러 단계로 이어지는 에이전트 작업이 좋아졌다고 해요."
+   ],
+   "use": "인터넷 없이 로컬에서 유니티 · 웹 코드 초안을 짤 보조 모델을 시험할 때",
+   "url": "https://research.meta.ai/blog/muse-glimmer-1-5",
+   "image": "https://research.meta.ai/articles/muse-glimmer-1-5/social/muse-glimmer-1-5-social-v2.webp",
+   "importance": 1
+  },
   {
    "id": "ncfbb63e923cc",
    "date": "2026-12-20",
@@ -1215,6 +1319,21 @@
   }
  ],
  "runs": [
+  {
+   "date": "2026-12-21",
+   "at": "2026-12-21T01:00:53.194Z",
+   "added": 4,
+   "searched": [
+    "x",
+    "threads",
+    "instagram",
+    "facebook",
+    "youtube",
+    "github",
+    "web"
+   ],
+   "note": "새 소식 4건 · 검색 횟수 제한에 걸려 SNS는 곳마다 한두 번만 찾음. 클로드 체인지로그(커넥터 파일 주고받기, 이번 주 추가 기능 모음), Claude Code v2.1.348, 메타 Muse Glimmer 1.5. 12월 19~21일에 새로 나온 3D · 영상 · 유니티 소식은 찾지 못함"
+  },
   {
    "date": "2026-12-20",
    "at": "2026-12-20T00:36:32.455Z",
