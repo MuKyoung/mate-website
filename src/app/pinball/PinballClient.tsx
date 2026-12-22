@@ -321,7 +321,7 @@ export default function PinballClient() {
                 id="pinball-map"
                 value={mapIndex}
                 onChange={(e) => onMapChange(Number(e.target.value))}
-                className="h-[25px] w-full min-w-0 flex-1 basis-0 rounded-[5px] bg-[#999] text-[13px] text-black"
+                className="h-[25px] w-full min-w-0 flex-1 basis-0 rounded-[5px] bg-[#999] text-[13px] text-black [@media(pointer:coarse)]:text-[16px]"
               >
                 {maps.map((map) => (
                   <option key={map.index} value={map.index}>
@@ -368,7 +368,7 @@ export default function PinballClient() {
                   min={1}
                   defaultValue={1}
                   aria-label="당첨 순위"
-                  className={`${groupItem} w-0 text-center ${winnerType === 'custom' ? 'bg-[#333]' : 'bg-[#999]'}`}
+                  className={`${groupItem} w-0 text-center [@media(pointer:coarse)]:text-[16px] ${winnerType === 'custom' ? 'bg-[#333]' : 'bg-[#999]'}`}
                 />
                 <GroupButton active={winnerType === 'multi'} onClick={() => selectWinnerType('multi')}>
                   여러 명
@@ -419,7 +419,7 @@ export default function PinballClient() {
             onBlur={onNamesBlur}
             placeholder="이름들을 쉼표나 엔터로 구분해서 넣어주세요"
             aria-label="참가자 이름"
-            className="block min-h-[calc(5rem+35px)] w-full border-none bg-[#999] p-0.5 text-[14pt] text-black max-[750px]:min-h-[2.5rem] max-[750px]:text-[11pt]"
+            className="block min-h-[calc(5rem+35px)] w-full border-none bg-[#999] p-0.5 text-[14pt] text-black max-[750px]:min-h-[2.5rem] max-[750px]:text-[16px]"
           />
           <div className="mt-0.5 flex items-center gap-[2px]">
             <div className="grow" />

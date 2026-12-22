@@ -53,10 +53,11 @@ export default function KeyNumbers() {
           </motion.div>
         </div>
 
+        {/* 휴대폰: 큰 칸 한 줄 + 작은 칸 둘을 나란히(세로로 셋을 쌓으면 화면 한 장 반을 숫자만으로 채운다). sm 부터는 큰 칸이 왼쪽 두 줄 */}
         <motion.div {...inView} variants={staggerTight}
-          className="grid gap-3 sm:grid-cols-2 lg:col-span-7 lg:gap-4">
+          className="grid grid-cols-2 gap-3 lg:col-span-7 lg:gap-4">
           <motion.div variants={fadeUp}
-            className={`relative flex min-h-[300px] flex-col justify-between overflow-hidden p-7 text-white sm:row-span-2 sm:min-h-[560px] sm:p-9 ${radiusCard}`}
+            className={`relative col-span-2 flex min-h-[240px] flex-col justify-between overflow-hidden p-6 text-white sm:col-span-1 sm:row-span-2 sm:min-h-[560px] sm:p-9 ${radiusCard}`}
             style={cardBg('30%')}>
             <h3 className="type-h2 text-white">{big.label}</h3>
             <div>
@@ -69,15 +70,15 @@ export default function KeyNumbers() {
           </motion.div>
           {small.map((c, i) => (
             <motion.div key={c.label} variants={fadeUp}
-              className={`relative flex min-h-[260px] flex-col justify-between overflow-hidden p-7 text-white sm:p-8 ${radiusCard}`}
+              className={`relative flex min-h-[200px] flex-col justify-between overflow-hidden p-5 text-white sm:min-h-[260px] sm:p-8 ${radiusCard}`}
               style={cardBg(i === 0 ? '80%' : '20%')}>
-              <h3 className="type-h2 text-white">{c.label}</h3>
+              <h3 className="type-h2 break-keep text-white">{c.label}</h3>
               <div>
                 <p className="flex items-end gap-1">
-                  <span className="text-[clamp(3.5rem,2.6rem+2.4vw,5.5rem)] font-bold leading-none">{c.value}</span>
-                  <span className="pb-[0.25em] text-[clamp(1.75rem,1.3rem+1.2vw,2.75rem)] font-bold leading-none">{c.unit}</span>
+                  <span className="text-[3rem] font-bold leading-none sm:text-[clamp(3.5rem,2.6rem+2.4vw,5.5rem)]">{c.value}</span>
+                  <span className="pb-[0.25em] text-[1.5rem] font-bold leading-none sm:text-[clamp(1.75rem,1.3rem+1.2vw,2.75rem)]">{c.unit}</span>
                 </p>
-                <p className="mt-3 text-[14px] font-bold text-white/70">{c.note}</p>
+                <p className="mt-3 break-keep text-[13px] font-bold text-white/70 sm:text-[14px]">{c.note}</p>
               </div>
             </motion.div>
           ))}

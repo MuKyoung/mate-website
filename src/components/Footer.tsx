@@ -104,21 +104,22 @@ export default function Footer() {
 
           {/* 로고 + 바로가기 한 줄 */}
           <div className="mt-10 flex flex-col gap-6 sm:mt-12 lg:flex-row lg:items-center lg:justify-between">
-            <Link href={siteHref(pathname, '/')} aria-label="MATE 홈" className="w-fit transition-opacity hover:opacity-75">
+            {/* 로고 · 바로가기는 보이는 크기는 그대로 두고 누르는 칸만 44px 로 넓힌다(위아래 음수 여백으로 자리는 그대로) */}
+            <Link href={siteHref(pathname, '/')} aria-label="MATE 홈" className="-my-2.5 flex h-11 w-fit items-center transition-opacity hover:opacity-75 lg:-my-2">
               <Image src="/images/logo.png" alt="MATE" width={1991} height={493} className="h-6 w-auto brightness-0 invert lg:h-7" />
             </Link>
             <nav aria-label="바로가기">
-              <ul className="flex flex-wrap gap-x-8 gap-y-3 text-[15px] font-bold text-gray-200 sm:gap-x-10">
+              <ul className="-my-[11px] flex flex-wrap gap-x-8 text-[15px] font-bold text-gray-200 sm:gap-x-10">
                 {navItems.map((n) => (
-                  <li key={n.href}><Link href={siteHref(pathname, n.href)} className="transition-colors hover:text-white">{n.label}</Link></li>
+                  <li key={n.href}><Link href={siteHref(pathname, n.href)} className="flex h-11 items-center transition-colors hover:text-white">{n.label}</Link></li>
                 ))}
               </ul>
             </nav>
           </div>
 
           {/* 사업자 정보 · 저작권 - 작은 글씨 한 덩어리 */}
-          {/* 오른쪽 아래는 떠 있는 문의 · 맨 위로 버튼 자리라 비워 둔다 */}
-          <div className="mt-10 flex flex-col gap-3 border-t border-white/10 pt-6 text-[13px] leading-[1.7] text-gray-400">
+          {/* 오른쪽 아래는 떠 있는 문의 · 맨 위로 버튼 자리라 비워 둔다. 휴대폰에서는 글이 그 밑으로 들어가지 않게 오른쪽을 띄운다 */}
+          <div className="mt-10 flex flex-col gap-3 border-t border-white/10 pt-6 text-[13px] leading-[1.7] text-gray-400 max-sm:pr-14">
             <p>
               {business.name} ({business.brand}) · 대표 {business.owner} · 사업자등록번호 {business.regNo}<br />
               {business.address}
@@ -126,7 +127,7 @@ export default function Footer() {
             <p>
               © {year} {business.brand}. All rights reserved.
               {/* 랜딩페이지 · 템플릿 갤러리의 샘플 안내 · 출처는 본 사이트에 둔다(하위 도메인에서도 본 사이트 주소로 간다) */}
-              <Link href={siteHref(pathname, '/credits/')} className="ml-4 underline-offset-4 transition-colors hover:text-white hover:underline">출처 안내</Link>
+              <Link href={siteHref(pathname, '/credits/')} className="ml-4 py-3 underline-offset-4 transition-colors hover:text-white hover:underline">출처 안내</Link>
             </p>
           </div>
         </div>

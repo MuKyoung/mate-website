@@ -99,7 +99,7 @@ export default function Header() {
       style={{ transform: hidden && !open ? 'translateY(-100%)' : 'translateY(0)' }}
     >
       <nav className={`${container} grid h-[72px] grid-cols-[1fr_auto] items-center lg:h-20 lg:grid-cols-[1fr_auto_1fr]`}>
-        <Link href={to('/')} aria-label="MATE 홈" className="inline-flex w-fit items-center transition-opacity hover:opacity-75">
+        <Link href={to('/')} aria-label="MATE 홈" className="inline-flex h-11 w-fit items-center transition-opacity hover:opacity-75">
           <Image src="/images/logo.png" alt="MATE" width={1991} height={493} priority
             className={`h-6 w-auto transition-[filter] duration-300 lg:h-7 ${dark ? 'brightness-0 invert' : ''}`} />
         </Link>
@@ -171,7 +171,8 @@ export default function Header() {
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
             // 헤더가 transform 을 쓰므로 fixed 로 띄우면 헤더 상자에 갇힌다 - 헤더 아래로 이어 붙여 화면을 채운다
-            className="h-[calc(100svh-72px)] overflow-y-auto overscroll-contain border-t border-line bg-white lg:hidden"
+            // 높이는 주소창이 접히고 펴지는 데 따라가는 dvh - svh 로 두면 주소창이 접힌 동안 아래로 뒤 화면이 비친다
+            className="h-[calc(100dvh-72px)] overflow-y-auto overscroll-contain border-t border-line bg-white lg:hidden"
           >
             <ul className={`${container} py-4`}>
               {navItems.map((item) => {
@@ -218,8 +219,8 @@ export default function Header() {
             </ul>
             <div className={`${container} pb-10`}>
               <div className="flex flex-col gap-1 text-[15px] text-gray-500">
-                <a href={`tel:${CONTACT_PHONE}`} className="inline-flex items-center gap-2 py-1"><FiPhone size={16} />{CONTACT_PHONE}</a>
-                <a href={`mailto:${CONTACT_EMAIL}`} className="inline-flex items-center gap-2 py-1"><FiMail size={16} />{CONTACT_EMAIL}</a>
+                <a href={`tel:${CONTACT_PHONE}`} className="inline-flex min-h-11 items-center gap-2"><FiPhone size={16} />{CONTACT_PHONE}</a>
+                <a href={`mailto:${CONTACT_EMAIL}`} className="inline-flex min-h-11 items-center gap-2"><FiMail size={16} />{CONTACT_EMAIL}</a>
               </div>
               <Link href={to('/contact')} onClick={() => setOpen(false)} className={`${btnPoint} mt-6 w-full`}>
                 프로젝트 문의하기

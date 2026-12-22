@@ -37,12 +37,13 @@ export default function WhyStairs() {
             const Icon = ICON[p.id];
             return (
               <motion.li key={p.id} variants={fadeUp}
-                className={`flex min-h-[260px] flex-col bg-white p-6 shadow-float sm:p-7 ${radiusCard} ${LIFT[i] ?? ''}`}>
+                className={`flex flex-col bg-white p-6 shadow-float sm:min-h-[260px] sm:p-7 ${radiusCard} ${LIFT[i] ?? ''}`}>
                 <div className="flex items-start justify-between">
                   <span className={iconTile}><Icon size={22} /></span>
                   <span className="text-[16px] font-bold text-point-200">{pad(i + 1)}</span>
                 </div>
-                <h3 className="type-b1 mt-auto pt-10 text-ink">{p.title}</h3>
+                {/* 한 줄로 쌓이는 휴대폰에서는 아이콘과 제목 사이를 비우지 않는다(카드 넷이 화면 두 장을 넘긴다) */}
+                <h3 className="type-b1 mt-auto pt-6 text-ink sm:pt-10">{p.title}</h3>
                 <p className="mt-2 text-[15px] leading-[1.6] text-ink-2">{p.desc}</p>
               </motion.li>
             );

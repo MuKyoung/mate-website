@@ -43,7 +43,7 @@ export default function DesignDetailClient({ design: d, prev, next }: Props) {
     <article data-header="light" className="bg-white pb-20 pt-32 sm:pb-28 sm:pt-40">
       <div className={container}>
         {/* 상대 주소 - 하위 도메인에서는 /, 본 사이트 경로에서는 /landing-page/ 로 돌아간다 */}
-        <Link href="../#gallery" className="inline-flex items-center gap-2 text-[15px] font-bold text-gray-500 hover:text-point-200">
+        <Link href="../#gallery" className="-my-2.5 inline-flex min-h-11 items-center gap-2 text-[15px] font-bold text-gray-500 hover:text-point-200">
           <FiArrowLeft aria-hidden /> 스타일 갤러리
         </Link>
 
@@ -58,11 +58,12 @@ export default function DesignDetailClient({ design: d, prev, next }: Props) {
         <div className="mt-10 grid gap-10 lg:grid-cols-12 lg:gap-8">
           {/* 미리보기 */}
           <div className="min-w-0 lg:col-span-8">
-            <div className="flex items-center justify-between gap-3">
-              <div role="group" aria-label="미리보기 화면" className="inline-flex rounded-pill border border-gray-200 p-1">
+            {/* 좁은 휴대폰에서는 단추 줄이 폭을 넘기므로 두 줄로 접힌다 */}
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5">
+              <div role="group" aria-label="미리보기 화면" className="inline-flex shrink-0 rounded-pill border border-gray-200 p-1">
                 {(['pc', 'mobile'] as const).map((v) => (
                   <button key={v} type="button" aria-pressed={view === v} onClick={() => pickView(v)}
-                    className={`rounded-pill px-5 py-2 text-[14px] font-bold transition-colors ${view === v ? 'bg-ink text-white' : 'text-gray-500 hover:text-ink'}`}>
+                    className={`min-h-10 whitespace-nowrap rounded-pill px-5 text-[14px] font-bold transition-colors ${view === v ? 'bg-ink text-white' : 'text-gray-500 hover:text-ink'}`}>
                     {v === 'pc' ? 'PC' : '모바일'}
                   </button>
                 ))}
@@ -70,11 +71,11 @@ export default function DesignDetailClient({ design: d, prev, next }: Props) {
               {d.demo ? (
                 <div className="flex items-center gap-1.5">
                   <button type="button" onClick={() => setRun((n) => n + 1)}
-                    className="inline-flex items-center gap-1.5 rounded-pill border border-gray-200 px-3.5 py-2 text-[13px] font-bold text-gray-500 transition-colors hover:border-point-200 hover:text-point-200">
+                    className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-pill border border-gray-200 px-3.5 text-[13px] font-bold text-gray-500 transition-colors hover:border-point-200 hover:text-point-200">
                     <FiRotateCw aria-hidden /> 처음부터
                   </button>
                   <a href={d.demo} target="_blank" rel="noopener"
-                    className="inline-flex items-center gap-1.5 rounded-pill bg-ink px-3.5 py-2 text-[13px] font-bold text-white transition-colors hover:bg-point-200">
+                    className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-pill bg-ink px-3.5 text-[13px] font-bold text-white transition-colors hover:bg-point-200">
                     <FiExternalLink aria-hidden /> 새 창에서 열기
                   </a>
                 </div>
@@ -181,12 +182,12 @@ export default function DesignDetailClient({ design: d, prev, next }: Props) {
 
         <nav aria-label="이전 · 다음 디자인" className="mt-16 flex flex-wrap justify-between gap-4 border-t border-gray-200 pt-8">
           {prev ? (
-            <Link href={`../${prev.id}/${landingViewQuery(view)}`} className="group flex items-center gap-3 text-[15px] text-gray-500 hover:text-point-200">
+            <Link href={`../${prev.id}/${landingViewQuery(view)}`} className="group flex min-h-11 items-center gap-3 text-[15px] text-gray-500 hover:text-point-200">
               <FiArrowLeft aria-hidden /> {prev.title}
             </Link>
           ) : <span />}
           {next && (
-            <Link href={`../${next.id}/${landingViewQuery(view)}`} className="group flex items-center gap-3 text-[15px] text-gray-500 hover:text-point-200">
+            <Link href={`../${next.id}/${landingViewQuery(view)}`} className="group flex min-h-11 items-center gap-3 text-[15px] text-gray-500 hover:text-point-200">
               {next.title} <FiArrowRight aria-hidden />
             </Link>
           )}

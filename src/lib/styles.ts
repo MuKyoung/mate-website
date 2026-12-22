@@ -61,10 +61,10 @@ export const btnSm = 'h-10 px-5 text-[14px]';
 
 /* ── Links ────────────────────────────────────────────── */
 
-/** 'View more ↗' - 밑줄 달린 굵은 글자 */
+/** 'View more ↗' - 밑줄 달린 굵은 글자. 보이는 높이는 28px 라서 누르는 칸만 위아래로 10px 씩 넓힌다 */
 export const linkMore =
-  'group inline-flex items-center gap-2 border-b border-current pb-1 text-[15px] font-bold sm:text-[16px] ' +
-  'transition-colors duration-200';
+  'group relative inline-flex items-center gap-2 border-b border-current pb-1 text-[15px] font-bold sm:text-[16px] ' +
+  "transition-colors duration-200 before:absolute before:inset-x-0 before:-inset-y-2.5 before:content-['']";
 
 /** 화살표 아이콘 호버 이동 */
 export const arrowHover =

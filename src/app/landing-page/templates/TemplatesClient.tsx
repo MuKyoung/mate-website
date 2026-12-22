@@ -129,7 +129,7 @@ export default function TemplatesClient() {
                 <div role="group" aria-label="미리보기 화면" className="inline-flex shrink-0 rounded-pill border border-gray-200 p-1">
                   {(['pc', 'mobile'] as const).map((v) => (
                     <button key={v} type="button" aria-pressed={view === v} onClick={() => pickView(v)}
-                      className={`rounded-pill px-4 py-1.5 text-[14px] font-bold transition-colors ${view === v ? 'bg-ink text-white' : 'text-gray-500 hover:text-ink'}`}>
+                      className={`rounded-pill px-4 py-2 text-[14px] font-bold transition-colors sm:py-1.5 ${view === v ? 'bg-ink text-white' : 'text-gray-500 hover:text-ink'}`}>
                       {v === 'pc' ? 'PC' : '모바일'}
                     </button>
                   ))}
@@ -153,7 +153,7 @@ export default function TemplatesClient() {
                     const on = sel[g.key].includes(value);
                     return (
                       <button key={value} type="button" aria-pressed={on} onClick={() => toggle(g.key, value)}
-                        className={`shrink-0 whitespace-nowrap rounded-pill border px-3.5 py-1.5 text-[14px] transition-colors ${
+                        className={`shrink-0 whitespace-nowrap rounded-pill border px-3.5 py-2 text-[14px] transition-colors sm:py-1.5 ${
                           on ? 'border-ink bg-ink text-white' : 'border-gray-200 bg-white text-gray-600 hover:border-point-200 hover:text-point-200'}`}>
                         {label}
                       </button>

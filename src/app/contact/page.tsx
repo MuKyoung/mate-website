@@ -213,7 +213,7 @@ export default function ContactPage() {
                 <div>
                   <label htmlFor="name" className={labelClass}>이름{req}</label>
                   <input
-                    type="text" id="name" name="name"
+                    type="text" id="name" name="name" autoComplete="name" enterKeyHint="next"
                     value={formData.name} onChange={handleChange} required maxLength={100}
                     className={inputClass} placeholder="이름을 입력해 주세요"
                   />
@@ -221,7 +221,8 @@ export default function ContactPage() {
                 <div>
                   <label htmlFor="email" className={labelClass}>이메일{req}</label>
                   <input
-                    type="email" id="email" name="email"
+                    type="email" id="email" name="email" autoComplete="email" inputMode="email"
+                    autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next"
                     value={formData.email} onChange={handleChange} required maxLength={200}
                     className={inputClass} placeholder="회신받으실 주소"
                   />
@@ -230,7 +231,7 @@ export default function ContactPage() {
               <div>
                 <label htmlFor="subject" className={labelClass}>제목{req}</label>
                 <input
-                  type="text" id="subject" name="subject"
+                  type="text" id="subject" name="subject" autoComplete="off" enterKeyHint="next"
                   value={formData.subject} onChange={handleChange} required maxLength={200}
                   className={inputClass} placeholder="예) 사내 교육용 VR 콘텐츠 제작 문의"
                 />

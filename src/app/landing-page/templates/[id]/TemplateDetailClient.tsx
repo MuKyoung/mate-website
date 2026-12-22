@@ -61,7 +61,7 @@ export default function TemplateDetailClient({ template: t, prev, next }: Props)
     <article data-header="light" className="bg-white pb-20 pt-32 sm:pb-28 sm:pt-40">
       <div className={container}>
         {/* 상대 주소 - 하위 도메인에서는 /templates/, 본 사이트 경로에서는 /landing-page/templates/ 로 돌아간다 */}
-        <Link href="../#gallery" className="inline-flex items-center gap-2 text-[15px] font-bold text-gray-500 hover:text-point-200">
+        <Link href="../#gallery" className="-my-2.5 inline-flex min-h-11 items-center gap-2 text-[15px] font-bold text-gray-500 hover:text-point-200">
           <FiArrowLeft aria-hidden /> 템플릿 갤러리
         </Link>
 
@@ -83,7 +83,7 @@ export default function TemplateDetailClient({ template: t, prev, next }: Props)
                 <div role="group" aria-label="미리보기 화면" className="inline-flex rounded-pill border border-gray-200 p-1">
                   {(['pc', 'mobile'] as const).map((v) => (
                     <button key={v} type="button" aria-pressed={view === v} onClick={() => pickView(v)}
-                      className={`rounded-pill px-5 py-2 text-[14px] font-bold transition-colors ${view === v ? 'bg-ink text-white' : 'text-gray-500 hover:text-ink'}`}>
+                      className={`min-h-10 whitespace-nowrap rounded-pill px-5 text-[14px] font-bold transition-colors ${view === v ? 'bg-ink text-white' : 'text-gray-500 hover:text-ink'}`}>
                       {v === 'pc' ? 'PC' : '모바일'}
                     </button>
                   ))}
@@ -177,12 +177,12 @@ export default function TemplateDetailClient({ template: t, prev, next }: Props)
 
         <nav aria-label="이전 · 다음 템플릿" className="mt-16 flex flex-wrap justify-between gap-4 border-t border-gray-200 pt-8">
           {prev ? (
-            <Link href={`../${prev.id}/${landingViewQuery(view)}`} className="group flex items-center gap-3 text-[15px] text-gray-500 hover:text-point-200">
+            <Link href={`../${prev.id}/${landingViewQuery(view)}`} className="group flex min-h-11 items-center gap-3 text-[15px] text-gray-500 hover:text-point-200">
               <FiArrowLeft aria-hidden /> <span className="font-mono">{prev.id}</span> {prev.title}
             </Link>
           ) : <span />}
           {next && (
-            <Link href={`../${next.id}/${landingViewQuery(view)}`} className="group flex items-center gap-3 text-[15px] text-gray-500 hover:text-point-200">
+            <Link href={`../${next.id}/${landingViewQuery(view)}`} className="group flex min-h-11 items-center gap-3 text-[15px] text-gray-500 hover:text-point-200">
               <span className="font-mono">{next.id}</span> {next.title} <FiArrowRight aria-hidden />
             </Link>
           )}
