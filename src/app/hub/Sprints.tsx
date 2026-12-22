@@ -468,7 +468,7 @@ export function Backlog({ env, missing }: { env: PlanEnv; missing: boolean }) {
         {on && (
           <select aria-label={`${t.key} 옮길 칸`} value={box ?? BACKLOG}
             onChange={(e) => assign(t.id, e.target.value === BACKLOG ? null : e.target.value)}
-            className={`${tmSelect} h-9 w-[132px] flex-none text-[13px] max-[640px]:ml-auto max-[640px]:w-[120px] max-[640px]:min-w-0 max-[640px]:flex-initial
+            className={`${tmSelect} h-9 w-[132px] flex-none text-[13px] max-[640px]:ml-auto max-[640px]:w-[148px] max-[640px]:pl-3 max-[640px]:min-w-0 max-[640px]:flex-initial
                         [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:text-[16px]`}>
             <option value={BACKLOG}>백로그</option>
             {open.map((s) => <option key={s.id} value={s.id}>{s.state === 'active' ? '▶ ' : ''}{s.name}</option>)}

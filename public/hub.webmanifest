@@ -1,0 +1,17 @@
+{
+  "id": "/hub/",
+  "name": "MATE Hub",
+  "short_name": "MATE Hub",
+  "description": "MATE 팀의 작업 · 위키 · 일정 · 보고",
+  "lang": "ko",
+  "start_url": "/hub/",
+  "scope": "/hub/",
+  "display": "standalone",
+  "background_color": "#f2f4f6",
+  "theme_color": "#f2f4f6",
+  "icons": [
+    { "src": "/images/hub-app/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/images/hub-app/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/images/hub-app/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

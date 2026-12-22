@@ -131,30 +131,31 @@ export const PAINT: Record<TaskColor, { solid: string; tint: string; bg: string;
    손가락으로 쓰는 기기에서는 누르는 칸을 44px 로 키운다. */
 
 export const tmBtn =
-  'inline-flex h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-tm-btn border border-tm-edge bg-tm-card px-5 ' +
+  'tm-soft inline-flex h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-tm-btn border border-tm-edge bg-tm-card px-5 ' +
   'text-[15px] font-bold text-tm-ink transition-colors duration-150 ' +
   'enabled:hover:border-tm-blue enabled:hover:bg-tm-tint disabled:cursor-default disabled:opacity-50';
 
 export const tmBtnPrimary =
-  'inline-flex h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-tm-btn border border-tm-blue bg-tm-blue px-5 ' +
+  'tm-press inline-flex h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-tm-btn border border-tm-blue bg-tm-blue px-5 ' +
   'text-[15px] font-bold text-white transition-colors duration-150 ' +
   'enabled:hover:border-tm-blue-hover enabled:hover:bg-tm-blue-hover disabled:cursor-default disabled:opacity-50';
 
 export const tmBtnDanger =
-  'inline-flex h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-tm-btn border border-tm-red bg-tm-red px-5 ' +
+  'tm-press inline-flex h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-tm-btn border border-tm-red bg-tm-red px-5 ' +
   'text-[15px] font-bold text-white transition-colors duration-150 ' +
   'enabled:hover:border-tm-red-deep enabled:hover:bg-tm-red-deep disabled:cursor-default disabled:opacity-50';
 
 /** 작은 버튼 - 창 안의 보조 동작, 예시 지우기 같은 것 */
 export const tmGhostBtn =
-  'inline-flex h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-tm-sm border border-tm-edge bg-tm-card px-3.5 ' +
+  'tm-soft inline-flex h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-tm-sm border border-tm-edge bg-tm-card px-3.5 ' +
   'text-[13.5px] font-semibold text-tm-ink transition-colors duration-150 ' +
   'enabled:hover:border-tm-blue enabled:hover:bg-tm-tint disabled:cursor-default disabled:opacity-50 [@media(pointer:coarse)]:h-11';
 
 export const tmGhostDanger =
   'inline-flex h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-tm-sm border border-tm-red-line bg-tm-card px-3.5 ' +
   'text-[13.5px] font-semibold text-tm-red-deep transition-colors duration-150 ' +
-  'enabled:hover:border-tm-red-deep enabled:hover:bg-tm-red-tint disabled:cursor-default disabled:opacity-50 [@media(pointer:coarse)]:h-11';
+  'enabled:hover:border-tm-red-deep enabled:hover:bg-tm-red-tint disabled:cursor-default disabled:opacity-50 [@media(pointer:coarse)]:h-11 ' +
+  'max-[900px]:border-transparent max-[900px]:bg-tm-red-tint';
 
 /** 옅은 파랑 버튼 - 마우스를 올리면 파랗게 채운다. data-on 이 붙으면 처음부터 채운다(편집 중) */
 export const tmEditBtn =
@@ -163,7 +164,7 @@ export const tmEditBtn =
   'data-[on]:bg-tm-blue data-[on]:text-white data-[on]:hover:bg-tm-blue-hover [@media(pointer:coarse)]:h-11';
 
 export const tmIconBtn =
-  'grid h-[38px] w-[38px] flex-none place-items-center rounded-tm-sm border border-tm-edge bg-tm-card p-0 text-tm-ink ' +
+  'tm-soft grid h-[38px] w-[38px] flex-none place-items-center rounded-tm-sm border border-tm-edge bg-tm-card p-0 text-tm-ink ' +
   'transition-colors duration-150 enabled:hover:border-tm-blue enabled:hover:bg-tm-tint disabled:cursor-default disabled:opacity-30 ' +
   '[@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11';
 
@@ -174,7 +175,7 @@ export const tmIconBtnSm =
 
 /** 둘 이상 중 하나를 고르는 알약 - aria-pressed 인 것을 파랗게 채운다 */
 export const tmTab =
-  'inline-flex h-[42px] flex-none items-center gap-1.5 whitespace-nowrap rounded-full border border-tm-edge bg-tm-card px-4 ' +
+  'tm-soft inline-flex h-[42px] flex-none items-center gap-1.5 whitespace-nowrap rounded-full border border-tm-edge bg-tm-card px-4 ' +
   'text-[14.5px] font-bold text-tm-ink transition-colors duration-150 hover:border-tm-blue hover:bg-tm-tint ' +
   'aria-pressed:border-tm-blue aria-pressed:bg-tm-blue aria-pressed:text-white [@media(pointer:coarse)]:h-11';
 
@@ -199,7 +200,7 @@ export const tmCount =
 
 /** 입력 칸 바탕 - 너비 · 높이 · 글자 크기는 쓰는 곳에서 정한다 */
 export const tmFieldBase =
-  'rounded-tm-sm border border-tm-edge bg-tm-card text-tm-ink transition-[border-color,box-shadow] duration-150 ' +
+  'tm-field rounded-tm-sm border border-tm-edge bg-tm-card text-tm-ink transition-[border-color,box-shadow] duration-150 ' +
   'placeholder:text-tm-sub placeholder:opacity-100 focus:border-tm-blue focus:shadow-[0_0_0_3px_rgba(38,68,203,0.2)] ' +
   'aria-[invalid=true]:border-tm-red';
 export const tmInput = `${tmFieldBase} h-12 w-full px-3.5 text-[16px]`;
@@ -722,7 +723,7 @@ export function PageHead({
       <div className="min-w-0 max-w-[68ch] flex-[1_1_360px] max-[720px]:basis-[110px]
                       [@media(min-width:721px)_and_(max-height:500px)]:max-w-[44%] [@media(min-width:721px)_and_(max-height:500px)]:flex-none">
         <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
-          <h1 className="text-[28px] font-extrabold leading-[1.25] tracking-[-0.02em] text-tm-deep max-[900px]:text-[24px]
+          <h1 className="text-[28px] font-extrabold leading-[1.25] tracking-[-0.02em] text-tm-deep max-[900px]:text-[26px]
                          [@media(max-height:500px)]:text-[22px]">{title}</h1>
           {saved && (
             <p
@@ -751,7 +752,7 @@ export function BottomSheet({ label, onClose, children }: { label: string; onClo
     <>
       <button type="button" aria-label={`${label} 닫기`} onClick={onClose} className="fixed inset-0 z-40 cursor-default bg-black/35" />
       <aside aria-label={label} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
-        className="fixed inset-x-0 bottom-0 z-[41] flex h-[82dvh] animate-tm-rise flex-col overflow-hidden rounded-t-[18px] border-t border-tm-line bg-tm-card
+        className="fixed inset-x-0 bottom-0 z-[41] flex h-[82dvh] animate-tm-rise flex-col overflow-hidden rounded-t-[24px] bg-tm-card
                    pb-[env(safe-area-inset-bottom)] shadow-tm-pop [@media(max-height:500px)]:h-[94dvh]">
         {children}
       </aside>
@@ -843,11 +844,11 @@ export function Modal({
     };
   }, [id, opener]);
 
-  /* 좁은 화면에서 입력 창은 화면을 다 쓰고, 확인 창은 양옆을 16px 남긴다 */
+  /* 좁은 화면에서 입력 창은 화면을 다 쓰고, 확인 창은 화면 아래에서 올라온다(엄지가 닿는 자리) */
   const width =
     size === 'sm'
-      ? 'w-[min(460px,100%)] max-[720px]:w-[calc(100%-32px)]'
-      : `${size === 'lg' ? 'w-[min(1000px,100%)]' : 'w-[min(640px,100%)]'} max-[720px]:h-[100dvh] max-[720px]:max-h-none max-[720px]:w-full max-[720px]:rounded-none`;
+      ? 'w-[min(460px,100%)] max-[720px]:mb-[calc(12px+env(safe-area-inset-bottom))] max-[720px]:w-[calc(100%-24px)] max-[720px]:max-h-[calc(100dvh-72px)] max-[720px]:self-end max-[720px]:animate-tm-rise max-[720px]:rounded-[28px]'
+      : `${size === 'lg' ? 'w-[min(1000px,100%)]' : 'w-[min(640px,100%)]'} max-[720px]:h-[100dvh] max-[720px]:max-h-none max-[720px]:w-full max-[720px]:rounded-none max-[720px]:pt-[env(safe-area-inset-top)]`;
 
   return (
     <div
@@ -868,7 +869,7 @@ export function Modal({
         tabIndex={-1}
         className={`flex max-h-[calc(100dvh-48px)] [@media(max-height:500px)]:max-h-[calc(100dvh-16px)] animate-tm-pop flex-col overflow-hidden rounded-tm-lg bg-tm-card text-[15.5px] leading-[1.6] text-tm-ink shadow-tm-pop ${width}`}
       >
-        <div className="flex flex-none items-center justify-between gap-4 border-b border-tm-line py-[18px] pl-[26px] pr-5 max-[720px]:py-3.5 max-[720px]:pl-4 max-[720px]:pr-3 [@media(max-height:500px)]:py-2">
+        <div className="flex flex-none items-center justify-between gap-4 border-b border-tm-line py-[18px] pl-[26px] pr-5 max-[720px]:border-transparent max-[720px]:pb-1.5 max-[720px]:pl-5 max-[720px]:pr-3 max-[720px]:pt-4 [@media(max-height:500px)]:py-2">
           <div className="min-w-0">
             <h2 className="text-[20px] font-extrabold tracking-[-0.01em] text-tm-deep" id={`${id}-title`}>{title}</h2>
             {sub && <p className="mt-0.5 text-[14px] text-tm-sub">{sub}</p>}
@@ -877,9 +878,10 @@ export function Modal({
             <IconClose />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-auto p-[26px] max-[720px]:px-4 max-[720px]:py-[18px]">{children}</div>
+        <div className="min-h-0 flex-1 overflow-auto p-[26px] max-[720px]:px-5 max-[720px]:pb-5 max-[720px]:pt-2.5">{children}</div>
         {foot && (
-          <div className="flex flex-none flex-wrap items-center gap-2.5 border-t border-tm-line bg-tm-bg px-[26px] py-4 max-[720px]:px-4 max-[720px]:py-3 [@media(max-height:500px)]:py-2">
+          <div className={`tm-foot flex flex-none flex-wrap items-center gap-2.5 border-t border-tm-line bg-tm-bg px-[26px] py-4 max-[720px]:border-transparent max-[720px]:bg-tm-card max-[720px]:px-5 max-[720px]:pt-2
+                          [@media(max-height:500px)]:py-2 ${size === 'sm' ? 'max-[720px]:pb-5' : 'max-[720px]:pb-[calc(12px+env(safe-area-inset-bottom))]'}`}>
             {foot}
           </div>
         )}
@@ -1203,11 +1205,11 @@ export function TaskCard({ task, onOpen, onDragStart, onDragEnd, dragging, onMov
       tabIndex={0}
       role="button"
       aria-label={`${task.key} ${task.title}${kin}`}
-      className={`group relative cursor-pointer rounded-tm-btn border border-tm-line bg-tm-card px-3.5 pb-3.5 pt-3 shadow-tm
+      className={`group relative cursor-pointer rounded-tm-btn border border-tm-line bg-tm-card px-3.5 pb-3.5 pt-3 shadow-tm max-[900px]:rounded-[18px] max-[900px]:px-[18px] max-[900px]:pb-4
                   transition-[border-color,box-shadow,transform] duration-200
                   hover:-translate-y-0.5 hover:border-tm-blue hover:shadow-[0_8px_20px_rgba(22,39,60,0.12)]
                   [@media(hover:none)]:hover:translate-y-0 [@media(hover:none)]:hover:shadow-tm
-                  ${mine ? 'before:absolute before:bottom-3 before:left-0 before:top-3 before:w-[3px] before:rounded-r-full before:bg-tm-blue' : ''}
+                  ${mine ? 'before:absolute before:bottom-3 before:left-0 before:top-3 before:w-[3px] before:rounded-r-full before:bg-tm-blue max-[900px]:before:bottom-5 max-[900px]:before:top-5' : ''}
                   ${dragging ? 'opacity-40' : 'active:cursor-grabbing'}`}
     >
       <div className="mb-1.5 flex items-center gap-2">
@@ -1222,7 +1224,7 @@ export function TaskCard({ task, onOpen, onDragStart, onDragEnd, dragging, onMov
 
       {parent && <ParentLine parent={parent} level={parentLevel} className="mb-1" />}
       <p
-        className={`mb-3 text-[15.5px] font-bold leading-[1.45] [overflow-wrap:anywhere] ${
+        className={`mb-3 text-[15.5px] font-bold leading-[1.45] max-[900px]:text-[16.5px] [overflow-wrap:anywhere] ${
           done ? 'text-tm-sub line-through' : 'text-tm-ink'
         }`}
       >

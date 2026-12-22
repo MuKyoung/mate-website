@@ -23,6 +23,7 @@ import {
   tmBtn, tmBtnPrimary, tmCallout, tmCount, tmEditBtn, tmGhostBtn, tmIconBtnSm, tmInput, tmSelect, tmTab, tmTextBtn,
   useMediaQuery, type NavIcon,
 } from './ui';
+import { InstallBanner, useHubWorker, useInstall } from './Pwa';
 import { NewTaskDialog, type Draft, type Extras, type Family } from './TaskPanel';
 import Timeline, { useToday } from './Timeline';
 import Calendar from './Calendar';
@@ -428,6 +429,9 @@ function Workspace({ account }: { account?: Account }) {
       then?.();
     });
   }, []);
+  /* 휴대폰 앱(PWA) - 끊겼을 때 화면과 설치 */
+  useHubWorker();
+  const app = useInstall();
   /* 홈페이지 링크 - 보고에서 나갈 때도 먼저 묻는다 */
   const router = useRouter();
   const leaveHub = (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -1368,9 +1372,9 @@ function Workspace({ account }: { account?: Account }) {
   const inTabs = tabs.some((t) => t.active);
   /* 가로로 든 휴대폰처럼 낮은 화면에서는 그림과 글자를 한 줄에 두어 본문 자리를 늘린다 */
   const tabItem = (active: boolean) =>
-    `flex min-h-[54px] flex-col items-center justify-center gap-[3px] rounded-tm-sm text-[12.5px]
+    `tm-press flex min-h-[54px] flex-col items-center justify-center gap-[3px] rounded-tm-sm text-[12px]
      [@media(max-height:500px)]:min-h-10 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:gap-1.5 ${
-      active ? 'bg-tm-tint font-bold text-tm-blue' : 'font-semibold text-tm-sub'}`;
+      active ? 'font-bold text-tm-deep [&_svg]:stroke-[2.3]' : 'font-semibold text-tm-sub'}`;
 
   /** 보드 칸 하나 - 보드 탭과 백로그 탭이 함께 쓴다. width 는 칸 폭 */
   const column = (s: (typeof STATUSES)[number], width: string) => {
@@ -1381,9 +1385,9 @@ function Workspace({ account }: { account?: Account }) {
         onDragOver={(e) => onColumnDragOver(e, s.id, null)}
         onDrop={(e) => onDrop(e, s.id, null)}
         className={`flex h-full min-h-0 shrink-0 flex-col rounded-tm border shadow-tm transition-colors duration-150 max-[900px]:h-auto [@media(max-height:500px)]:h-auto ${width} ${
-          active ? 'border-tm-blue bg-tm-tint' : 'border-tm-line bg-tm-card'
+          active ? 'border-tm-blue bg-tm-tint' : 'border-tm-line bg-tm-card max-[900px]:border-transparent max-[900px]:bg-transparent'
         }`}>
-        <div className="flex flex-none items-center gap-2.5 py-3 pl-4 pr-2.5">
+        <div className="flex flex-none items-center gap-2.5 py-3 pl-4 pr-2.5 max-[900px]:px-1 max-[900px]:pt-1 max-[560px]:hidden">
           <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${STATUS_STYLE[s.id].dot}`} aria-hidden />
           <h2 className="text-[16px] font-extrabold text-tm-deep">{s.label}</h2>
           <span className={tmCount}>{items.length}</span>
@@ -1394,7 +1398,7 @@ function Workspace({ account }: { account?: Account }) {
           </button>
         </div>
 
-        <div className="tm-flow-body min-h-0 flex-1 space-y-2.5 overflow-y-auto px-2.5 pb-3 pt-1">
+        <div className="tm-flow-body min-h-0 flex-1 space-y-2.5 overflow-y-auto px-2.5 pb-3 pt-1 max-[900px]:px-0">
           {items.map((t, i) => (
             /* 삽입 표시선은 absolute 로 띄운다 - 레이아웃을 밀면 드롭 직전에
                커서 아래 요소가 바뀌어 drop 이 취소된다 */
@@ -1619,7 +1623,7 @@ function Workspace({ account }: { account?: Account }) {
       <div className="flex min-h-0 min-w-0 flex-col">
 
         {/* ── 좁은 화면: 위쪽 띠 ── */}
-        <header className="relative z-30 flex h-[58px] flex-none items-center justify-between gap-3 border-b border-tm-line bg-tm-card px-4 min-[901px]:hidden
+        <header className="relative z-30 box-content flex h-[58px] flex-none items-center justify-between gap-3 bg-tm-bg px-4 pt-[env(safe-area-inset-top)] min-[901px]:hidden
                            [@media(max-height:500px)]:h-12">
           <button type="button" onClick={() => goTasks({ kind: 'all' })} aria-label="Hub 처음 화면"
             className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-tm-sm">
@@ -1642,11 +1646,17 @@ function Workspace({ account }: { account?: Account }) {
                 <MePicker me={me} onPick={pickMe} id="tm-me-m" />
               )}
               <Link href="/" onClick={leaveHub}
-                className="flex min-h-[44px] items-center justify-between gap-2 rounded-tm-sm bg-tm-tint px-3 text-[14px] font-semibold text-tm-ink">
+                className="flex min-h-[44px] items-center justify-between gap-2 rounded-tm-sm bg-tm-bg px-3 text-[14px] font-semibold text-tm-ink">
                 홈페이지로 <IconNav name="home" size={18} />
               </Link>
+              {(app.mode === 'prompt' || app.mode === 'ios' || app.mode === 'android') && (
+                <button type="button" onClick={() => { if (acct.current) acct.current.open = false; app.install(); }}
+                  className="flex min-h-[44px] items-center justify-between gap-2 rounded-tm-sm bg-tm-bg px-3 text-left text-[14px] font-semibold text-tm-ink">
+                  Hub 앱 설치 <IconPlus size={18} />
+                </button>
+              )}
               <button type="button" onClick={() => { if (acct.current) acct.current.open = false; setAppOpen(true); }}
-                className="flex min-h-[44px] items-center justify-between gap-2 rounded-tm-sm bg-tm-tint px-3 text-left text-[14px] font-semibold text-tm-ink">
+                className="flex min-h-[44px] items-center justify-between gap-2 rounded-tm-sm bg-tm-bg px-3 text-left text-[14px] font-semibold text-tm-ink">
                 휴대폰 위젯 앱 <IconNav name="phone" size={18} />
               </button>
               <ThemeSwitch />
@@ -1753,6 +1763,7 @@ function Workspace({ account }: { account?: Account }) {
                 onNewDoc={newTaskDoc} />
             ) : (
               <>
+                <InstallBanner mode={app.mode} onInstall={app.install} />
                 <PageHead
                   title={scopeTitle}
                   lead={currentView.hint}
@@ -1922,11 +1933,11 @@ function Workspace({ account }: { account?: Account }) {
                 )}
                 {slot === 'board' && !(filtersOn && visible.length === 0) && (
                   <div role="group" aria-label="보드 칸 고르기" className="tm-flow-bar -mx-4 mb-2.5 hidden bg-tm-bg px-4 py-1.5 max-[560px]:block">
-                    <div className="grid grid-cols-4 gap-1 rounded-tm-btn border border-tm-line bg-tm-card p-1">
+                    <div className="grid grid-cols-4 gap-1 rounded-tm-btn bg-[var(--tm-fill)] p-1">
                       {BOARD_STATUSES.map((s, i) => (
                         <button key={s.id} type="button" onClick={() => goCol(i)} aria-pressed={boardCol === i}
                           className="flex min-h-10 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-tm-sm text-[13px] font-bold text-tm-sub
-                                     transition-colors duration-150 aria-pressed:bg-tm-tint aria-pressed:text-tm-blue">
+                                     transition-colors duration-150 aria-pressed:bg-tm-card aria-pressed:text-tm-deep">
                           {s.label}<span className="tabular-nums opacity-80">{byStatus[s.id].length}</span>
                         </button>
                       ))}
@@ -2087,17 +2098,22 @@ function Workspace({ account }: { account?: Account }) {
 
         {/* ── 좁은 화면: 아래쪽 메뉴 ── */}
         <nav aria-label="Hub 메뉴"
-          className="grid flex-none grid-cols-4 gap-1 border-t border-tm-line bg-tm-card px-2 pb-[calc(6px+env(safe-area-inset-bottom))] pt-1.5 min-[901px]:hidden">
+          className="grid flex-none grid-cols-4 gap-1 rounded-t-[20px] border-t border-tm-line bg-tm-card px-2 pb-[calc(6px+env(safe-area-inset-bottom))] pt-1.5 min-[901px]:hidden">
           {tabs.map((t) => (
             <button key={t.key} type="button" onClick={t.go} aria-current={t.active ? 'page' : undefined} className={tabItem(t.active)}>
-              {t.icon && <IconNav name={t.icon} />}
+              <span className="relative">
+                {t.icon && <IconNav name={t.icon} size={23} />}
+                {(t.alert ?? 0) > 0 && (
+                  <span role="img" aria-label={`새 소식 ${t.alert}건`} className="absolute -right-1.5 -top-0.5 h-2 w-2 rounded-full bg-tm-red ring-2 ring-tm-card" />
+                )}
+              </span>
               <span>{t.label}</span>
             </button>
           ))}
           <button type="button" aria-haspopup="dialog" aria-current={!inTabs ? 'page' : undefined}
             onClick={() => setMenu(true)} className={tabItem(!inTabs)}>
-            <IconNav name="menu" />
-            <span>전체 메뉴</span>
+            <IconNav name="menu" size={23} />
+            <span>전체<span className="sr-only"> 메뉴</span></span>
           </button>
         </nav>
       </div>
@@ -2123,13 +2139,47 @@ function Workspace({ account }: { account?: Account }) {
       )}
 
       {menu && (
-        <Modal title="전체 메뉴" size="sm" onClose={() => setMenu(false)}>
-          <nav className="flex flex-col gap-1" aria-label="전체 메뉴">
-            {navLinks(() => setMenu(false))}
+        <Modal title="전체 메뉴" onClose={() => setMenu(false)}>
+          <nav className="flex flex-col gap-6" aria-label="전체 메뉴">
+            {nav.map((g, gi) => (
+              <section key={gi} aria-label={g.label ?? '작업'}>
+                {g.label && (
+                  <div className="mb-1 flex min-h-8 items-center justify-between gap-2">
+                    <h3 className="text-[14px] font-bold text-tm-sub">{g.label}</h3>
+                    {g.action && (
+                      <button type="button" aria-label={g.action.label} onClick={() => { setMenu(false); g.action?.go(); }}
+                        className="-my-2 -mr-2 min-h-11 rounded-tm-sm px-3 text-[14px] font-bold text-tm-blue">
+                        {g.action.text}
+                      </button>
+                    )}
+                  </div>
+                )}
+                {g.items.map((it) => (
+                  <button key={it.key} type="button" aria-current={it.active ? 'page' : undefined}
+                    onClick={() => { it.go(); setMenu(false); }}
+                    className="tm-press -mx-2 flex min-h-[56px] w-[calc(100%+16px)] items-center gap-3.5 rounded-tm-btn px-2 text-left text-[16.5px] font-semibold text-tm-ink
+                               active:bg-tm-bg aria-[current=page]:font-bold aria-[current=page]:text-tm-blue">
+                    <span className="grid h-10 w-10 flex-none place-items-center rounded-[14px] bg-tm-tint text-tm-blue" aria-hidden>
+                      {it.icon ? <IconNav name={it.icon} size={21} /> : <span className={`h-3 w-3 rounded-[4px] ${it.dot ? DOMAIN_FILL[it.dot] : ''}`} />}
+                    </span>
+                    <span className="min-w-0 truncate">{it.label}</span>
+                    {(it.alert ?? 0) > 0 ? (
+                      <span aria-label={`새 소식 ${it.alert}건`}
+                        className="ml-auto inline-grid h-[22px] min-w-[26px] flex-none place-items-center rounded-full bg-tm-red-deep px-2 text-[12.5px] font-bold tabular-nums text-white">
+                        {alertText(it.alert ?? 0)}
+                      </span>
+                    ) : (it.count ?? 0) > 0 && (
+                      <span className="ml-auto flex-none pr-1 text-[15px] font-semibold tabular-nums text-tm-sub">{it.count}</span>
+                    )}
+                  </button>
+                ))}
+              </section>
+            ))}
           </nav>
         </Modal>
       )}
 
+      {app.dialog}
       {appOpen && <WidgetAppDialog onClose={() => setAppOpen(false)} />}
       {winOpen && <WindowsWidgetDialog onClose={() => setWinOpen(false)} />}
 

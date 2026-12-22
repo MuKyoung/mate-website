@@ -179,7 +179,7 @@
 .tm-prose .tm-figcaption { font-size: 13.5px; color: rgb(var(--tm-sub)); }
 .tm-prose .tm-figcaption-input {
   width: min(100%, 420px); height: 34px; padding: 0 10px; font-size: 13.5px;
-  border: 1px solid rgb(var(--tm-edge)); border-radius: 8px; background: rgb(var(--tm-card)); color: rgb(var(--tm-ink));
+  border: 1px solid rgb(var(--tm-edge-line)); border-radius: 8px; background: rgb(var(--tm-card)); color: rgb(var(--tm-ink));
 }
 .tm-prose .tm-figcaption-input:focus { outline: none; border-color: rgb(var(--tm-blue)); box-shadow: 0 0 0 3px rgb(var(--tm-blue) / 0.2); }
 
@@ -192,7 +192,7 @@
 .tm-prose .tm-upload b { font-weight: 700; overflow-wrap: anywhere; }
 .tm-prose .tm-upload.is-failed { border-color: #f0c1bd; border-style: solid; background: rgb(var(--tm-red-tint)); color: rgb(var(--tm-red-deep)); }
 .tm-prose .tm-upload button {
-  height: 28px; padding: 0 10px; border: 1px solid rgb(var(--tm-edge)); border-radius: 9999px; background: rgb(var(--tm-card));
+  height: 28px; padding: 0 10px; border: 1px solid rgb(var(--tm-edge-line)); border-radius: 9999px; background: rgb(var(--tm-card));
   font-size: 12.5px; font-weight: 700; color: rgb(var(--tm-ink)); cursor: pointer;
 }
 .tm-prose .tm-upload button:hover { border-color: rgb(var(--tm-blue)); background: rgb(var(--tm-tint)); }
@@ -219,7 +219,7 @@
   font-size: 13px; font-weight: 700; color: rgb(var(--tm-ink));
 }
 .tm-prose .tm-video-head button {
-  flex: none; height: 28px; padding: 0 10px; border: 1px solid rgb(var(--tm-edge)); border-radius: 9999px; background: rgb(var(--tm-card));
+  flex: none; height: 28px; padding: 0 10px; border: 1px solid rgb(var(--tm-edge-line)); border-radius: 9999px; background: rgb(var(--tm-card));
   font-size: 12.5px; font-weight: 700; color: rgb(var(--tm-ink)); cursor: pointer;
 }
 .tm-prose .tm-video-head button:hover { border-color: rgb(var(--tm-blue)); background: rgb(var(--tm-tint)); }
@@ -348,7 +348,7 @@
   background: rgb(var(--tm-card)); box-shadow: 0 14px 32px rgba(22, 39, 60, 0.14);
 }
 .tm-bubble-input {
-  width: min(260px, calc(100vw - 170px)); height: 34px; padding: 0 10px; border: 1px solid rgb(var(--tm-edge)); border-radius: 8px; font-size: 14px; color: rgb(var(--tm-ink));
+  width: min(260px, calc(100vw - 170px)); height: 34px; padding: 0 10px; border: 1px solid rgb(var(--tm-edge-line)); border-radius: 8px; font-size: 14px; color: rgb(var(--tm-ink));
 }
 .tm-bubble-input:focus { outline: none; border-color: rgb(var(--tm-blue)); box-shadow: 0 0 0 3px rgb(var(--tm-blue) / 0.2); }
 .tm-bubble-input[aria-invalid='true'] { border-color: rgb(var(--tm-red)); }
@@ -605,7 +605,7 @@
 .tm-pop { display: grid; gap: 8px; padding: 12px; }
 .tm-pop-label { font-size: 12px; font-weight: 800; color: rgb(var(--tm-sub)); }
 .tm-pop-input {
-  width: 100%; height: 36px; padding: 0 10px; border: 1px solid rgb(var(--tm-edge)); border-radius: 8px; background: rgb(var(--tm-card));
+  width: 100%; height: 36px; padding: 0 10px; border: 1px solid rgb(var(--tm-edge-line)); border-radius: 8px; background: rgb(var(--tm-card));
   font-size: 14px; color: rgb(var(--tm-ink));
 }
 .tm-pop-input:focus { outline: none; border-color: rgb(var(--tm-blue)); box-shadow: 0 0 0 3px rgb(var(--tm-blue) / 0.2); }

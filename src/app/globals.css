@@ -88,6 +88,10 @@
   --tm-ink: 27 36 48; --tm-sub: 91 102 118;
   --tm-line: 215 220 228; --tm-edge: 127 139 158;
   --tm-bg: 244 246 249; --tm-card: 255 255 255;
+  /* 테두리로 쓸 때의 edge · 주소창 색 · 모서리 · 카드 그림자 - 휴대폰에서만 달라진다(아래 '휴대폰 모양') */
+  --tm-edge-line: var(--tm-edge); --tm-bar: var(--tm-card);
+  --tm-r-sm: 10px; --tm-r-btn: 12px; --tm-r: 14px; --tm-r-lg: 18px;
+  --tm-sh: 0 1px 2px rgba(22, 39, 60, 0.06);
   --tm-red: 211 45 39; --tm-red-text: 211 45 39; --tm-red-deep: 168 31 27; --tm-red-deep-fill: 168 31 27;
   --tm-red-tint: 253 238 236; --tm-red-line: 220 143 139;
   --tm-ok: 23 128 90; --tm-ok-text: 23 128 90; --tm-ok-deep: 15 93 65; --tm-ok-tint: 227 244 236;
@@ -129,6 +133,64 @@
     --tm-pt-gray: #2a313c; --tm-pf-gray: #c3ccd8;
   }
 }
+
+/* ── 휴대폰 모양(900px 이하) ──────────────────────────────
+   토스처럼 - 옅은 회색 바탕에 테두리 · 그림자 없는 흰 카드, 거의 검은 제목, 회색으로 채운 보조 단추와 입력 칸 (2026-12-23 사용자 요청).
+   넓은 화면은 세종 관리자 모양 그대로다. 색 이름은 같고 값만 바뀌므로 화면마다 따로 고칠 것은 없다.
+   주의: --tm-edge-line · --tm-bar 는 :root 에서 이미 풀린 값이 내려오므로 여기서 다시 적는다 */
+@media screen and (max-width: 900px) {
+  html[data-shell='app'] {
+    --tm-bg: 242 244 246; --tm-ink: 25 31 40; --tm-sub: 90 101 115; --tm-deep: 25 31 40; --tm-deep-fill: 51 61 75;
+    --tm-line: 233 236 240; --tm-edge-line: 222 226 232; --tm-bar: 242 244 246;
+    --tm-fill: rgba(16, 32, 64, 0.055); --tm-fill-on: rgba(16, 32, 64, 0.11);
+    --tm-r-sm: 12px; --tm-r-btn: 14px; --tm-r: 20px; --tm-r-lg: 24px;
+    --tm-sh: 0 0 0 transparent;
+  }
+  html[data-shell='app'][data-tm-theme='dark'] {
+    --tm-bg: 16 18 23; --tm-card: 27 30 37; --tm-ink: 228 232 238; --tm-sub: 155 166 182; --tm-deep: 242 244 248; --tm-deep-fill: 62 70 84;
+    --tm-line: 42 47 56; --tm-edge-line: 58 65 76; --tm-bar: 16 18 23;
+    --tm-fill: rgba(217, 226, 255, 0.09); --tm-fill-on: rgba(217, 226, 255, 0.16);
+  }
+  html[data-shell='app'] { -webkit-tap-highlight-color: transparent; }
+
+  /* 바탕 위의 카드는 테두리를 걷는다. 카드 안 · 창 안의 칸은 흰 면끼리 붙으므로 옅은 선을 남긴다 */
+  html[data-shell='app'] .tm-page :is(.rounded-tm, .rounded-tm-btn).border-tm-line { border-color: transparent; }
+  html[data-shell='app'] .tm-page :is(.rounded-tm, .rounded-tm-btn).bg-tm-card :is(.rounded-tm, .rounded-tm-btn).border-tm-line { border-color: rgb(var(--tm-line)); }
+
+  /* 보조 단추 · 고르기 알약 · 입력 칸 - 테두리 대신 회색 채움. 바탕 위에 바로 놓인 것은 흰 채움 */
+  html[data-shell='app'] .tm-soft:not([aria-pressed='true'], [aria-expanded='true']) { border-color: transparent; background-color: var(--tm-fill); }
+  html[data-shell='app'] .tm-field:not(:focus, [aria-invalid='true']) { border-color: transparent; }
+  html[data-shell='app'] .tm-field { background-color: var(--tm-fill); }
+  html[data-shell='app'] .tm-page .tm-field { background-color: rgb(var(--tm-card)); }
+  html[data-shell='app'] .tm-page .bg-tm-card .tm-field { background-color: var(--tm-fill); }
+  html[data-shell='app'] .tm-field.bg-transparent:not(:focus) { background-color: transparent; }
+  /* 고르기 칸의 화살표 - 기기마다 다른 기본 모양을 걷고 하나로 */
+  html[data-shell='app'] select.tm-field {
+    -webkit-appearance: none; appearance: none; padding-right: 34px; text-overflow: ellipsis;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%238b95a1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 8l4.5 4.5L14.5 8'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 11px center; background-size: 16px;
+  }
+  /* 부품 밖에서 따로 만든 보조 단추(걸러 보기 · 댓글 · 로그아웃 …)도 같은 모양으로 */
+  html[data-shell='app'] button.border-tm-edge.bg-tm-card:not(.tm-soft, [aria-pressed='true'], [aria-expanded='true'], [aria-checked='true'], [aria-selected='true']) { border-color: transparent; }
+  html[data-shell='app'] .bg-tm-card button.border-tm-edge.bg-tm-card:not(.tm-soft, [aria-pressed='true'], [aria-expanded='true'], [aria-checked='true'], [aria-selected='true']) { background-color: var(--tm-fill); }
+  html[data-shell='app'] .tm-field option { background-color: rgb(var(--tm-card)); color: rgb(var(--tm-ink)); }
+
+  /* 누르면 살짝 눌린다 */
+  html[data-shell='app'] :is(.tm-soft, .tm-press) { transition: transform 120ms ease, background-color 120ms ease; }
+  html[data-shell='app'] :is(.tm-soft, .tm-press):active:not(:disabled) { transform: scale(0.97); }
+  html[data-shell='app'] .tm-soft:active:not(:disabled, [aria-pressed='true']) { background-color: var(--tm-fill-on); }
+}
+@media screen and (max-width: 720px) {
+  /* 창 아래 단추 - 자리를 똑같이 나눠 크게. 단추를 오른쪽으로 밀던 빈 칸은 뺀다 */
+  html[data-shell='app'] .tm-foot > span.flex-1:empty { display: none; }
+  html[data-shell='app'] .tm-foot > :is(button, a) { flex: 1 1 auto; height: 52px; font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-shell='app'] :is(.tm-soft, .tm-press):active:not(:disabled) { transform: none; }
+}
+/* 가로로 든 휴대폰의 노치 - 바탕은 끝까지 칠하고 내용만 안으로 */
+html[data-shell='app'] body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+
 html[data-shell='app'] {
   background: rgb(var(--tm-bg));
   scroll-behavior: auto;
@@ -176,10 +238,10 @@ html[data-shell='app'] ::-webkit-scrollbar-thumb:hover { background: rgb(var(--t
    넓고 낮은 화면(901px~)은 띠 · 메뉴가 없고 여백(40 + 28)만 뺀다. */
 html[data-shell='app'] { --tm-fill-h: calc(100dvh - 68px); }
 @media (max-width: 900px) {
-  html[data-shell='app'] { --tm-fill-h: calc(100dvh - 161px - env(safe-area-inset-bottom)); }
+  html[data-shell='app'] { --tm-fill-h: calc(100dvh - 161px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
 }
 @media (max-width: 900px) and (max-height: 500px) {
-  html[data-shell='app'] { --tm-fill-h: calc(100dvh - 137px - env(safe-area-inset-bottom)); }
+  html[data-shell='app'] { --tm-fill-h: calc(100dvh - 137px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
 }
 html[data-shell='app'] { --tm-page-pt: 20px; }
 @media (max-height: 500px) {

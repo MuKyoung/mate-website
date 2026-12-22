@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import ShellScope from './ShellScope';
 
 export const metadata: Metadata = {
@@ -7,6 +7,9 @@ export const metadata: Metadata = {
   // 사내 도구는 검색에 노출하지 않는다
   robots: { index: false, follow: false, nocache: true },
 };
+
+/* 앱(PWA)으로 열면 화면을 끝까지 쓴다 - 홈 막대 · 노치 자리는 globals.css 가 env(safe-area-inset-*) 로 비운다 */
+export const viewport: Viewport = { viewportFit: 'cover' };
 
 /**
  * 작업 관리 도구 셸.
@@ -26,7 +29,9 @@ export default function TaskManagerLayout({ children }: { children: React.ReactN
           __html:
             "var d=document.documentElement;d.setAttribute('data-shell','app');" +
             "try{var t=localStorage.getItem('tm-theme');if(t!=='light'&&t!=='dark')" +
-            "t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';d.setAttribute('data-tm-theme',t)}catch(e){}",
+            "t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';d.setAttribute('data-tm-theme',t)}catch(e){}" +
+            // 앱 설치 신호 - 화면이 뜨기 전에 올 수 있어 여기서 잡아 둔다(Pwa.tsx)
+            "addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__tmInstall=e;dispatchEvent(new Event('tm-install'))});",
         }}
       />
       {/* 라우트를 떠날 때 속성을 떼어 마케팅 사이트가 라이트 셸을 물려받지 않게 한다 */}

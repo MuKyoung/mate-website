@@ -32,9 +32,9 @@ function apply(pref: TmTheme) {
   const dark = pref === 'dark' || (pref === 'system' && window.matchMedia(DARK_MQ).matches);
   const root = document.documentElement;
   root.setAttribute('data-tm-theme', dark ? 'dark' : 'light');
-  // 휴대폰 브라우저의 주소창 · 상태 줄 색 - 위쪽 띠(카드 색)와 이어지게. 그대로 두면 다크 모드에서도 흰 띠가 남는다
-  const card = getComputedStyle(root).getPropertyValue('--tm-card').trim();
-  if (card) setBarColor(`rgb(${card.split(/\s+/).join(', ')})`);
+  // 휴대폰 브라우저의 주소창 · 상태 줄 색 - 위쪽 띠와 이어지게(--tm-bar). 그대로 두면 다크 모드에서도 흰 띠가 남는다
+  const bar = getComputedStyle(root).getPropertyValue('--tm-bar').trim();
+  if (bar) setBarColor(`rgb(${bar.split(/\s+/).join(', ')})`);
 }
 
 /** 처음 색 - 허브를 나갈 때 되돌린다 */

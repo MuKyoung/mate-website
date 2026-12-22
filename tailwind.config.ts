@@ -113,7 +113,7 @@ const config: Config = {
         tm: { deep: tmc("deep-fill"), red: { deep: tmc("red-deep-fill") } }, // 알림 · 위험 버튼(흰 글자)
       },
       borderColor: {
-        tm: { red: { deep: tmc("red-deep-fill") } },
+        tm: { edge: tmc("edge-line"), red: { deep: tmc("red-deep-fill") } },
       },
 
       // ── Shape ────────────────────────────────────────────────
@@ -124,17 +124,18 @@ const config: Config = {
         "card-sm": "8px",
         pill: "9999px",
         // /hub - 세종 관리자의 모서리
-        "tm-sm": "10px", // 메뉴 줄 · 작은 버튼 · 입력 칸
-        "tm-btn": "12px", // 큰 버튼
-        tm: "14px", // 카드
-        "tm-lg": "18px", // 창
+        // 휴대폰에서는 globals.css 가 --tm-r-* · --tm-sh 를 바꿔 더 둥글고 그림자 없는 모양이 된다
+        "tm-sm": "var(--tm-r-sm)", // 10px - 메뉴 줄 · 작은 버튼 · 입력 칸
+        "tm-btn": "var(--tm-r-btn)", // 12px - 큰 버튼
+        tm: "var(--tm-r)", // 14px - 카드
+        "tm-lg": "var(--tm-r-lg)", // 18px - 창
       },
       boxShadow: {
         // Figma effect - 0 0 15px rgba(0,0,0,.15). 목록 카드처럼 흰 면 위에 뜨는 판
         float: "0 0 15px rgba(0, 0, 0, 0.08)",
         "float-lg": "0 10px 30px rgba(22, 29, 60, 0.12)",
         // /hub - 평소에는 거의 없고, 마우스를 올리거나 띄울 때만 깊어진다
-        tm: "0 1px 2px rgba(22, 39, 60, 0.06)",
+        tm: "var(--tm-sh)",
         "tm-up": "0 14px 32px rgba(22, 39, 60, 0.14)",
         "tm-pop": "0 28px 72px rgba(15, 26, 41, 0.34)",
         "tm-toast": "0 14px 36px rgba(15, 26, 41, 0.36)",
