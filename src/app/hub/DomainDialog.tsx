@@ -210,12 +210,12 @@ export function DomainDialog({
                 </div>
 
                 {extras && (
-                  <label className="mt-2.5 flex min-h-[32px] cursor-pointer items-center gap-2.5 text-[14px] font-semibold text-tm-ink [@media(pointer:coarse)]:min-h-11">
+                  <label className="mt-2.5 flex min-h-[32px] cursor-pointer items-center gap-2.5 max-[560px]:flex-wrap max-[560px]:gap-y-0 text-[14px] font-semibold text-tm-ink [@media(pointer:coarse)]:min-h-11">
                     <input type="checkbox" checked={!!d.personal} disabled={off}
                       onChange={(e) => void togglePersonal(d, e.target.checked)}
                       className="h-[18px] w-[18px] flex-none cursor-pointer accent-tm-blue" />
-                    <span className="inline-flex items-center gap-1.5"><IconLock /> 개인 영역</span>
-                    <span className="text-[13px] font-medium text-tm-sub">이 영역의 작업은 각자 본인에게만 보입니다</span>
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><IconLock /> 개인 영역</span>
+                    <span className="text-[13px] font-medium text-tm-sub max-[560px]:-mt-1.5 max-[560px]:basis-full max-[560px]:pl-7">이 영역의 작업은 각자 본인에게만 보입니다</span>
                   </label>
                 )}
 

@@ -277,20 +277,20 @@ export default function Accounts({ me, admin, onNotice }: {
     );
   } else {
     body = (
-      <div className="tm-fill flex min-h-0 flex-1 flex-col">
+      <div className="tm-fill tm-flow flex min-h-0 flex-1 flex-col">
         <div className="mb-4 flex flex-none flex-wrap items-center gap-3">
           <label htmlFor={searchId} className="sr-only">공용계정 찾기</label>
-          <div className="relative w-[min(360px,100%)]">
+          <div className="relative w-[min(360px,100%)] max-[720px]:w-auto max-[720px]:flex-1">
             <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-tm-sub"><IconSearch /></span>
             <input id={searchId} type="search" value={query} onChange={(e) => setQuery(e.target.value)}
               placeholder="서비스 · 아이디 · 메모로 찾기" autoComplete="off"
-              className={`${tmFieldBase} h-11 w-full pl-11 pr-3.5 text-[15px]`} />
+              className={`${tmFieldBase} h-11 w-full pl-11 pr-3.5 text-[16px]`} />
           </div>
           <p className="text-[14px] text-tm-sub" aria-live="polite">
             {query.trim() ? `${shown.length} / ${store.list.length}개` : `${store.list.length}개`}
           </p>
         </div>
-        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-2">
+        <div className="tm-flow-body -mx-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-2">
           {shown.length === 0 ? (
             <p className="py-16 text-center text-[15px] text-tm-sub">찾는 계정이 없습니다.</p>
           ) : (
@@ -318,8 +318,8 @@ export default function Accounts({ me, admin, onNotice }: {
           : store.status === 'error' ? { tone: 'warn', text: '공용계정을 읽지 못했습니다' } : undefined}
       >
         {ready && admin && (
-          <button type="button" onClick={() => setLogOf({ account: null })} className={`${tmGhostBtn} h-[46px]`}>
-            <IconHistory /> 전체 기록
+          <button type="button" onClick={() => setLogOf({ account: null })} aria-label="전체 기록" className={`${tmGhostBtn} h-[46px] max-[720px]:w-[46px] max-[720px]:px-0`}>
+            <IconHistory /> <span className="max-[720px]:hidden">전체 기록</span>
           </button>
         )}
         {ready && (

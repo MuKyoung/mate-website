@@ -256,25 +256,26 @@ export function SprintBar({ env, active, onBacklog }: { env: PlanEnv; active: Sp
           const mine = env.all.filter((t) => t.sprintId === s.id);
           const done = mine.filter((t) => t.status === 'done').length;
           return (
-            <div key={s.id} className={`${tmCard} flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5`}>
-              <StateChip state="active" />
-              <b className="text-[15px] font-extrabold text-tm-deep">{s.name}</b>
-              <span className="whitespace-nowrap text-[13px] font-semibold tabular-nums text-tm-sub">{sprintSpan(s)} · {sprintLeft(s)}</span>
+            <div key={s.id} className={`${tmCard} flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5 max-[720px]:gap-x-2.5 max-[720px]:gap-y-0.5`}>
+              <span className="max-[720px]:hidden"><StateChip state="active" /></span>
+              <b className="min-w-0 text-[15px] font-extrabold text-tm-deep max-[720px]:flex-[1_1_44%] max-[720px]:truncate">{s.name}</b>
+              <span className="whitespace-nowrap text-[13px] font-semibold tabular-nums text-tm-sub max-[720px]:order-1">{sprintSpan(s)} · {sprintLeft(s)}</span>
               {s.goal && (
-                <span className="min-w-0 flex-[1_1_200px] truncate text-[13.5px] text-tm-ink" title={s.goal}>
+                <span className="min-w-0 flex-[1_1_200px] max-[720px]:hidden truncate text-[13.5px] text-tm-ink" title={s.goal}>
                   <b className="mr-1 font-bold text-tm-sub">목표</b>{s.goal}
                 </span>
               )}
-              <Progress done={done} total={mine.length} className="ml-auto" />
+              <Progress done={done} total={mine.length} className="ml-auto max-[720px]:order-1 max-[720px]:[&>[role=progressbar]]:w-14" />
               <span className="flex flex-none items-center gap-1.5">
-                <button type="button" onClick={onBacklog} className={tmGhostBtn}>백로그에서 보기</button>
+                {/* 휴대폰에서는 바로 위 보기 줄에 백로그가 있다 */}
+                <button type="button" onClick={onBacklog} className={`${tmGhostBtn} max-[720px]:hidden`}>백로그에서 보기</button>
                 <button type="button" onClick={() => complete(s)} className={tmGhostBtn}>스프린트 완료</button>
               </span>
             </div>
           );
         })}
         <p className="px-1 text-[13px] leading-[1.5] text-tm-sub">
-          진행 중인 스프린트의 업무만 보입니다. 다른 업무는 백로그 탭에서 스프린트에 넣으면 여기 나타납니다.
+          진행 중인 스프린트의 업무만 보입니다.<span className="max-[720px]:hidden"> 다른 업무는 백로그 탭에서 스프린트에 넣으면 여기 나타납니다.</span>
         </p>
       </div>
       {node}
@@ -434,23 +435,23 @@ export function Backlog({ env, missing }: { env: PlanEnv; missing: boolean }) {
       <li key={t.id} draggable={on}
         onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t.id); setDragId(t.id); }}
         onDragEnd={() => { setDragId(null); setDropBox(null); }}
-        className={`flex min-h-[48px] items-center gap-2 border-b border-tm-line pr-2.5 last:border-0 max-[560px]:flex-wrap max-[560px]:py-1.5 ${
+        className={`flex min-h-[48px] items-center gap-2 border-b border-tm-line pr-2.5 last:border-0 max-[640px]:flex-wrap max-[640px]:gap-y-1 max-[640px]:py-2 ${
           dragId === t.id ? 'opacity-40' : ''} ${on ? 'cursor-grab active:cursor-grabbing' : ''}`}
-        style={{ paddingLeft: 8 + depth * 22 }}>
+        style={{ paddingLeft: `calc(8px + ${depth} * clamp(12px, 3vw, 22px))` }}>
         {kids > 0 ? (
           <button type="button" onClick={() => setFolded((f) => { const n = new Set(f); if (n.has(t.id)) n.delete(t.id); else n.add(t.id); return n; })}
             aria-label={`${t.key} 하위 업무 ${kids}개 ${isFolded ? '펼치기' : '접기'}`} aria-expanded={!isFolded}
-            className="grid h-8 w-7 flex-none place-items-center rounded-md text-tm-sub hover:bg-tm-tint">
+            className="grid h-8 w-7 flex-none place-items-center rounded-md text-tm-sub hover:bg-tm-tint [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-9">
             <span className={`transition-transform duration-150 ${isFolded ? '-rotate-90' : ''}`}><IconChevron size={15} /></span>
           </button>
-        ) : <span className="w-7 flex-none" aria-hidden />}
+        ) : <span className="w-7 flex-none max-[640px]:w-1" aria-hidden />}
         <PriorityDot p={t.priority} />
         {level !== null && <LevelIcon level={level} size={16} />}
         <button type="button" onClick={() => env.onOpen(t.id)}
-          className="group/row flex min-h-[40px] min-w-0 flex-1 items-center gap-2 text-left">
+          className="group/row flex min-h-[40px] min-w-0 flex-1 items-center gap-2 text-left max-[640px]:basis-[70%] max-[640px]:flex-wrap max-[640px]:gap-y-0">
           <span className="flex-none text-[13px] font-bold tabular-nums text-tm-sub">{t.key}</span>
           {env.unread?.has(t.id) && <NewMark />}
-          <span className={`min-w-0 truncate text-[14.5px] font-semibold underline-offset-[3px] group-hover/row:underline ${fin ? 'text-tm-sub line-through' : 'text-tm-ink'}`}>
+          <span className={`min-w-0 truncate text-[14.5px] font-semibold underline-offset-[3px] max-[640px]:line-clamp-2 max-[640px]:basis-full max-[640px]:whitespace-normal max-[640px]:leading-[1.45] group-hover/row:underline ${fin ? 'text-tm-sub line-through' : 'text-tm-ink'}`}>
             {t.title || '제목 없음'}
           </span>
           {parent && (
@@ -459,17 +460,21 @@ export function Backlog({ env, missing }: { env: PlanEnv; missing: boolean }) {
             </span>
           )}
         </button>
-        <span className="flex-none max-[700px]:hidden"><DueBadge due={t.due} time={t.dueTime} done={fin} /></span>
+        {/* 휴대폰에서는 제목이 첫 줄을 다 쓰고, 상태 · 사람 · 옮길 칸은 둘째 줄로 내려간다 */}
+        <span className="contents max-[640px]:flex max-[640px]:min-w-0 max-[640px]:basis-full max-[640px]:items-center max-[640px]:gap-2 max-[640px]:pl-1">
+        <span className="flex-none max-[360px]:hidden"><DueBadge due={t.due} time={t.dueTime} done={fin} /></span>
         <span className="flex-none"><StatusMenu task={t} onMove={(s) => env.onMove(t.id, s)} /></span>
         <People task={t} size={22} max={2} />
         {on && (
           <select aria-label={`${t.key} 옮길 칸`} value={box ?? BACKLOG}
             onChange={(e) => assign(t.id, e.target.value === BACKLOG ? null : e.target.value)}
-            className={`${tmSelect} h-9 w-[132px] flex-none text-[13px] max-[560px]:ml-auto`}>
+            className={`${tmSelect} h-9 w-[132px] flex-none text-[13px] max-[640px]:ml-auto max-[640px]:w-[120px] max-[640px]:min-w-0 max-[640px]:flex-initial
+                        [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:text-[16px]`}>
             <option value={BACKLOG}>백로그</option>
             {open.map((s) => <option key={s.id} value={s.id}>{s.state === 'active' ? '▶ ' : ''}{s.name}</option>)}
           </select>
         )}
+        </span>
       </li>
     );
   };
@@ -477,13 +482,13 @@ export function Backlog({ env, missing }: { env: PlanEnv; missing: boolean }) {
   const boxClass = (box: string) => `${tmCard} overflow-hidden transition-colors duration-150 ${dropBox === box ? '!border-tm-blue bg-tm-tint' : ''}`;
   const addBtn = (sprintId: string | null, label: string) => (
     <button type="button" onClick={() => env.onAdd(sprintId)}
-      className="flex w-full items-center gap-1.5 px-4 py-2.5 text-[13.5px] font-bold text-tm-blue transition-colors duration-150 hover:bg-tm-tint">
+      className="flex min-h-11 w-full items-center gap-1.5 px-4 py-2.5 text-[13.5px] font-bold text-tm-blue transition-colors duration-150 hover:bg-tm-tint">
       <IconPlus size={15} /> {label}
     </button>
   );
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto pb-6">
+    <div className="tm-flow-body min-h-0 flex-1 overflow-y-auto pb-6 max-[900px]:pb-2">
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-4">
 
         {/* ── 스프린트 칸 ── */}

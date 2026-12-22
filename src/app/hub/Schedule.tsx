@@ -252,7 +252,7 @@ export default function Schedule({ me, admin, onNotice }: ScheduleProps) {
           {cursor.getFullYear()}년 {cursor.getMonth() + 1}월
         </h2>
         <button type="button" onClick={toThisMonth} className={tmGhostBtn}>이번 달</button>
-        <label className="ml-auto inline-flex cursor-pointer items-center gap-2 text-[14.5px] font-semibold text-tm-ink max-[720px]:ml-0">
+        <label className="ml-auto inline-flex cursor-pointer items-center gap-2 text-[14.5px] font-semibold text-tm-ink max-[720px]:ml-0 [@media(pointer:coarse)]:min-h-11">
           <input type="checkbox" checked={mineOnly} onChange={(e) => setMineOnly(e.target.checked)} className="h-[18px] w-[18px] accent-[rgb(var(--tm-blue))]" />
           내 일정만
         </label>

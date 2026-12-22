@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import DocEditor, { type WikiRefs } from './DocEditor';
 import { docToMd } from './docMarkdown';
@@ -176,7 +176,21 @@ export default function TaskPage({
      칸을 떠나면 마지막 제목으로 돌린다 */
   const [title, setTitle] = useState(task.title);
   const titleFocused = useRef(false);
+  const titleRef = useRef<HTMLTextAreaElement>(null);
   const titleFor = useRef(task.id);
+  /* 제목 칸 높이 = 글 높이(줄이 늘거나 화면을 돌리면 다시) */
+  useLayoutEffect(() => {
+    const fit = () => {
+      const el = titleRef.current;
+      if (!el) return;
+      el.style.height = 'auto';
+      el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+    };
+    fit();
+    void document.fonts?.ready.then(fit);
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [title]);
   useEffect(() => {
     // 다른 작업을 열었거나, 치고 있지 않을 때 들어온 제목(다른 팀원의 수정)은 그대로 따른다
     if (titleFor.current !== task.id || !titleFocused.current) setTitle(task.title);
@@ -266,10 +280,13 @@ export default function TaskPage({
       <div className="mb-4 flex flex-none flex-wrap items-center gap-x-2.5 gap-y-2 max-[720px]:mb-3">
         <button type="button" onClick={onClose} className={tmGhostBtn} title="목록으로 (Esc)">
           <IconArrow dir="left" />
-          <span className="max-w-[16ch] truncate">{backLabel}</span>
+          <span className="max-w-[16ch] truncate max-[720px]:sr-only">{backLabel}</span>
+          <span aria-hidden className="hidden max-[720px]:inline max-[360px]:hidden">목록</span>
         </button>
         <PriorityDot p={task.priority} />
         <span className="text-[17px] font-extrabold tabular-nums text-tm-deep">{task.key}</span>
+        {/* 휴대폰: 첫 줄은 돌아가기 · 번호 · 단추, 알약들은 둘째 줄로 모은다 */}
+        <span className="contents max-[720px]:order-1 max-[720px]:flex max-[720px]:basis-full max-[720px]:flex-wrap max-[720px]:items-center max-[720px]:gap-x-2 max-[720px]:gap-y-1.5">
         <DomainChip id={task.domain} />
         <StatusPill s={task.status} />
         {level !== null && (
@@ -287,16 +304,18 @@ export default function TaskPage({
         {family && kids.length > 0 && (
           <button type="button" aria-label={`하위 업무 ${kids.length}개 중 ${kidDone}개 완료, 하위 업무 칸으로`}
             onClick={() => document.getElementById('tm-sub-head')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
-            className="grid min-h-[30px] place-items-center rounded-lg px-1.5 transition-colors duration-150 hover:bg-tm-tint">
+            className="grid min-h-[30px] place-items-center rounded-lg px-1.5 [@media(pointer:coarse)]:min-h-11 transition-colors duration-150 hover:bg-tm-tint">
             <SubCount done={kidDone} total={kids.length} />
           </button>
         )}
-        <span className="ml-auto inline-flex items-center gap-2 text-[13px] font-semibold text-tm-sub max-[720px]:hidden">
+        </span>
+        {/* 좁은 화면에서는 자리를 아끼되, 저장하지 못했다는 알림은 늘 보인다 */}
+        <span className={`ml-auto inline-flex items-center gap-2 text-[13px] font-semibold text-tm-sub ${unsaved ? 'max-[720px]:order-1 max-[720px]:ml-0 max-[720px]:basis-full' : 'max-[900px]:hidden'}`}>
           <i className={`h-2 w-2 rounded-full ${unsaved ? 'bg-tm-red' : editing ? 'bg-tm-warn' : 'bg-tm-ok'}`} aria-hidden />
           {unsaved ? '저장하지 못한 변경이 있습니다' : editing ? '설명은 등록을 눌러야 저장됩니다' : '고치면 바로 저장됩니다'}
         </span>
-        <span className="flex flex-none items-center gap-2 max-[720px]:ml-auto">
-          <button type="button" onClick={copyLink} className={tmGhostBtn}>링크 복사</button>
+        <span className="flex flex-none items-center gap-2 max-[900px]:ml-auto">
+          <button type="button" onClick={copyLink} aria-label="링크 복사" className={tmGhostBtn}>링크<span className="max-[360px]:hidden">복사</span></button>
           <button type="button" onClick={() => void remove()} className={tmGhostDanger}>삭제</button>
         </span>
       </div>
@@ -327,8 +346,9 @@ export default function TaskPage({
               <label className="sr-only" htmlFor="tm-edit-title">제목</label>
               {/* 테두리 없는 큰 제목 - 칸 안쪽 여백만큼 왼쪽으로 당겨 글자가 본문과 같은 선에 선다 */}
               <div className="-mx-2">
-              <input id="tm-edit-title"
-                className={`${tmFieldBase} block h-auto w-full border-transparent bg-transparent px-2 py-1.5 text-[26px] font-extrabold leading-[1.35] tracking-[-0.01em] text-tm-deep
+              {/* 긴 제목은 줄을 바꿔 다 보인다 - 한 줄 입력칸이면 휴대폰에서 앞부분만 보였다. 줄바꿈 글자는 넣지 않는다 */}
+              <textarea id="tm-edit-title" ref={titleRef} rows={1}
+                className={`${tmFieldBase} block w-full resize-none overflow-hidden border-transparent bg-transparent px-2 py-1.5 text-[26px] font-extrabold leading-[1.35] tracking-[-0.01em] text-tm-deep
                             hover:border-tm-line max-[720px]:text-[21px]`}
                 placeholder="제목"
                 aria-invalid={!title.trim() || undefined}
@@ -336,11 +356,11 @@ export default function TaskPage({
                 value={title}
                 onFocus={() => { titleFocused.current = true; }}
                 onChange={(e) => {
-                  const v = e.target.value;
+                  const v = e.target.value.replace(/\s*\n\s*/g, ' ');
                   setTitle(v);
                   if (v.trim()) onUpdate({ title: v });
                 }}
-                onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur(); }}
+                onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.blur(); } }}
                 onBlur={() => { titleFocused.current = false; setTitle(task.title); }} />
               </div>
               {!title.trim() && (

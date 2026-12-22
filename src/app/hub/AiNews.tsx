@@ -152,7 +152,7 @@ function NewsBoard({ feed, fresh }: { feed: NewsFeed; fresh: ReadonlySet<string>
   const run = feed.runs[0];
 
   return (
-    <div className="tm-fill flex min-h-0 flex-1 flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm">
+    <div className="tm-fill tm-flow tm-flow-clip flex min-h-0 flex-1 flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm">
       <div className="flex flex-none flex-col gap-2.5 border-b border-tm-line px-4 py-3 max-[720px]:px-3">
         <div className={`flex flex-wrap items-center gap-1.5 ${swipeRow}`} role="group" aria-label="주제">
           <button type="button" aria-pressed={!topic} onClick={() => setTopic(null)} className={chip}>
@@ -171,7 +171,7 @@ function NewsBoard({ feed, fresh }: { feed: NewsFeed; fresh: ReadonlySet<string>
               aria-label="AI 소식 찾기"
               className={`${tmFieldBase} h-[34px] w-full pl-9 pr-3 text-[14.5px] [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:text-[16px]`} />
           </div>
-          <div className={`flex flex-wrap items-center gap-1.5 max-[720px]:order-last max-[720px]:basis-full ${swipeRow}`} role="group" aria-label="종류">
+          <div className={`flex flex-wrap items-center gap-1.5 max-[720px]:order-last max-[720px]:basis-[calc(100%+24px)] ${swipeRow}`} role="group" aria-label="종류">
             <button type="button" aria-pressed={!kind} onClick={() => setKind(null)} className={chip}>모든 종류</button>
             {KINDS.map((k) => (
               <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(kind === k ? null : k)} className={chip}>
@@ -193,7 +193,7 @@ function NewsBoard({ feed, fresh }: { feed: NewsFeed; fresh: ReadonlySet<string>
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5 max-[720px]:px-3" aria-label="AI 소식 목록">
+      <div className="tm-flow-body min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5 max-[720px]:px-3" aria-label="AI 소식 목록">
         {days.length === 0 && (
           <p className="px-3 py-12 text-center text-[14.5px] text-tm-sub">
             {feed.items.length === 0 ? '아직 모은 소식이 없습니다. 내일 아침 7시에 다시 찾아봅니다.' : '맞는 소식이 없습니다'}
@@ -201,7 +201,7 @@ function NewsBoard({ feed, fresh }: { feed: NewsFeed; fresh: ReadonlySet<string>
         )}
         {days.map((d) => (
           <section key={d.date} aria-label={`${dayTitle(d.date, now)} 소식`}>
-            <h2 className="sticky top-0 z-[5] -mx-4 flex items-baseline gap-2 border-b border-tm-line bg-tm-card px-4 pb-2.5 pt-4 max-[720px]:-mx-3 max-[720px]:px-3">
+            <h2 className="tm-flow-bar sticky top-0 z-[5] -mx-4 flex items-baseline gap-2 border-b border-tm-line bg-tm-card px-4 pb-2.5 pt-4 max-[720px]:-mx-3 max-[720px]:px-3">
               <span className="text-[16px] font-extrabold text-tm-deep">{dayTitle(d.date, now)}</span>
               <span className="text-[13px] font-semibold text-tm-sub">{shortDate(d.date)} · {d.items.length}건</span>
             </h2>

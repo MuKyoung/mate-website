@@ -23,7 +23,7 @@ import {
 import { CommitInput } from './DomainDialog';
 import {
   IconArrow, IconPlus, Modal, PageHead, useConfirm,
-  tmBtn, tmBtnPrimary, tmCallout, tmCount, tmEditBtn, tmFieldBase, tmGhostBtn, tmGhostDanger, tmIconBtn, tmSelect, tmTab, tmTextBtn,
+  tmBtn, tmBtnPrimary, tmCallout, tmCount, tmEditBtn, tmFieldBase, tmGhostBtn, tmGhostDanger, tmIconBtn, tmSelect, tmTab, tmSwipeRow, tmTextBtn,
 } from './ui';
 
 /*
@@ -201,10 +201,13 @@ function Seg<T extends string>({ label, value, options, onPick }: {
 }
 
 /** 날짜 고르기 - 보이는 것은 단추 모양 글이고, 위에 겹친 날짜 칸이 누름을 받는다(휴대폰은 기기 날짜 고르기) */
-function DayPicker({ value, onPick, label, text }: { value: string; onPick(v: string): void; label: string; text: string }) {
+/** tail 은 폭이 모자란 휴대폰(420px 이하)에서 접는 꼬리말(' · 이번 주') - 긴 주간 날짜가 화살표를 다음 줄로 밀어내지 않게 */
+function DayPicker({ value, onPick, label, text, tail }: { value: string; onPick(v: string): void; label: string; text: string; tail?: string }) {
   return (
-    <span className="relative inline-flex rounded-tm-btn has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-tm-blue">
-      <span className={`${tmBtn} pointer-events-none min-w-[168px] px-4 tabular-nums max-[420px]:min-w-0 max-[420px]:px-3`} aria-hidden>{text}</span>
+    <span className="relative inline-flex min-w-0 rounded-tm-btn has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-tm-blue">
+      <span className={`${tmBtn} pointer-events-none min-w-[168px] max-w-full px-4 tabular-nums max-[420px]:min-w-0 max-[420px]:px-3`} aria-hidden>
+        <span className="min-w-0 truncate">{text}{tail && <span className="max-[420px]:hidden">{tail}</span>}</span>
+      </span>
       <input type="date" value={value} required aria-label={label}
         onChange={(e) => { if (isDay(e.target.value)) onPick(e.target.value); }}
         onClick={(e) => {
@@ -273,7 +276,8 @@ function WriteStatus({ written, total, missing, onJump }: {
         <span className="flex min-w-0 flex-wrap items-center gap-x-1 font-semibold text-tm-sub">
           미작성
           {missing.map((p, i) => (
-            <button key={p.id} type="button" onClick={() => onJump(p)} className="font-bold text-tm-ink underline-offset-[3px] hover:text-tm-blue hover:underline">
+            <button key={p.id} type="button" onClick={() => onJump(p)}
+              className="font-bold text-tm-ink underline-offset-[3px] hover:text-tm-blue hover:underline [@media(pointer:coarse)]:-my-2 [@media(pointer:coarse)]:py-2">
               {p.name}{i < missing.length - 1 ? ',' : ''}
             </button>
           ))}
@@ -571,6 +575,18 @@ export default function Reports({
     }
   };
 
+  /* 휴대폰: 쪽 머리의 저장 상태 알약이 숨으므로 일간 · 주간 알약 오른쪽에 짧게 */
+  const phoneStatus = usable && (
+    <p className="ml-auto flex items-center gap-2 text-[13px] font-semibold text-tm-sub min-[721px]:hidden">
+      <i aria-hidden className={`h-2 w-2 flex-none rounded-full ${saved.tone === 'ok' ? 'bg-tm-ok' : saved.tone === 'busy' ? 'bg-tm-edge' : 'bg-tm-red'}`} />
+      <span className={saved.tone === 'warn' ? 'text-tm-red-deep' : ''}>
+        {isRemote
+          ? store.sync === 'error' ? '저장하지 못한 변경이 있습니다' : store.sync === 'saving' ? '저장 중…' : '모두 저장됨'
+          : store.saveError ? '이 브라우저에 저장하지 못했습니다' : '이 브라우저에만 저장'}
+      </span>
+    </p>
+  );
+
   const head = (
     <PageHead
       title={kind === 'daily' ? '일간보고' : '주간보고'}
@@ -594,23 +610,12 @@ export default function Reports({
           </span>
           단축키 S · W
         </button>
+        {phoneStatus}
       </div>
       <button type="button" disabled={!usable} onClick={copyNow} className={`${tmBtn} max-[720px]:ml-auto max-[720px]:px-4`}>
         글로 복사
       </button>
     </PageHead>
-  );
-
-  /* 휴대폰: 쪽 머리의 저장 상태 알약이 숨으므로 짧은 한 줄로 */
-  const phoneStatus = usable && (
-    <p className="-mt-1 mb-3 flex items-center gap-2 text-[13px] font-semibold text-tm-sub min-[721px]:hidden">
-      <i aria-hidden className={`h-2 w-2 flex-none rounded-full ${saved.tone === 'ok' ? 'bg-tm-ok' : saved.tone === 'busy' ? 'bg-tm-edge' : 'bg-tm-red'}`} />
-      <span className={saved.tone === 'warn' ? 'text-tm-red-deep' : ''}>
-        {isRemote
-          ? store.sync === 'error' ? '저장하지 못한 변경이 있습니다' : store.sync === 'saving' ? '저장 중…' : '모두 저장됨'
-          : store.saveError ? '이 브라우저에 저장하지 못했습니다' : '이 브라우저에만 저장'}
-      </span>
-    </p>
   );
 
   let body: React.ReactNode;
@@ -662,7 +667,6 @@ export default function Reports({
   return (
     <RenderProvider value={env}>
       {head}
-      {phoneStatus}
       {/* 브라우저 저장 모드에서 쓰지 못했다 - 화면의 글은 그대로 두고 다시 저장 · 복사를 준다 */}
       {store.saveError && (
         <div role="alert" className={`${tmCallout} mb-3.5 flex-none border-l-tm-red`}>
@@ -902,13 +906,15 @@ function DailyView({
         <span className="mx-1 hidden h-6 w-px bg-tm-line min-[721px]:block" aria-hidden />
         <WriteStatus written={written} total={roster.length} onJump={jump}
           missing={roster.filter((r) => !isDailyFilled(r.entry)).map((r) => r.person)} />
-        <span className="flex-1" />
+        <span className="flex-1 max-[720px]:hidden" />
+        <div className={tmSwipeRow}>
         <button type="button" onClick={() => setMeeting(true)} className={tmBtnPrimary} title="한 사람씩 크게 띄웁니다. ← → 로 넘깁니다">
           회의 모드
         </button>
         {endButton}
         <button type="button" onClick={onCopyLink} className={tmGhostBtn}>링크 복사</button>
         {canAdmin && <button type="button" onClick={onRoster} className={tmGhostBtn}>명단 관리</button>}
+        </div>
       </div>
 
       <div className={scrollBox}>
@@ -1237,24 +1243,29 @@ function WeeklyView({
   return (
     <div ref={boxRef} className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="mb-4 flex flex-none flex-wrap items-center gap-x-2 gap-y-2.5">
-        <button type="button" onClick={() => onWeek(addDays(week, -7))} aria-label="지난주" title="지난주" className={tmIconBtn}>
-          <IconArrow dir="left" />
-        </button>
-        <DayPicker value={week} onPick={(d) => onWeek(weekOf(d))} label="주 고르기(그 주의 아무 날)"
-          text={`${w.text} (${w.range})${week === thisWeek ? ' · 이번 주' : ''}`} />
-        <button type="button" onClick={() => onWeek(addDays(week, 7))} aria-label="다음 주" title="다음 주" className={tmIconBtn}>
-          <IconArrow dir="right" />
-        </button>
+        {/* 화살표 둘과 날짜는 한 줄에 묶는다 - 좁은 휴대폰에서 다음 주 화살표만 아랫줄로 떨어졌다 */}
+        <span className="flex min-w-0 max-w-full items-center gap-2">
+          <button type="button" onClick={() => onWeek(addDays(week, -7))} aria-label="지난주" title="지난주" className={tmIconBtn}>
+            <IconArrow dir="left" />
+          </button>
+          <DayPicker value={week} onPick={(d) => onWeek(weekOf(d))} label="주 고르기(그 주의 아무 날)"
+            text={`${w.text} (${w.range})`} tail={week === thisWeek ? ' · 이번 주' : undefined} />
+          <button type="button" onClick={() => onWeek(addDays(week, 7))} aria-label="다음 주" title="다음 주" className={tmIconBtn}>
+            <IconArrow dir="right" />
+          </button>
+        </span>
         {week !== thisWeek && <button type="button" onClick={() => onWeek(thisWeek)} className={tmTextBtn}>이번 주로</button>}
         <span className="mx-1 hidden h-6 w-px bg-tm-line min-[721px]:block" aria-hidden />
         <WriteStatus written={written} total={roster.length} onJump={jump}
           missing={roster.filter((r) => !isWeeklyFilled(r.entry)).map((r) => r.person)} />
-        <span className="flex-1" />
+        <span className="flex-1 max-[720px]:hidden" />
+        <div className={tmSwipeRow}>
         <button type="button" onClick={() => setMeeting(true)} className={tmBtnPrimary} title="팀 요약부터 한 사람씩 크게 띄웁니다. ← → 로 넘깁니다">
           회의 모드
         </button>
         <button type="button" onClick={onCopyLink} className={tmGhostBtn}>링크 복사</button>
         {canAdmin && <button type="button" onClick={onRoster} className={tmGhostBtn}>명단 관리</button>}
+        </div>
       </div>
 
       <div className={scrollBox}>

@@ -511,7 +511,8 @@ function Workspace({ account }: { account?: Account }) {
   const searchRef = useRef<HTMLInputElement>(null);
   /** 문서 화면에서 / 를 눌러 작업 화면으로 왔다 - 검색 칸이 그려지면 초점을 준다 */
   const searchNext = useRef(false);
-  const viewTabs = useRef<HTMLDivElement>(null);
+  /* ref 대신 상태로 - 줄이 늦게(로그인 확인 · 목록 읽기 뒤) 그려져도 그때 고른 보기를 가운데로 민다 */
+  const [viewTabs, setViewTabs] = useState<HTMLDivElement | null>(null);
   /** 좁은 화면의 사람 메뉴 - 다른 곳을 누르거나 Esc, 화면을 바꾸면 닫는다 */
   const acct = useRef<HTMLDetailsElement>(null);
   const storeRef = useRef(store);
@@ -768,16 +769,48 @@ function Workspace({ account }: { account?: Account }) {
     searchRef.current.focus();
   }, [section, store.ready]);
 
-  /* 좁은 화면에서 보기 알약 줄이 넘치면 고른 보기가 보이게 그만큼만 민다(새로고침한 뒤에도) */
+  /* 좁은 화면에서 보기 알약 줄이 넘치면 고른 보기를 줄 가운데로 민다(새로고침 · 업무 페이지에서 돌아온 뒤에도).
+     글꼴이 늦게 오면 알약 폭이 바뀌므로 그때 한 번 더 */
   useEffect(() => {
-    const row = viewTabs.current;
-    const on = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (!row || !on) return;
-    const r = row.getBoundingClientRect();
-    const b = on.getBoundingClientRect();
-    if (b.left < r.left) row.scrollLeft -= r.left - b.left;
-    else if (b.right > r.right) row.scrollLeft += b.right - r.right;
-  }, [view, section, store.ready]);
+    let live = true;
+    const center = () => {
+      const row = viewTabs;
+      const on = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (!live || !row || !on || row.scrollWidth <= row.clientWidth) return;
+      const r = row.getBoundingClientRect();
+      const b = on.getBoundingClientRect();
+      row.scrollLeft += b.left + b.width / 2 - (r.left + r.width / 2);
+    };
+    center();
+    void document.fonts?.ready.then(center);
+    return () => { live = false; };
+  }, [view, viewTabs]);
+
+  /* ── 휴대폰 보드 ── 한 번에 한 칸만 보이므로, 칸 이름을 위에 두고 눌러서 옮긴다. 옆으로 밀어도 표시가 따라온다 */
+  const boardRow = useRef<HTMLDivElement>(null);
+  const [boardCol, setBoardCol] = useState(0);
+  const nearestCol = () => {
+    const row = boardRow.current;
+    if (!row) return 0;
+    const cols = Array.from(row.querySelectorAll<HTMLElement>('section'));
+    const x = row.getBoundingClientRect().left;
+    let best = 0;
+    cols.forEach((c, i) => {
+      if (Math.abs(c.getBoundingClientRect().left - x) < Math.abs(cols[best].getBoundingClientRect().left - x)) best = i;
+    });
+    return best;
+  };
+  const goCol = (i: number) => {
+    const row = boardRow.current;
+    const col = row?.querySelectorAll<HTMLElement>('section')[i];
+    if (!row || !col) return;
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // 긴 칸을 아래까지 보다가 짧은 칸으로 옮기면 빈 자리만 보인다 - 칸 머리부터 보이게 쪽을 올린다
+    const page = row.closest<HTMLElement>('.tm-page');
+    const up = page ? row.getBoundingClientRect().top - page.getBoundingClientRect().top - 64 : 0;
+    if (page && up < 0) page.scrollTop += up;
+    row.scrollBy({ left: col.getBoundingClientRect().left - row.getBoundingClientRect().left - 4, behavior: calm ? 'auto' : 'smooth' });
+  };
 
   /* ── 스프린트 ── 영역 화면은 그 영역 것과 영역 없는 것, 그 밖의 화면은 모든 스프린트.
      스프린트 표 · 칸(SQL)이 없으면 쓰지 않는다 */
@@ -1347,7 +1380,7 @@ function Workspace({ account }: { account?: Account }) {
       <section key={s.id} aria-label={s.label}
         onDragOver={(e) => onColumnDragOver(e, s.id, null)}
         onDrop={(e) => onDrop(e, s.id, null)}
-        className={`flex h-full min-h-0 shrink-0 flex-col rounded-tm border shadow-tm transition-colors duration-150 ${width} ${
+        className={`flex h-full min-h-0 shrink-0 flex-col rounded-tm border shadow-tm transition-colors duration-150 max-[900px]:h-auto [@media(max-height:500px)]:h-auto ${width} ${
           active ? 'border-tm-blue bg-tm-tint' : 'border-tm-line bg-tm-card'
         }`}>
         <div className="flex flex-none items-center gap-2.5 py-3 pl-4 pr-2.5">
@@ -1361,7 +1394,7 @@ function Workspace({ account }: { account?: Account }) {
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-2.5 pb-3 pt-1">
+        <div className="tm-flow-body min-h-0 flex-1 space-y-2.5 overflow-y-auto px-2.5 pb-3 pt-1">
           {items.map((t, i) => (
             /* 삽입 표시선은 absolute 로 띄운다 - 레이아웃을 밀면 드롭 직전에
                커서 아래 요소가 바뀌어 drop 이 취소된다 */
@@ -1726,8 +1759,8 @@ function Workspace({ account }: { account?: Account }) {
                   saved={saved}
                 >
                   {/* 좁은 화면: 새 작업 버튼은 제목 옆으로 가고, 보기 알약은 아래 줄을 혼자 다 쓴다(넘치면 가로로 민다) */}
-                  <div ref={viewTabs} role="group" aria-label="보기"
-                    className="no-scrollbar -my-1 flex min-w-0 items-center gap-1.5 overflow-x-auto py-1 max-[720px]:order-1 max-[720px]:basis-full">
+                  <div ref={setViewTabs} role="group" aria-label="보기"
+                    className="no-scrollbar -my-1 flex min-w-0 items-center gap-1.5 overflow-x-auto py-1 max-[720px]:order-1 max-[720px]:-mx-4 max-[720px]:basis-[calc(100%+32px)] max-[720px]:px-4">
                     {VIEWS.map((v) => (
                       <button key={v.id} type="button" onClick={() => setView(v.id)}
                         aria-pressed={view === v.id}
@@ -1852,7 +1885,7 @@ function Workspace({ account }: { account?: Account }) {
                 )}
 
                 {/* 보기 자리 - 넓은 화면에서는 남은 높이를, 휴대폰에서는 화면 한 장 높이를 쓴다 */}
-                <div className="tm-fill flex min-h-0 flex-1 flex-col">
+                <div className={`tm-fill ${slot === 'timeline' ? '' : 'tm-flow'} flex min-h-0 flex-1 flex-col`}>
 
                 {/* ── 목록을 읽지 못함(Supabase 모드) - 빈 보드처럼 보이지 않게 ── */}
                 {slot === 'error' && (
@@ -1888,12 +1921,26 @@ function Workspace({ account }: { account?: Account }) {
                   <div className="min-h-0 flex-1 overflow-auto rounded-tm border border-tm-line bg-tm-card shadow-tm">{emptyState}</div>
                 )}
                 {slot === 'board' && !(filtersOn && visible.length === 0) && (
-                  <div className="-mx-1 -mb-1 min-h-0 flex-1 overflow-x-auto overflow-y-hidden px-1 pb-1
-                                  max-[900px]:snap-x max-[900px]:snap-mandatory max-[900px]:scroll-px-1">
+                  <div role="group" aria-label="보드 칸 고르기" className="tm-flow-bar -mx-4 mb-2.5 hidden bg-tm-bg px-4 py-1.5 max-[560px]:block">
+                    <div className="grid grid-cols-4 gap-1 rounded-tm-btn border border-tm-line bg-tm-card p-1">
+                      {BOARD_STATUSES.map((s, i) => (
+                        <button key={s.id} type="button" onClick={() => goCol(i)} aria-pressed={boardCol === i}
+                          className="flex min-h-10 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-tm-sm text-[13px] font-bold text-tm-sub
+                                     transition-colors duration-150 aria-pressed:bg-tm-tint aria-pressed:text-tm-blue">
+                          {s.label}<span className="tabular-nums opacity-80">{byStatus[s.id].length}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {slot === 'board' && !(filtersOn && visible.length === 0) && (
+                  <div ref={boardRow} onScroll={() => { const n = nearestCol(); if (n !== boardCol) setBoardCol(n); }}
+                    className="-mx-1 -mb-1 min-h-0 flex-1 overflow-x-auto overflow-y-hidden px-1 pb-1 max-[900px]:-mx-4 max-[900px]:flex-none max-[900px]:px-4
+                               max-[900px]:snap-x max-[900px]:snap-mandatory max-[900px]:scroll-px-4 [@media(max-height:500px)]:flex-none">
                     {/* 넓은 화면(1280~)에서는 네 칸을 나눠 채운다 - 1366 노트북에서도 가로 스크롤 없이 다 보이게 */}
                     <div className="flex h-full min-w-max items-stretch gap-3 xl:min-w-0">
                       {BOARD_STATUSES.map((s) => column(s,
-                        'w-[288px] max-[900px]:w-[272px] max-[900px]:snap-start max-[560px]:w-[calc(100vw-72px)] xl:w-auto xl:min-w-[196px] xl:flex-1'))}
+                        'w-[288px] max-[900px]:w-[272px] max-[900px]:snap-start max-[560px]:w-[calc(100vw-56px)] xl:w-auto xl:min-w-[196px] xl:flex-1'))}
                     </div>
                   </div>
                 )}
@@ -1902,7 +1949,7 @@ function Workspace({ account }: { account?: Account }) {
 
                 {/* ── 목록 ── */}
                 {slot === 'list' && (
-                  <div className="min-h-0 flex-1 overflow-auto rounded-tm border border-tm-line bg-tm-card shadow-tm max-[640px]:hidden">
+                  <div className="min-h-0 flex-1 overflow-auto rounded-tm border border-tm-line bg-tm-card shadow-tm max-[900px]:flex-[1_0_auto] max-[640px]:hidden [@media(max-height:500px)]:flex-[1_0_auto]">
                     <table className="w-full min-w-[780px] border-collapse text-[15px]">
                       <thead>
                         <tr className="text-left text-[13px] text-tm-sub">
@@ -1979,7 +2026,7 @@ function Workspace({ account }: { account?: Account }) {
                 )}
                 {/* 휴대폰: 표는 가로로 밀어야 상태 뒤 칸이 보였다 - 한 작업을 두 줄 카드로, 정렬은 고르기 칸으로 */}
                 {slot === 'list' && (
-                  <div className="hidden min-h-0 flex-1 flex-col max-[640px]:flex">
+                  <div className="tm-flow-body hidden min-h-0 flex-1 flex-col max-[640px]:flex">
                     <div className="mb-2.5 flex flex-none items-center gap-2.5">
                       <label className="sr-only" htmlFor="tm-list-sort">줄 세우기</label>
                       <select id="tm-list-sort" value={sort ? `${sort.by}:${sort.dir}` : 'none'}
@@ -1997,7 +2044,7 @@ function Workspace({ account }: { account?: Account }) {
                       </select>
                       <span className="flex-none text-[14px] font-semibold tabular-nums text-tm-sub">{visible.length}건</span>
                     </div>
-                    <div className="min-h-0 flex-1 overflow-auto rounded-tm border border-tm-line bg-tm-card shadow-tm">
+                    <div className="tm-flow-body tm-flow-clip min-h-0 flex-1 overflow-auto rounded-tm border border-tm-line bg-tm-card shadow-tm">
                       <ul>
                         {sorted.map((t) => (
                           <li key={t.id} className="border-b border-tm-line last:border-0">

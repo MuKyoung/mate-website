@@ -197,7 +197,7 @@ export default function Memos({ store, me }: { store: MemoStore; me: string }) {
           </div>
         )
       ) : (
-        <div className="tm-fill flex min-h-0 flex-1 gap-5">
+        <div className="tm-fill tm-flow-1 flex min-h-0 flex-1 gap-5">
 
           {/* 메모 목록 */}
           <aside className={`${listing ? 'flex' : 'hidden'} min-h-0 w-full flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm
@@ -213,7 +213,7 @@ export default function Memos({ store, me }: { store: MemoStore; me: string }) {
                 className={`${tmFieldBase} h-11 w-full pl-10 pr-3 text-[16px]`} />
             </div>
 
-            <nav aria-label="메모 목록" className="min-h-0 flex-1 overflow-y-auto p-2">
+            <nav aria-label="메모 목록" className="tm-flow-body min-h-0 flex-1 overflow-y-auto p-2">
               {shown.length === 0 ? (
                 <p className="px-2 py-8 text-center text-[14px] text-tm-sub">찾는 메모가 없습니다.</p>
               ) : (
@@ -249,8 +249,8 @@ export default function Memos({ store, me }: { store: MemoStore; me: string }) {
 
           {/* 편집 - 늘 고칠 수 있는 상태다 */}
           {memo && (
-            <div className={`${listing ? 'hidden' : 'flex'} min-w-0 flex-1 flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm md:flex`}>
-              <div className="flex flex-none flex-wrap items-center gap-x-3.5 gap-y-2 border-b border-tm-line px-7 py-3 max-[720px]:px-4">
+            <div className={`${listing ? 'hidden' : 'flex'} tm-flow-clip min-w-0 flex-1 flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm md:flex`}>
+              <div className="tm-flow-bar flex flex-none flex-wrap items-center gap-x-3.5 gap-y-2 border-b border-tm-line px-7 py-3 max-[720px]:px-4">
                 <button type="button" onClick={() => setListing(true)} className={`${tmGhostBtn} md:hidden`}>
                   <IconArrow dir="left" />
                   목록
@@ -268,7 +268,7 @@ export default function Memos({ store, me }: { store: MemoStore; me: string }) {
               </div>
 
               {/* 메모를 바꾸면 칸을 새로 세운다 - 스크롤과 되돌리기 기록이 앞 메모에서 넘어오지 않게 */}
-              <div key={memo.id} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-7 py-5 max-[720px]:px-4 max-[720px]:py-4">
+              <div key={memo.id} className="tm-flow-body flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-7 py-5 max-[720px]:px-4 max-[720px]:py-4">
                 <label className="sr-only" htmlFor="memo-title">제목</label>
                 <input id="memo-title" value={memo.title}
                   onChange={(e) => store.update(memo.id, { title: e.target.value })}

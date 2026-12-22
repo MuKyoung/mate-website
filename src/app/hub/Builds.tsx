@@ -11,7 +11,7 @@ import {
 } from './driveNotes';
 import { useMember } from './members';
 import {
-  Avatar, IconClose, IconSearch, PageHead, tmBtn, tmBtnPrimary, tmFieldBase, tmGhostBtn, tmIconBtnSm, tmTextarea, useConfirm, useMediaQuery,
+  Avatar, BottomSheet, IconClose, IconSearch, PageHead, tmBtn, tmBtnPrimary, tmFieldBase, tmGhostBtn, tmIconBtnSm, tmTextarea, useConfirm, useMediaQuery,
 } from './ui';
 
 /*
@@ -29,6 +29,8 @@ const chip =
   'inline-flex h-[34px] flex-none items-center whitespace-nowrap rounded-full border border-tm-edge bg-tm-card px-3 text-[13.5px] font-bold text-tm-ink ' +
   'transition-colors duration-150 hover:border-tm-blue hover:bg-tm-tint aria-pressed:border-tm-blue aria-pressed:bg-tm-blue aria-pressed:text-white ' +
   '[@media(pointer:coarse)]:h-11';
+/** 휴대폰에서 알약이 여러 줄로 쌓이지 않게 한 줄로 두고 옆으로 민다 */
+const swipeRow = 'max-[720px]:no-scrollbar max-[720px]:-mx-3 max-[720px]:flex-nowrap max-[720px]:overflow-x-auto max-[720px]:px-3';
 const messageCard =
   'tm-fill flex min-h-0 flex-1 flex-col items-center justify-center gap-3 rounded-tm border border-tm-line bg-tm-card px-6 py-16 text-center shadow-tm';
 
@@ -137,10 +139,10 @@ function BuildBoard({ files, me, admin }: { files: BuildFile[]; me: string; admi
   useEffect(() => { refreshMarks(); }, [refreshMarks]);
 
   return (
-    <div className="tm-fill flex min-h-0 flex-1 overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm">
+    <div className="tm-fill tm-flow tm-flow-clip flex min-h-0 flex-1 overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="flex flex-none flex-col gap-2.5 border-b border-tm-line px-4 py-3 max-[720px]:px-3">
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="프로젝트">
+          <div className={`flex flex-wrap items-center gap-1.5 ${swipeRow}`} role="group" aria-label="프로젝트">
             <button type="button" aria-pressed={!project} onClick={() => { setProject(null); setStage(null); }} className={chip}>
               전체 <span className="ml-1 tabular-nums opacity-80">{num(files.length)}</span>
             </button>
@@ -158,7 +160,7 @@ function BuildBoard({ files, me, admin }: { files: BuildFile[]; me: string; admi
                 className={`${tmFieldBase} h-[34px] w-full pl-9 pr-3 text-[14.5px] [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:text-[16px]`} />
             </div>
             {stages.length > 1 && (
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="빌드 종류">
+              <div className={`flex flex-wrap items-center gap-1.5 max-[720px]:basis-[calc(100%+24px)] ${swipeRow}`} role="group" aria-label="빌드 종류">
                 <button type="button" aria-pressed={!stage} onClick={() => setStage(null)} className={chip}>모든 종류</button>
                 {stages.map((s) => (
                   <button key={s} type="button" aria-pressed={stage === s} onClick={() => setStage(s)} className={chip}>{s}</button>
@@ -167,7 +169,7 @@ function BuildBoard({ files, me, admin }: { files: BuildFile[]; me: string; admi
             )}
           </div>
         </div>
-        <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-2" aria-label="빌드 파일 목록">
+        <ul className="tm-flow-body min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-2" aria-label="빌드 파일 목록">
           {shown.length === 0 && <li className="px-3 py-10 text-center text-[14px] text-tm-sub">맞는 빌드 파일이 없습니다</li>}
           {shown.map((f) => {
             const id = f.node.item.id;
@@ -209,13 +211,9 @@ function BuildBoard({ files, me, admin }: { files: BuildFile[]; me: string; admi
           <BuildPanel key={current.node.item.id} f={current} me={me} admin={admin} marksOn={marksOn} onChanged={refreshMarks} onClose={() => setPicked(null)} />
         </aside>
       ) : (
-        <>
-        <button type="button" aria-label="빌드 안내 닫기" onClick={() => setPicked(null)} className="fixed inset-0 z-30 bg-black/35" />
-        <aside aria-label="빌드 안내" onKeyDown={(e) => { if (e.key === 'Escape') setPicked(null); }}
-          className="fixed inset-x-0 bottom-0 z-40 flex h-[82dvh] flex-col overflow-hidden rounded-t-[18px] border-t border-tm-line bg-tm-card shadow-tm-pop animate-tm-rise">
+        <BottomSheet label="빌드 안내" onClose={() => setPicked(null)}>
           <BuildPanel key={current.node.item.id} f={current} me={me} admin={admin} marksOn={marksOn} onChanged={refreshMarks} onClose={() => setPicked(null)} />
-        </aside>
-        </>
+        </BottomSheet>
       ))}
     </div>
   );
@@ -313,7 +311,7 @@ function BuildPanel({ f, me, admin, marksOn, onChanged, onClose }: {
           <div className="mb-2 flex items-center gap-2">
             <h3 className="flex-1 text-[15px] font-bold text-tm-deep">빌드 안내</h3>
             {noteState === 'ok' && !editing && (
-              <button type="button" onClick={() => { setDraft(note?.body ?? ''); setEditing(true); }} className="text-[13px] font-semibold text-tm-blue hover:underline">
+              <button type="button" onClick={() => { setDraft(note?.body ?? ''); setEditing(true); }} className="-my-1 rounded-md px-2 py-1 text-[13px] font-semibold text-tm-blue hover:underline [@media(pointer:coarse)]:-my-3 [@media(pointer:coarse)]:min-h-11">
                 {note?.body ? '고치기' : '쓰기'}
               </button>
             )}

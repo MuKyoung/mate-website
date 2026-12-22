@@ -936,7 +936,8 @@ export default function WikiMap({
         </div>
 
         {/* 조작 - PC 는 켜고 끄기를 바로, 휴대폰은 '표시' 로 펼친다. 손가락 기기는 '지도 조작' */}
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 max-[720px]:w-full max-[720px]:flex-nowrap max-[720px]:gap-x-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 max-[720px]:no-scrollbar max-[720px]:relative max-[720px]:-mx-3 max-[720px]:basis-[calc(100%+24px)] max-[720px]:flex-nowrap max-[720px]:gap-x-1.5
+                        max-[720px]:overflow-x-auto max-[720px]:px-3">
           {!narrow && opts}
           {!narrow && levelGroup && (
             <>

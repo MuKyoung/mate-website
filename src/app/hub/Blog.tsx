@@ -505,8 +505,20 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
   const unreadOn = route.kind === 'list' && !!filter.unread;
   const sideCard = 'rounded-tm border border-tm-line bg-tm-card p-4 shadow-tm';
   const sideHead = 'mb-2 flex items-center justify-between gap-2 px-1 text-[13.5px] font-extrabold text-tm-deep';
+  /** 글 찾기 - 넓은 화면은 옆 칸에, 좁은 화면은 옆 칸이 글 아래로 내려가므로 글 위에 둔다 */
+  const searchForm = (cls: string) => (
+    <form role="search" className={`relative ${cls}`} onSubmit={(e) => {
+      e.preventDefault();
+      const q = String(new FormData(e.currentTarget).get('q') ?? '').trim();
+      go({ q });
+    }}>
+      <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-tm-sub"><IconSearch size={17} /></span>
+      <input key={filter.q} name="q" defaultValue={filter.q} placeholder="블로그 글 검색" aria-label="블로그 글 검색"
+        className={`${tmFieldBase} h-11 w-full pl-10 pr-3 text-[16px]`} />
+    </form>
+  );
   const sidebar = (
-    <aside aria-label="블로그 메뉴" className="flex min-w-0 flex-col gap-4 max-[1099px]:order-2">
+    <aside aria-label="블로그 메뉴" className={`flex min-w-0 flex-col gap-4 max-[1099px]:order-2 ${route.kind === 'write' ? 'max-[1099px]:hidden' : ''}`}>
       <section className={sideCard}>
         <div className="flex items-center gap-3">
           <span aria-hidden className="grid h-12 w-12 flex-none place-items-center rounded-[14px] bg-tm-deep text-[20px] font-extrabold text-white">M</span>
@@ -537,7 +549,7 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
             )}
           </span>
           <button type="button" onClick={() => setRoute({ kind: 'activity' })} aria-current={route.kind === 'activity' ? 'page' : undefined}
-            className="-my-1 rounded-md px-2 py-1 text-[12.5px] font-bold text-tm-blue hover:bg-tm-tint">
+            className="-my-1 rounded-md px-2 py-1 text-[12.5px] font-bold text-tm-blue hover:bg-tm-tint [@media(pointer:coarse)]:-my-3 [@media(pointer:coarse)]:min-h-11">
             모두 보기
           </button>
         </div>
@@ -555,21 +567,13 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
         <NotifyToggle compact onMore={() => setRoute({ kind: 'activity' })} />
       </section>
 
-      <form role="search" className="relative" onSubmit={(e) => {
-        e.preventDefault();
-        const q = String(new FormData(e.currentTarget).get('q') ?? '').trim();
-        go({ q });
-      }}>
-        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-tm-sub"><IconSearch size={17} /></span>
-        <input key={filter.q} name="q" defaultValue={filter.q} placeholder="블로그 글 검색" aria-label="블로그 글 검색"
-          className={`${tmFieldBase} h-11 w-full pl-10 pr-3 text-[16px]`} />
-      </form>
+      {searchForm('max-[1099px]:hidden')}
 
       <section className={sideCard} aria-label="카테고리">
         <div className={sideHead}>
           <span>카테고리</span>
           {admin && (
-            <button type="button" onClick={() => setManage(true)} className="-my-1 rounded-md px-2 py-1 text-[12.5px] font-bold text-tm-blue hover:bg-tm-tint">
+            <button type="button" onClick={() => setManage(true)} className="-my-1 rounded-md px-2 py-1 text-[12.5px] font-bold text-tm-blue hover:bg-tm-tint [@media(pointer:coarse)]:-my-3 [@media(pointer:coarse)]:min-h-11">
               관리
             </button>
           )}
@@ -636,7 +640,7 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
           <div className="flex flex-wrap gap-1.5 px-1">
             {tagCloud.map(([t, n]) => (
               <button key={t} type="button" onClick={() => go({ tag: t })}
-                className={`rounded-full border px-2.5 py-[3px] text-[13px] transition-colors duration-150 ${
+                className={`rounded-full border px-2.5 py-[3px] text-[13px] transition-colors duration-150 [@media(pointer:coarse)]:min-h-10 [@media(pointer:coarse)]:px-3 ${
                   filter.tag === t && route.kind === 'list' ? 'border-tm-blue bg-tm-blue text-white' : 'border-tm-line text-tm-ink hover:border-tm-blue hover:text-tm-blue'}`}
                 title={`${n}개의 글`}>
                 #{t}
@@ -650,7 +654,7 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
 
   /* 좁은 화면 - 카테고리를 글 위에 가로로 */
   const chips = (
-    <nav aria-label="카테고리" className="-mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] min-[1100px]:hidden [&::-webkit-scrollbar]:hidden">
+    <nav aria-label="카테고리" className="-mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1 max-[900px]:-mx-4 max-[900px]:px-4 [scrollbar-width:none] min-[1100px]:hidden [&::-webkit-scrollbar]:hidden">
       {[{ id: null as string | null, name: '전체보기' }, { id: UNREAD, name: '안 읽은 글' }, { id: ACTS, name: '내 글 소식' },
         ...tops.flatMap((c) => [c, ...kidsOf(c.id)])].map((c) => (
         c.id === ACTS ? (
@@ -734,6 +738,7 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
       <div className="grid gap-6 min-[1100px]:grid-cols-[256px_minmax(0,1fr)] min-[1500px]:grid-cols-[280px_minmax(0,1fr)]">
         {sidebar}
         <div className="min-w-0 max-[1099px]:order-1">
+          {route.kind === 'list' && searchForm('mb-3 min-[1100px]:hidden')}
           {(route.kind === 'list' || route.kind === 'activity') && chips}
           {main}
         </div>
@@ -1019,8 +1024,8 @@ function ListView({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-end justify-between gap-3 max-[720px]:gap-2">
+        <div className="min-w-0 max-[720px]:flex-[1_1_110px]">
           <h1 className="text-[26px] font-extrabold leading-[1.25] tracking-[-0.02em] text-tm-deep max-[900px]:text-[22px]">{title}</h1>
           <p className="mt-1 text-[14px] text-tm-sub">
             <b className="font-bold tabular-nums text-tm-ink">{shown.length}</b>개의 글
@@ -1030,7 +1035,7 @@ function ListView({
                   <>
                     {' · '}
                     <button type="button" onClick={onUnread} title="안 읽은 글만 모아 보기"
-                      className="rounded-sm text-tm-sub underline-offset-2 hover:text-tm-blue hover:underline">
+                      className="rounded-sm text-tm-sub underline-offset-2 hover:text-tm-blue hover:underline [@media(pointer:coarse)]:min-h-10">
                       새 글 <b className="font-bold tabular-nums text-tm-red">{fresh.size}</b>
                     </button>
                   </>
@@ -1043,10 +1048,14 @@ function ListView({
         </div>
         <div role="group" aria-label="목록 모양" className="flex gap-1.5">
           <button type="button" aria-pressed={mode === 'list'} onClick={() => setMode('list')} className={`${tmTab} h-[38px] px-3.5 text-[13.5px]`}>
-            <IconListMode />목록형
+            <IconListMode /><span className="max-[720px]:sr-only">목록형</span>
           </button>
           <button type="button" aria-pressed={mode === 'album'} onClick={() => setMode('album')} className={`${tmTab} h-[38px] px-3.5 text-[13.5px]`}>
-            <IconAlbum />앨범형
+            <IconAlbum /><span className="max-[720px]:sr-only">앨범형</span>
+          </button>
+          {/* 좁은 화면 - 글쓰기가 든 옆 칸이 글 아래로 내려간다 */}
+          <button type="button" onClick={onWrite} className={`${tmBtnPrimary} h-[38px] px-3.5 text-[14px] min-[1100px]:hidden [@media(pointer:coarse)]:h-11`}>
+            <IconPlus size={16} />글쓰기
           </button>
         </div>
       </div>
@@ -1282,7 +1291,7 @@ function PostView({
             <div className="mt-6 flex flex-wrap gap-1.5">
               {post.tags.map((t) => (
                 <button key={t} type="button" onClick={() => onTag(t)}
-                  className="rounded-full bg-tm-tint px-3 py-1 text-[13.5px] font-semibold text-tm-blue hover:underline">
+                  className="rounded-full bg-tm-tint px-3 py-1 text-[13.5px] font-semibold text-tm-blue hover:underline [@media(pointer:coarse)]:min-h-10">
                   #{t}
                 </button>
               ))}
@@ -1439,7 +1448,8 @@ function Comments({ post, me, admin, comments, store, nameOf, confirm, fresh, fo
                 <p className="mt-1 whitespace-pre-wrap text-[15px] leading-[1.65] text-tm-ink [overflow-wrap:anywhere]">{c.body}</p>
               )}
               {editId !== c.id && (
-                <div className="mt-1 flex gap-3 text-[13px] font-semibold text-tm-sub">
+                <div className="mt-1 flex gap-3 text-[13px] font-semibold text-tm-sub [@media(pointer:coarse)]:-ml-2 [@media(pointer:coarse)]:mt-0 [@media(pointer:coarse)]:gap-1
+                                [&>button]:rounded-md [@media(pointer:coarse)]:[&>button]:min-h-10 [@media(pointer:coarse)]:[&>button]:px-2">
                   {!isReply && <button type="button" className="hover:text-tm-blue" onClick={() => { setReplyTo(replyTo === c.id ? null : c.id); setReply(''); }}>답글</button>}
                   {mine && <button type="button" className="hover:text-tm-blue" onClick={() => { setEditId(c.id); setEdit(c.body); }}>수정</button>}
                   {(mine || admin) && <button type="button" className="hover:text-tm-red" onClick={() => void remove(c)}>삭제</button>}
@@ -1622,10 +1632,10 @@ function Writer({ me, admin, post, store, refs, tops, kidsOf, defaultCat, confir
       <div className="mx-auto flex max-w-[900px] flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2.5">
           <h1 className="mr-auto text-[22px] font-extrabold text-tm-deep">{post ? '글 수정' : '글쓰기'}</h1>
-          <span className="text-[13px] tabular-nums text-tm-sub" aria-live="polite">
+          <span className="text-[13px] tabular-nums text-tm-sub max-[720px]:order-1 max-[720px]:flex-[1_1_55%]" aria-live="polite">
             {savedAt ? `임시 저장 ${whenOf(savedAt, true).split(' ').pop()}` : '쓰는 대로 이 브라우저에 임시 저장됩니다'}
           </span>
-          {savedAt && <button type="button" onClick={() => void discard()} className={`${tmGhostDanger} h-[38px]`}>임시 저장 지우기</button>}
+          {savedAt && <button type="button" onClick={() => void discard()} className={`${tmGhostDanger} h-[38px] max-[720px]:order-1`}>임시 저장 지우기</button>}
           <button type="button" onClick={() => void cancel()} className={`${tmGhostBtn} h-[38px]`}>취소</button>
           <button type="button" onClick={publish} disabled={busy} className={`${tmBtnPrimary} h-[38px] px-5 text-[14px]`}>
             {post ? '저장' : '발행'}
@@ -1672,7 +1682,7 @@ function Writer({ me, admin, post, store, refs, tops, kidsOf, defaultCat, confir
               <span key={t} className="inline-flex items-center gap-1 rounded-full bg-tm-tint py-[3px] pl-2.5 pr-1 text-[13.5px] font-semibold text-tm-blue">
                 #{t}
                 <button type="button" aria-label={`${t} 태그 빼기`} onClick={() => change({ tags: text.tags.filter((x) => x !== t) })}
-                  className="grid h-5 w-5 place-items-center rounded-full hover:bg-tm-blue hover:text-white">×</button>
+                  className="grid h-5 w-5 place-items-center rounded-full hover:bg-tm-blue hover:text-white [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9">×</button>
               </span>
             ))}
             <input id="blog-tags" value={tagInput} maxLength={TAG_LEN * 2}
@@ -1692,9 +1702,9 @@ function Writer({ me, admin, post, store, refs, tops, kidsOf, defaultCat, confir
         </div>
 
         {admin && (
-          <label className="flex cursor-pointer items-center gap-2.5 text-[15px] text-tm-ink">
+          <label className="flex cursor-pointer items-center gap-2.5 text-[15px] text-tm-ink [@media(pointer:coarse)]:min-h-11">
             <input type="checkbox" checked={text.notice} onChange={(e) => change({ notice: e.target.checked })} className="h-5 w-5 accent-[rgb(var(--tm-blue))]" />
-            공지로 올리기 <span className="text-[13px] text-tm-sub">(목록 맨 위에 보입니다. 관리자만)</span>
+            <span>공지로 올리기 <span className="text-[13px] text-tm-sub">(목록 맨 위에 보입니다. 관리자만)</span></span>
           </label>
         )}
       </div>

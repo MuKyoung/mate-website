@@ -324,7 +324,7 @@ type Row = { id: string; project: string };
 const projectInput =
   'w-full min-w-0 rounded-tm-sm border border-transparent bg-transparent px-2.5 py-2 text-[15px] font-extrabold text-tm-deep ' +
   'transition-[border-color,background-color,box-shadow] duration-150 placeholder:font-semibold placeholder:text-tm-sub ' +
-  'hover:bg-tm-bg focus:border-tm-blue focus:bg-tm-card focus:shadow-[0_0_0_3px_rgba(38,68,203,0.2)] max-[760px]:text-[16px]';
+  'hover:bg-tm-bg focus:border-tm-blue focus:bg-tm-card focus:shadow-[0_0_0_3px_rgba(38,68,203,0.2)] max-[760px]:text-[16px] [@media(pointer:coarse)]:text-[16px]';
 
 const rowBtn =
   'grid h-7 w-7 flex-none place-items-center rounded-md text-tm-sub transition-colors hover:bg-tm-tint hover:text-tm-blue ' +

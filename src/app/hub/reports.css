@@ -13,7 +13,8 @@
 .tm-rcell[data-variant='cell']:focus-within { border-color: rgb(var(--tm-blue)); background: rgb(var(--tm-card)); box-shadow: 0 0 0 3px rgb(var(--tm-blue) / 0.2); }
 
 .tm-rcell-pm { outline: none; font-size: 15px; line-height: 1.6; min-height: calc(1.6em * var(--tm-rcell-lines, 1)); overflow-wrap: anywhere; }
-@media (max-width: 760px) { .tm-rcell-pm { font-size: 16px; } }
+/* 16px 아래 입력 칸은 아이폰 · 아이패드 사파리가 누를 때 화면을 확대한다 - 좁은 화면과 손가락으로 쓰는 기기(가로로 든 휴대폰 · 태블릿) 모두 16px */
+@media (max-width: 760px), (pointer: coarse) { .tm-rcell-pm { font-size: 16px; } }
 .tm-rcell-pm p { margin: 0; }
 .tm-rcell-pm ul { margin: 0; padding-left: 1.25em; list-style: disc; }
 .tm-rcell-pm ul ul { list-style: circle; padding-left: 1.2em; }

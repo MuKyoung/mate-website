@@ -181,6 +181,10 @@ html[data-shell='app'] { --tm-fill-h: calc(100dvh - 68px); }
 @media (max-width: 900px) and (max-height: 500px) {
   html[data-shell='app'] { --tm-fill-h: calc(100dvh - 137px - env(safe-area-inset-bottom)); }
 }
+html[data-shell='app'] { --tm-page-pt: 20px; }
+@media (max-height: 500px) {
+  html[data-shell='app'] { --tm-page-pt: 14px; }
+}
 @media (max-width: 900px), (max-height: 500px) {
   /* 당겨서 새로고침이 걸리지 않게 스크롤을 이 안에 가둔다 - 고치던 글이 날아갈 수 있다 */
   html[data-shell='app'] .tm-page { overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; }
@@ -198,6 +202,49 @@ html[data-shell='app'] { --tm-fill-h: calc(100dvh - 68px); }
   /* 가로로 든 휴대폰은 한 화면이 200px 남짓이라, 본문을 그 높이에 가두면 위키 편집 막대 · 머리만 보이고 글을 누를 자리가 없다.
      본문은 제 높이대로 늘리고 쪽째 스크롤한다 */
   html[data-shell='app'] .tm-fill { height: auto; min-height: max(200px, var(--tm-fill-h)); }
+}
+
+/* 세로로 읽는 화면(보드 · 백로그 · 목록 · 캘린더 · 문서 · 메모 …)은 스크롤을 하나로 - 좁은 화면에서 본문 상자를 풀어 쪽째 넘긴다.
+   상자 안 스크롤과 쪽 스크롤이 겹치면 손가락이 어디를 잡았느냐에 따라 다른 것이 움직이고, 본문은 화면 절반만 쓴다.
+   가로세로로 함께 미는 판(타임라인 · 드라이브 · 조직도 · 위키 지도)만 한 화면 높이 상자(tm-fill)로 남긴다.
+   - tm-flow     상자를 푸는 자리(900px 이하)
+   - tm-flow-1   목록과 글이 나란한 화면용 - 한 칸만 보이는 767px 이하에서만 푼다
+   - tm-flow-body 안에서 스크롤하던 칸, tm-flow-clip 모서리를 자르는 카드(hidden 은 그 안의 sticky 를 가둔다)
+   - tm-flow-bar 넘겨도 위에 남는 막대. sticky 는 tm-page 의 위 여백 안쪽에서 멈추므로 그만큼 올린다 */
+@media (max-width: 900px), (max-height: 500px) {
+  html[data-shell='app'] .tm-flow { height: auto; min-height: max(200px, var(--tm-fill-h)); }
+  html[data-shell='app'] .tm-flow .tm-flow-body { flex: 1 0 auto; overflow: visible; }
+  html[data-shell='app'] .tm-flow .tm-flow-clip, html[data-shell='app'] .tm-flow.tm-flow-clip { overflow: clip; }
+  html[data-shell='app'] .tm-flow .tm-flow-bar { position: sticky; top: calc(-1 * var(--tm-page-pt)); z-index: 15; }
+}
+@media (max-width: 767px), (max-height: 500px) {
+  html[data-shell='app'] .tm-flow-1 { height: auto; min-height: max(200px, var(--tm-fill-h)); }
+  html[data-shell='app'] .tm-flow-1 .tm-flow-body { flex: 1 0 auto; overflow: visible; }
+  html[data-shell='app'] .tm-flow-1 .tm-flow-clip { overflow: clip; }
+  html[data-shell='app'] .tm-flow-1 .tm-flow-bar { position: sticky; top: calc(-1 * var(--tm-page-pt)); z-index: 15; background: rgb(var(--tm-card)); }
+}
+
+/* 서식 도구 막대(위키 · 블로그 · 회의록 · 업무 설명) - 쪽째 스크롤하면 위 여백 안쪽에서 멈춰 그 위로 글이 비친다. 여백만큼 올려 붙인다.
+   위키는 문서 막대(65px)가 먼저 붙어 있으므로 그 아래에 */
+@media (max-width: 900px), (max-height: 500px) {
+  html[data-shell='app'] .tm-page .tm-toolbar { top: calc(-1 * var(--tm-page-pt)); }
+  html[data-shell='app'] .tm-page .tm-flow-1 .tm-toolbar { top: 0; }
+}
+@media (max-width: 767px) {
+  html[data-shell='app'] .tm-page .tm-flow-1 .tm-toolbar { top: calc(64px - var(--tm-page-pt)); z-index: 14; }
+}
+@media (max-height: 500px) {
+  /* 가로로 든 휴대폰은 막대를 붙여 두면 글이 두세 줄만 보인다 */
+  html[data-shell='app'] .tm-flow .tm-flow-bar, html[data-shell='app'] .tm-flow-1 .tm-flow-bar { position: static; }
+  html[data-shell='app'] .tm-page .tm-flow-1 .tm-toolbar { top: calc(-1 * var(--tm-page-pt)); }
+}
+
+/* 아이폰 · 아이패드 사파리의 날짜 · 시각 칸 - 기본 모양이 남아 있으면 칸 폭(w-full)을 넘겨 삐져나오고 값이 가운데로 간다.
+   -webkit-touch-callout 은 iOS 에만 있어 다른 브라우저에는 걸리지 않는다 */
+@supports (-webkit-touch-callout: none) {
+  html[data-shell='app'] input[type='date'],
+  html[data-shell='app'] input[type='time'] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; }
+  html[data-shell='app'] input::-webkit-date-and-time-value { text-align: left; }
 }
 
 /* ── Grid - 12칼럼 레이아웃 유틸 ─────────────────────── */

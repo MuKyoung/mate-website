@@ -13,7 +13,7 @@ import {
 } from './driveFeed';
 import { BigPreview, RecentPanel, SheetPanel, freshChip } from './DriveLists';
 import {
-  IconClose, IconPlus, IconSearch, PageHead, tmBtnDanger, tmFieldBase, tmGhostBtn, tmIconBtn, tmIconBtnSm, useConfirm, useMediaQuery,
+  BottomSheet, IconClose, IconPlus, IconSearch, PageHead, tmBtnDanger, tmFieldBase, tmGhostBtn, tmIconBtn, tmIconBtnSm, tmSwipeRow, useConfirm, useMediaQuery,
 } from './ui';
 
 /*
@@ -804,12 +804,6 @@ function DriveMap({ tree, me, admin, refreshUrl, onChanged }: {
   const [selectedId, setSelectedId] = useState(tree.root.item.id);
   /** 좁은 화면의 아래 칸이 올라와 있나 */
   const [sheet, setSheet] = useState(false);
-  const sheetUp = !wide && sheet;
-  /* 아래 칸이 올라와 있으면 그 높이만큼 판 아래에 여백을 둔다 - 트리 아래쪽 노드도 칸 위로 올릴 수 있게 */
-  const [viewH, setViewH] = useState(0);
-  /** 아래 칸 높이(트리 칸에 대한 몫) - 휴대폰은 칸 머리가 자리를 많이 써서 더 높게 */
-  const sheetFrac = narrow ? 0.78 : 0.58;
-  const spare = sheetUp ? Math.round(viewH * sheetFrac) : 0;
 
   const savePrefs = useCallback((patch: Partial<Prefs>) => {
     setPrefs((p) => {
@@ -830,7 +824,6 @@ function DriveMap({ tree, me, admin, refreshUrl, onChanged }: {
   const layout = useMemo(() => layoutOf(tree.root, open, files, pin, d), [tree, open, files, pin, d]);
 
   /* ── 스크롤 · 크기 ── */
-  const cardRef = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
@@ -866,11 +859,10 @@ function DriveMap({ tree, me, admin, refreshUrl, onChanged }: {
       return;
     }
     const left = a.key === tree.root.item.id ? 0 : Math.max(0, (p.x + d.nodeW / 2) * zoom - el.clientWidth / 2);
-    // 아래 칸이 올라와 있으면 그 위에 남은 자리의 가운데로
-    const top = Math.max(0, (p.y + d.nodeH / 2) * zoom - el.clientHeight * (sheetUp ? (1 - sheetFrac) / 2 : 0.5));
+    const top = Math.max(0, (p.y + d.nodeH / 2) * zoom - el.clientHeight * 0.5);
     el.scrollTo({ left, top, behavior: a.focus && !reduced ? 'smooth' : 'auto' });
     if (a.focus) el.querySelector<HTMLElement>(`[data-key="${CSS.escape(a.key)}"] button`)?.focus({ preventScroll: true });
-  }, [layout, zoom, d, reduced, tree, afterTick, sheetUp, sheetFrac]);
+  }, [layout, zoom, d, reduced, tree, afterTick]);
 
   const zoomTo = useCallback((z: number, at?: { x: number; y: number }) => {
     const el = scroller.current;
@@ -884,14 +876,6 @@ function DriveMap({ tree, me, admin, refreshUrl, onChanged }: {
     setAfterTick((t) => t + 1);
     savePrefs({ zoom: next });
   }, [savePrefs]);
-
-  useEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setViewH(el.clientHeight));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
 
   /* Ctrl(⌘)+휠 - 크기. 그냥 휠은 스크롤 */
   useEffect(() => {
@@ -968,19 +952,10 @@ function DriveMap({ tree, me, admin, refreshUrl, onChanged }: {
     setFeedFrom(null);
     if (!wide) openSheet(n);
   };
-  /**
-   * 좁은 화면 - 아래 칸을 올리고, 누른 노드는 칸에 가리지 않게 위쪽으로 옮긴다.
-   * 휴대폰은 쪽 머리째 스크롤하는 화면이라(globals.css 의 tm-page) 카드를 화면 위로 올려 칸이 잘리지 않게 한다
-   */
+  /** 좁은 화면 - 아래 칸을 올린다. 닫으면 누른 노드가 판 가운데에 있다 */
   const openSheet = (n: DriveNode) => {
     setSheet(true);
     request({ kind: 'center', key: n.item.id, focus: false });
-    const card = cardRef.current;
-    const page = card?.closest<HTMLElement>('.tm-page');
-    if (card && page && page.scrollHeight > page.clientHeight + 1) {
-      const gap = card.getBoundingClientRect().top - page.getBoundingClientRect().top;
-      if (gap > 8) page.scrollBy({ top: gap, behavior: reduced ? 'auto' : 'smooth' });
-    }
   };
   const openInDrive = (n: DriveNode) => {
     window.open(driveUrl(n.item), '_blank', 'noopener,noreferrer');
@@ -1241,7 +1216,7 @@ function DriveMap({ tree, me, admin, refreshUrl, onChanged }: {
   );
 
   return (
-    <div ref={cardRef} className="tm-fill flex min-h-0 flex-1 flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm">
+    <div className="tm-fill flex min-h-0 flex-1 flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm">
       {/* ── 막대: 찾기 · 단계 · 파일 · 크기 ── */}
       <div className="flex flex-none flex-wrap items-center gap-2 border-b border-tm-line px-4 py-3 max-[720px]:px-3">
         <div ref={searchBox} className="relative min-w-0 flex-[1_1_220px] max-w-[340px] max-[720px]:max-w-none">
@@ -1303,7 +1278,8 @@ function DriveMap({ tree, me, admin, refreshUrl, onChanged }: {
           )}
         </div>
 
-        <div role="group" aria-label="펼칠 단계" className="flex flex-wrap items-center gap-1">
+        <div className={tmSwipeRow}>
+        <div role="group" aria-label="펼칠 단계" className="flex flex-wrap items-center gap-1 max-[720px]:flex-nowrap">
           {LEVELS.map((l) => (
             <button key={l.id} type="button" aria-pressed={level === l.id} title={l.hint} onClick={() => applyLevel(l.id)} className={seg}>
               {l.label}
@@ -1367,6 +1343,7 @@ function DriveMap({ tree, me, admin, refreshUrl, onChanged }: {
             <IconTarget />
           </button>
         </div>
+        </div>
       </div>
 
       {/* ── 트리 + 옆 칸(넓으면 오른쪽, 좁으면 아래에서 올라온다) ── */}
@@ -1380,7 +1357,7 @@ function DriveMap({ tree, me, admin, refreshUrl, onChanged }: {
         className={`relative min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain bg-tm-bg outline-none
                     focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-tm-blue ${dragging ? 'cursor-grabbing select-none' : 'cursor-grab'}`}
       >
-        <div className="relative" style={{ width: layout.width * zoom, height: layout.height * zoom + spare }}>
+        <div className="relative" style={{ width: layout.width * zoom, height: layout.height * zoom }}>
           <div className="absolute left-0 top-0 origin-top-left" style={{ width: layout.width, height: layout.height, transform: `scale(${zoom})` }}>
             <svg className="pointer-events-none absolute left-0 top-0" width={layout.width} height={layout.height} aria-hidden>
               <g fill="none" stroke="#7f8b9e" strokeOpacity={0.55} strokeWidth={1.5}>
@@ -1473,11 +1450,9 @@ function DriveMap({ tree, me, admin, refreshUrl, onChanged }: {
           {panelBody()}
         </aside>
       ) : sheet && (
-        <aside aria-label="미리보기" onKeyDown={(e) => { if (e.key === 'Escape') setSheet(false); }}
-          className="absolute inset-x-0 bottom-0 z-20 flex h-[58%] flex-col overflow-hidden rounded-t-[18px] border-t border-tm-line bg-tm-card
-                     shadow-tm-pop animate-tm-rise max-[720px]:h-[78%]">
+        <BottomSheet label="미리보기" onClose={() => { setSheet(false); setCheckList(false); setFeed(null); }}>
           {panelBody(() => { setSheet(false); setCheckList(false); setFeed(null); })}
-        </aside>
+        </BottomSheet>
       )}
       </div>
       {trashNode}

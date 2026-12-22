@@ -30,7 +30,20 @@ function readPref(): TmTheme {
 
 function apply(pref: TmTheme) {
   const dark = pref === 'dark' || (pref === 'system' && window.matchMedia(DARK_MQ).matches);
-  document.documentElement.setAttribute('data-tm-theme', dark ? 'dark' : 'light');
+  const root = document.documentElement;
+  root.setAttribute('data-tm-theme', dark ? 'dark' : 'light');
+  // 휴대폰 브라우저의 주소창 · 상태 줄 색 - 위쪽 띠(카드 색)와 이어지게. 그대로 두면 다크 모드에서도 흰 띠가 남는다
+  const card = getComputedStyle(root).getPropertyValue('--tm-card').trim();
+  if (card) setBarColor(`rgb(${card.split(/\s+/).join(', ')})`);
+}
+
+/** 처음 색 - 허브를 나갈 때 되돌린다 */
+let siteBar: string | null = null;
+function setBarColor(color: string) {
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (!meta) return;
+  siteBar ??= meta.content;
+  meta.content = color;
 }
 
 export function setTmTheme(pref: TmTheme) {
@@ -72,6 +85,7 @@ export default function ShellScope() {
       window.removeEventListener('storage', onStorage);
       root.removeAttribute('data-shell');
       root.removeAttribute('data-tm-theme');
+      if (siteBar) setBarColor(siteBar);
     };
   }, []);
   return null;

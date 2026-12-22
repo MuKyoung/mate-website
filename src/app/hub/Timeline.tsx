@@ -6,7 +6,7 @@ import { useMembers } from './members';
 import { useDomains } from './domainStore';
 import { usePainter } from './colorStore';
 import {
-  Avatar, ColorByPicker, IconArrow, IconChevron, LevelIcon, PAINT, PriorityDot, tmCount, tmGhostBtn, tmIconBtn, tmSelect, tmTab, useMediaQuery,
+  Avatar, ColorByPicker, IconArrow, IconChevron, LevelIcon, PAINT, PriorityDot, tmCount, tmGhostBtn, tmIconBtn, tmSelect, tmSwipe, tmTab, useMediaQuery,
 } from './ui';
 
 const DAY = 86400000;
@@ -234,7 +234,7 @@ export default function Timeline({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* 보기 설정 */}
-      <div className="mb-3.5 flex flex-none flex-wrap items-center gap-2.5">
+      <div className={`mb-3.5 flex flex-none flex-wrap items-center gap-2.5 max-[720px]:mb-2.5 ${tmSwipe}`}>
         <label className="sr-only" htmlFor="tl-group">묶는 기준</label>
         <select id="tl-group" value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)}
           className={tmSelect}>

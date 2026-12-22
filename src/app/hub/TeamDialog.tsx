@@ -216,8 +216,9 @@ export function TeamDialog({
               return (
                 <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-tm-sm bg-tm-bg px-3.5 py-3">
                   <Avatar id={m.id} size={34} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-bold text-tm-ink">
+                  {/* 휴대폰: 이름이 첫 줄을 쓰고 단추는 아래 줄로 - 한 줄에 다 넣으면 이름이 한 글자만 남는다 */}
+                  <div className="min-w-0 flex-1 max-[640px]:basis-[48%]">
+                    <p className="truncate text-[15px] font-bold text-tm-ink max-[640px]:whitespace-normal">
                       {m.name}
                       {m.id === me.id && <span className="ml-1.5 text-[13px] font-semibold text-tm-sub">나</span>}
                       {m.isAdmin && <span className="ml-1.5 text-[13px] font-semibold text-tm-blue">관리자</span>}

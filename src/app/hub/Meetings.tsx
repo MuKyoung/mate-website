@@ -369,7 +369,7 @@ export default function Meetings({ me, admin, docs, tasks, onOpenDoc, onTaskOpen
           </div>
         )
       ) : (
-        <div className="tm-fill flex min-h-0 flex-1 gap-5">
+        <div className="tm-fill tm-flow-1 flex min-h-0 flex-1 gap-5">
 
           {/* 회의록 목록 */}
           <aside className={`${listing ? 'flex' : 'hidden'} min-h-0 w-full flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm
@@ -398,7 +398,7 @@ export default function Meetings({ me, admin, docs, tasks, onOpenDoc, onTaskOpen
               </div>
             </div>
 
-            <nav aria-label="회의록 목록" className="min-h-0 flex-1 overflow-y-auto p-2">
+            <nav aria-label="회의록 목록" className="tm-flow-body min-h-0 flex-1 overflow-y-auto p-2">
               {shown.length === 0 ? (
                 <p className="px-2 py-8 text-center text-[14px] text-tm-sub">찾는 회의록이 없습니다.</p>
               ) : groups.map((g) => (
@@ -447,14 +447,14 @@ export default function Meetings({ me, admin, docs, tasks, onOpenDoc, onTaskOpen
 
           {/* 고른 회의록 */}
           {active && (
-            <article className={`${listing ? 'hidden' : 'flex'} min-w-0 flex-1 flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm md:flex`}>
-              <div className="flex flex-none flex-wrap items-center gap-2 border-b border-tm-line px-7 py-3 max-[720px]:px-4">
+            <article className={`${listing ? 'hidden' : 'flex'} tm-flow-clip min-w-0 flex-1 flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm md:flex`}>
+              <div className="tm-flow-bar flex flex-none flex-wrap items-center gap-2 border-b border-tm-line px-7 py-3 max-[720px]:px-4 max-[360px]:gap-1.5 max-[360px]:px-3">
                 <button type="button" onClick={() => setListing(true)} className={`${tmGhostBtn} md:hidden`}>
                   <IconArrow dir="left" />
                   목록
                 </button>
                 <div className="ml-auto flex flex-wrap gap-1.5">
-                  <button type="button" onClick={() => void copyLink(active)} className={tmGhostBtn}><IconLink />링크 복사</button>
+                  <button type="button" onClick={() => void copyLink(active)} aria-label="링크 복사" className={tmGhostBtn}><IconLink /><span className="max-[480px]:hidden">링크 복사</span></button>
                   <button type="button" onClick={() => setRoute({ kind: 'edit', snap: active })} className={tmGhostBtn}>수정</button>
                   {canRemove(active) && (
                     <button type="button" onClick={() => void removeMeeting(active)} className={tmGhostDanger}>삭제</button>
@@ -463,7 +463,7 @@ export default function Meetings({ me, admin, docs, tasks, onOpenDoc, onTaskOpen
               </div>
 
               {/* 회의록을 바꾸면 칸을 새로 세운다 - 스크롤이 앞 회의록에서 넘어오지 않게 */}
-              <div key={active.id} className="min-h-0 flex-1 overflow-y-auto px-9 pb-10 pt-7 max-[900px]:px-6 max-[720px]:px-4 max-[720px]:pb-6 max-[720px]:pt-5">
+              <div key={active.id} className="tm-flow-body min-h-0 flex-1 overflow-y-auto px-9 pb-10 pt-7 max-[900px]:px-6 max-[720px]:px-4 max-[720px]:pb-6 max-[720px]:pt-5">
                 <div className="mx-auto max-w-[860px]">
                   <p className="text-[14.5px] font-bold tabular-nums text-tm-blue">
                     {dayLabel(active.date)}{active.time ? ` ${timeLabel(active.time)}` : ''}
@@ -671,10 +671,10 @@ function Editor({ me, snap, store, refs, members, nameOf, confirm, onNotice, onD
       <div className="mx-auto flex max-w-[900px] flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2.5">
           <h1 className="mr-auto text-[22px] font-extrabold text-tm-deep">{snap ? '회의록 수정' : '새 회의록'}</h1>
-          <span className="text-[13px] tabular-nums text-tm-sub" aria-live="polite">
+          <span className="text-[13px] tabular-nums text-tm-sub max-[720px]:order-1 max-[720px]:flex-[1_1_55%]" aria-live="polite">
             {savedAt ? `임시 저장 ${stampLabel(savedAt).split(' ').pop()}` : '쓰는 대로 이 브라우저에 임시 저장됩니다'}
           </span>
-          {savedAt && <button type="button" onClick={() => void discard()} className={`${tmGhostDanger} h-[38px]`}>임시 저장 지우기</button>}
+          {savedAt && <button type="button" onClick={() => void discard()} className={`${tmGhostDanger} h-[38px] max-[720px]:order-1`}>임시 저장 지우기</button>}
           <button type="button" onClick={() => void cancel()} className={`${tmGhostBtn} h-[38px]`}>취소</button>
           <button type="button" onClick={() => void save()} className={`${tmBtnPrimary} h-[38px] px-5 text-[14px]`}>저장</button>
         </div>

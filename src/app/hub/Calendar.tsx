@@ -156,9 +156,9 @@ export default function Calendar({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="tm-flow-body flex min-h-0 flex-1 flex-col">
       {/* 달 넘기기 */}
-      <div className="mb-3.5 flex flex-none flex-wrap items-center gap-2.5">
+      <div className="mb-3.5 flex flex-none flex-wrap items-center gap-2.5 max-[720px]:gap-2">
         <button type="button" onClick={() => move(-1)} className={tmIconBtn} aria-label="이전 달">
           <IconArrow dir="left" />
         </button>
@@ -176,7 +176,7 @@ export default function Calendar({
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-auto">
+      <div className="tm-flow-body flex min-h-0 flex-1 flex-col overflow-auto">
         <div className="flex flex-[1_0_auto] flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm max-[640px]:flex-none">
           {/* 요일 머리 */}
           <div className="grid grid-cols-7 border-b border-tm-line bg-tm-bg">
@@ -363,7 +363,7 @@ export default function Calendar({
                         className="flex w-full items-center gap-3 py-3 pl-4 pr-3 text-left transition-colors duration-150 hover:bg-tm-tint">
                         <span className="min-w-0 flex-1">
                           <span className="block text-[12.5px] font-bold tabular-nums text-tm-sub">
-                            {t.key}{multi ? ` · ${t.start?.slice(5)}~${t.due?.slice(5)}` : ''}{t.due && t.dueTime ? ` · ${t.dueTime}` : ''}
+                            {t.key}{multi && <> · <span className="whitespace-nowrap">{t.start?.slice(5)}~{t.due?.slice(5)}</span></>}{t.due && t.dueTime ? ` · ${t.dueTime}` : ''}
                           </span>
                           <span className={`block text-[15px] leading-[1.45] ${
                             done ? 'font-semibold text-tm-sub line-through' : overdue ? 'font-bold text-tm-red-deep' : 'font-semibold text-tm-ink'}`}>

@@ -17,8 +17,8 @@ import type { Member, Task } from './types';
 import type { CanvasApi } from './wikiGraph';
 import type { MindDetails } from './OrgMind';
 import {
-  Avatar, IconClose, IconNav, IconPlus, IconSearch, Modal, PageHead,
-  tmBtn, tmBtnPrimary, tmFieldBase, tmGhostBtn, tmIconBtn, tmIconBtnSm, tmInput, tmLabel, tmSelect, tmTextarea, useMediaQuery,
+  Avatar, BottomSheet, IconClose, IconNav, IconPlus, IconSearch, Modal, PageHead,
+  tmBtn, tmBtnPrimary, tmFieldBase, tmGhostBtn, tmIconBtn, tmIconBtnSm, tmInput, tmLabel, tmSelect, tmSwipeRow, tmTextarea, useMediaQuery,
 } from './ui';
 
 /*
@@ -431,7 +431,7 @@ function PersonPanel({ n, p }: { n: OrgNode; p: PanelProps }) {
           <h3 className={sectionHead}>
             <span>담당 구글 폴더</span>
             {editable && (
-              <button type="button" onClick={() => p.onEdit(m.id)} className="text-[12.5px] font-bold text-tm-blue hover:underline">폴더 연결</button>
+              <button type="button" onClick={() => p.onEdit(m.id)} className="-my-1 rounded-md px-2 py-1 text-[12.5px] font-bold text-tm-blue hover:underline [@media(pointer:coarse)]:-my-3 [@media(pointer:coarse)]:min-h-11">폴더 연결</button>
             )}
           </h3>
           {e.folders.length > 0 ? (
@@ -970,7 +970,6 @@ function OrgMap({ tree, me, view, prefs, savePrefs, dtree, openTasks, missing, c
 
   /* ── 크기 · 스크롤 (드라이브 트리와 같다) ── */
   const scroller = useRef<HTMLDivElement>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(prefs.zoom ?? 1);
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
@@ -1011,9 +1010,9 @@ function OrgMap({ tree, me, view, prefs, savePrefs, dtree, openTasks, missing, c
     const box = layout.byKey.get(b.key);
     if (!box) return;
     const left = Math.max(0, (box.x + box.w / 2) * zoom - el.clientWidth / 2);
-    const top = b.key === 'root' ? 0 : Math.max(0, (box.y + box.h / 2) * zoom - el.clientHeight * (sheet && !wide ? 0.2 : 0.4));
+    const top = b.key === 'root' ? 0 : Math.max(0, (box.y + box.h / 2) * zoom - el.clientHeight * 0.4);
     el.scrollTo({ left, top, behavior: b.smooth && !reduced ? 'smooth' : 'auto' });
-  }, [layout, zoom, tick, fitZoom, reduced, sheet, wide, shape]);
+  }, [layout, zoom, tick, fitZoom, reduced, shape]);
 
   const zoomTo = useCallback((z: number, at?: { x: number; y: number }) => {
     const el = scroller.current;
@@ -1079,13 +1078,6 @@ function OrgMap({ tree, me, view, prefs, savePrefs, dtree, openTasks, missing, c
     setSelected(key);
     if (!wide) {
       setSheet(true);
-      // 휴대폰은 쪽 머리째 스크롤한다 - 칸이 잘리지 않게 카드를 화면 위로
-      const card = cardRef.current;
-      const page = card?.closest<HTMLElement>('.tm-page');
-      if (card && page && page.scrollHeight > page.clientHeight + 1) {
-        const gap = card.getBoundingClientRect().top - page.getBoundingClientRect().top;
-        if (gap > 8) page.scrollBy({ top: gap, behavior: reduced ? 'auto' : 'smooth' });
-      }
     }
     if (center || !wide) {
       // 접힌 곳 안에 있으면 위를 편다
@@ -1138,7 +1130,7 @@ function OrgMap({ tree, me, view, prefs, savePrefs, dtree, openTasks, missing, c
   const brokenNames = tree.broken.map((id) => tree.byKey.get(id)?.label).filter(Boolean);
 
   return (
-    <div ref={cardRef} className="tm-fill flex min-h-0 flex-1 flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm">
+    <div className="tm-fill flex min-h-0 flex-1 flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm">
       {/* ── 막대: 찾기 · 도구 · 보기 · 크기 ── */}
       <div className="flex flex-none flex-wrap items-center gap-2 border-b border-tm-line px-4 py-3 max-[720px]:px-3">
         <div className="relative min-w-0 max-w-[300px] flex-[1_1_200px] max-[720px]:max-w-none">
@@ -1155,8 +1147,9 @@ function OrgMap({ tree, me, view, prefs, savePrefs, dtree, openTasks, missing, c
             </button>
           )}
         </div>
+        <div className={tmSwipeRow}>
         <select value={tool} onChange={(e) => setTool(e.target.value)} aria-label="도구로 짚기"
-          className={`${tmFieldBase} h-[38px] max-w-[220px] cursor-pointer pl-3 pr-2 text-[14.5px] font-semibold [@media(pointer:coarse)]:h-11`}>
+          className={`${tmFieldBase} h-[38px] max-w-[220px] cursor-pointer pl-3 pr-2 text-[14.5px] font-semibold [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:text-[16px]`}>
           <option value="">모든 도구</option>
           {STUDIO_GROUPS.map((g) => (
             <optgroup key={g.id} label={g.label}>
@@ -1215,6 +1208,7 @@ function OrgMap({ tree, me, view, prefs, savePrefs, dtree, openTasks, missing, c
             <IconFit />
           </button>
         </div>
+        </div>
       </div>
 
       {/* ── 판 + 옆 칸 ── */}
@@ -1228,7 +1222,7 @@ function OrgMap({ tree, me, view, prefs, savePrefs, dtree, openTasks, missing, c
         <div ref={scroller} role="region" aria-label="조직도" tabIndex={0} onPointerDown={onPointerDown}
           className={`relative min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain bg-tm-bg outline-none
                       focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-tm-blue ${dragging ? 'cursor-grabbing select-none' : 'cursor-grab'}`}>
-          <div className="relative" style={{ width: layout.width * zoom, height: layout.height * zoom + (sheet && !wide ? 360 : 0) }}>
+          <div className="relative" style={{ width: layout.width * zoom, height: layout.height * zoom }}>
             <div className="absolute left-0 top-0 origin-top-left" style={{ width: layout.width, height: layout.height, transform: `scale(${zoom})` }}>
               <svg className="pointer-events-none absolute left-0 top-0" width={layout.width} height={layout.height} aria-hidden>
                 <g fill="none" stroke="#7f8b9e" strokeOpacity={0.6} strokeWidth={1.5}>
@@ -1250,11 +1244,9 @@ function OrgMap({ tree, me, view, prefs, savePrefs, dtree, openTasks, missing, c
             {panel()}
           </aside>
         ) : sheet && (
-          <aside aria-label="자세히" onKeyDown={(e) => { if (e.key === 'Escape') setSheet(false); }}
-            className="absolute inset-x-0 bottom-0 z-20 flex h-[62%] flex-col overflow-hidden rounded-t-[18px] border-t border-tm-line bg-tm-card
-                       shadow-tm-pop animate-tm-rise max-[720px]:h-[80%]">
+          <BottomSheet label="자세히" onClose={() => setSheet(false)}>
             {panel(() => setSheet(false))}
-          </aside>
+          </BottomSheet>
         )}
       </div>
 

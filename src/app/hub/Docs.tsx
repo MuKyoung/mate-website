@@ -55,6 +55,11 @@ type HomeTry = 'idle' | 'pending' | 'ok' | 'failed';
 /** 위 문서 - 맨 위 문서(팀 위키 자체) 바로 아래는 null(카테고리)로 센다 */
 const parentKey = (d: Doc) => (d.parentId && !isWikiHome(d.parentId) ? d.parentId : null);
 
+/** 본문 칸이 풀려(globals.css 의 tm-flow-1) 쪽째 스크롤하는 휴대폰이면 그 쪽, 아니면 null(본문 칸이 스스로 스크롤) */
+function pageOf(box: HTMLElement | null): HTMLElement | null {
+  return box && getComputedStyle(box).overflowY === 'visible' ? box.closest<HTMLElement>('.tm-page') : null;
+}
+
 /** 편집을 시작한 뒤 지난 시간 - '방금 시작' · '12분째' · '2시간째'. 모르면 빈 글 */
 function editFor(since: number | undefined, now: number): string {
   if (since === undefined) return '';
@@ -509,7 +514,14 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
     setHeadings([]);
     setHere(null);
     setIconOpen(false);
-    scrollRef.current?.scrollTo({ top: 0 });
+    const box = scrollRef.current;
+    const page = pageOf(box);
+    if (!page) box?.scrollTo({ top: 0 });
+    else if (box) {
+      // 쪽째 스크롤하는 휴대폰 - 앞 문서를 아래까지 읽었으면 새 문서의 머리로 올린다
+      const up = box.getBoundingClientRect().top - page.getBoundingClientRect().top - 65;
+      if (up < 0) page.scrollTop += up;
+    }
   }, [activeId]);
 
   /* 제목 링크(#제목)로 들어왔으면 그 제목으로 - 문서 스크롤 칸 안에서만 움직인다 */
@@ -547,7 +559,7 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
       raf = requestAnimationFrame(() => {
         const ed = editorRef.current;
         if (!ed || ed.isDestroyed) return;
-        const top = box.getBoundingClientRect().top + 96;
+        const top = (pageOf(box) ?? box).getBoundingClientRect().top + 96;
         let cur: number | null = null;
         for (const h of headings) {
           const el = ed.view.nodeDOM(h.pos) as HTMLElement | null;
@@ -557,9 +569,10 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
       });
     };
     onScroll();
-    box.addEventListener('scroll', onScroll, { passive: true });
+    const roll = pageOf(box) ?? box;
+    roll.addEventListener('scroll', onScroll, { passive: true });
     return () => {
-      box.removeEventListener('scroll', onScroll);
+      roll.removeEventListener('scroll', onScroll);
       cancelAnimationFrame(raf);
     };
   }, [headings]);
@@ -1368,7 +1381,7 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
       )}
 
       {/* tm-fill - 휴대폰에서는 쪽 머리를 넘기면 화면 한 장 높이를 다 쓴다(globals.css) */}
-      <div className="tm-fill flex min-h-0 flex-1 gap-5">
+      <div className={`tm-fill ${view === 'map' ? '' : 'tm-flow-1'} flex min-h-0 flex-1 gap-5`}>
         {view === 'map' ? (
           /* ── 마인드맵 - 문서를 누르면 문서 화면으로 돌아와 그 문서를 연다 ── */
           <WikiMap docs={live} tasks={tasks} me={me} activeId={activeId} canCreate={store.ready && !store.loadError}
@@ -1422,19 +1435,20 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
             </button>
           </div>
         ) : (
-          <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm">
-            {/* 문서 막대 - 경로 · 함께 보는 사람 · 동작 */}
-            <div className="flex flex-none flex-wrap items-center gap-2 border-b border-tm-line px-5 py-2.5 max-[720px]:px-3">
+          <div className="tm-flow-clip flex min-w-0 flex-1 flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm">
+            {/* 문서 막대 - 경로 · 함께 보는 사람 · 동작. 휴대폰은 한 줄(65px)로 두고 위에 붙는다(globals.css 의 서식 도구 자리와 맞춘 높이) */}
+            <div className="tm-flow-bar flex flex-none flex-wrap items-center gap-2 border-b border-tm-line px-5 py-2.5 max-[720px]:px-3 max-md:h-[65px] max-md:flex-nowrap">
               {/* 휴대폰 - 문서 목록 서랍(찾기 · 즐겨찾기 · 트리 · 휴지통)을 연다 */}
-              <div className="min-w-0 flex-1 basis-full md:hidden">
+              <div className="min-w-0 flex-1 md:hidden">
                 <button ref={drawerBtn} type="button" onClick={() => setDrawer(true)} aria-haspopup="dialog" aria-expanded={drawer}
                   aria-label={`문서 목록 열기 - 지금 문서 ${titleOf(doc)}`}
                   className={`${tmFieldBase} flex h-11 w-full items-center gap-2 px-3 text-left text-[15px] font-semibold`}>
                   <span className="text-tm-sub"><DocIcon icon={doc.icon} size={18} /></span>
                   <span className="min-w-0 flex-1 truncate">{titleOf(doc)}{hidden.has(doc.id) ? ' (휴지통)' : ''}</span>
-                  <span className="flex-none text-[13px] font-bold text-tm-blue">목록</span>
+                  <span className="flex-none text-[13px] font-bold text-tm-blue max-[430px]:sr-only">목록</span>
                 </button>
               </div>
+              {/* 휴대폰(560 이하)에서는 공유 · 즐겨찾기가 ⋯ 메뉴에만 있다 */}
               {/* PC - 문서 트리 접기 · 펼치기(접으면 본문이 넓어진다) */}
               <button type="button" onClick={() => setTreeOpen(!treeOpen)} aria-controls="doc-tree-panel" aria-expanded={treeOpen}
                 title={treeOpen ? '문서 트리 접기' : '문서 트리 펼치기'} aria-label={treeOpen ? '문서 트리 접기' : '문서 트리 펼치기'}
@@ -1456,7 +1470,7 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
 
               <div className="flex flex-none items-center gap-1.5 max-md:ml-auto">
                 {here2.length > 0 && (
-                  <span className="mr-1 flex items-center -space-x-1.5" aria-label={`함께 보는 사람 ${here2.length}명`}>
+                  <span className="mr-1 flex items-center -space-x-1.5 max-[560px]:hidden" aria-label={`함께 보는 사람 ${here2.length}명`}>
                     {here2.slice(0, 4).map((p) => (
                       <span key={p.member} title={`${nameOf(p.member)} · ${p.editing ? '편집 중' : '보는 중'}`}
                         className={`rounded-full ring-2 ${p.editing ? 'ring-tm-warn' : 'ring-tm-card'}`}>
@@ -1476,7 +1490,7 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
                 {isRemote && (
                   <button type="button" onClick={openShare} aria-haspopup="dialog"
                     title={docShared ? '링크로 공유 중 · 눌러서 링크 보기 · 끊기' : '링크로 공유 · 로그인 없이 이 문서만 읽게 하기'}
-                    className={`inline-flex h-[38px] items-center gap-1.5 rounded-tm-sm border px-2.5 text-[13.5px] font-bold transition-colors [@media(pointer:coarse)]:h-11 ${
+                    className={`inline-flex h-[38px] items-center gap-1.5 rounded-tm-sm border px-2.5 text-[13.5px] font-bold transition-colors max-[560px]:hidden [@media(pointer:coarse)]:h-11 ${
                       docShared ? 'border-tm-ok bg-tm-ok-tint text-tm-ok-deep hover:bg-tm-card' : 'border-tm-edge bg-tm-card text-tm-ink hover:border-tm-blue hover:bg-tm-tint'}`}>
                     <LinkGlyph />
                     <span className="max-[720px]:sr-only">{docShared ? '공유 중' : '공유'}</span>
@@ -1493,7 +1507,7 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
                   </button>
                 )}
                 {canEdit && (
-                  <button type="button" className={tmIconBtn} aria-pressed={starred.includes(doc.id)}
+                  <button type="button" className={`${tmIconBtn} max-[560px]:hidden`} aria-pressed={starred.includes(doc.id)}
                     title={starred.includes(doc.id) ? '즐겨찾기에서 빼기' : '즐겨찾기에 넣기'}
                     aria-label={starred.includes(doc.id) ? '즐겨찾기에서 빼기' : '즐겨찾기에 넣기'}
                     onClick={() => toggleStar(doc.id)}>
@@ -1503,7 +1517,7 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
                 {canEdit && (
                   <button type="button" onClick={() => setEditingId(editing ? null : doc.id)} data-on={editing ? '' : undefined}
                     className={tmEditBtn} title="편집 (E)">
-                    {editing ? '편집 끝내기' : '편집'}
+                    {editing ? <><span className="max-[560px]:sr-only">편집 끝내기</span><span aria-hidden className="hidden max-[560px]:inline">완료</span></> : '편집'}
                   </button>
                 )}
                 <DropMenu label="문서 메뉴" items={menu} className={tmIconBtn}>
@@ -1515,7 +1529,7 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
             </div>
 
             {/* 본문 + 목차 */}
-            <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+            <div ref={scrollRef} className="tm-flow-body min-h-0 flex-1 overflow-y-auto">
               {/* 본문은 760px 안팎에서 읽기 좋게 - 목차를 옆에 둘 만큼 넓을 때만 그 폭을 더한다. '넓게 보기'는 제한 없음 */}
               <div className={`mx-auto flex gap-8 px-7 pb-16 pt-6 max-[720px]:px-4 max-[720px]:pt-4 md:pl-[66px] ${
                 wide ? 'max-w-none' : sideToc && showToc ? 'max-w-[1080px]' : 'max-w-[860px]'}`}>

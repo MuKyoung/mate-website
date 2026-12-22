@@ -152,7 +152,7 @@ export default function Roadmap({
     );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="tm-flow-body flex min-h-0 flex-1 flex-col">
       {/* 보기 설정 */}
       <div className="mb-3.5 flex flex-none flex-wrap items-center gap-2.5">
         <label className="sr-only" htmlFor="rm-group">묶는 기준</label>
@@ -168,7 +168,7 @@ export default function Roadmap({
         )}
       </div>
 
-      <div className="relative min-h-0 flex-1 overflow-auto">
+      <div className="tm-flow-body relative min-h-0 flex-1 overflow-auto">
         {lanes.length === 0 ? (
           <div className="flex flex-col items-center gap-2 rounded-tm border border-tm-line bg-tm-card px-6 py-[72px] text-center shadow-tm">
             <p className="text-[20px] font-extrabold text-tm-deep">조건에 맞는 작업이 없습니다</p>

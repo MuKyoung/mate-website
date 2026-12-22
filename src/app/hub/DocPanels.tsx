@@ -11,7 +11,7 @@ import Markdown from './Markdown';
 import {
   Avatar, IconSearch, Modal,
   tmBtn, tmBtnPrimary, tmFieldBase, tmGhostBtn, tmGhostDanger, tmInput, tmLabel, tmSelect, tmTextarea, tmTextBtn,
-  useConfirm,
+  useConfirm, useMediaQuery,
 } from './ui';
 
 /*
@@ -878,6 +878,9 @@ export function Comments({ docId, comments, me, canWrite, onAdd, onUpdate, onTas
   // 지운 댓글은 답글이 남아 있을 때만 자리를 둔다
   const visible = roots.filter((r) => !r.removed || replies(r.id).some((x) => !x.removed));
   const open = visible.filter((r) => !r.resolved);
+  /* 손가락 기기에는 Ctrl 키가 없다 */
+  const coarse = useMediaQuery('(pointer: coarse)');
+  const hint = coarse ? '의견이나 질문을 남기세요.' : '의견이나 질문을 남기세요. Ctrl+Enter 로 남깁니다.';
   const resolved = visible.filter((r) => r.resolved);
   const count = comments.filter((c) => !c.removed).length;
 
@@ -887,7 +890,7 @@ export function Comments({ docId, comments, me, canWrite, onAdd, onUpdate, onTas
       <div>
         {canWrite && filter !== 'resolved' && (
           <Composer key={`${me}:${docId}`} me={me} draftKey={`${me}:${docId}:top`}
-            placeholder="의견이나 질문을 남기세요. Ctrl+Enter 로 남깁니다." onSubmit={(b, id) => onAdd(b, null, id)} />
+            placeholder={hint} onSubmit={(b, id) => onAdd(b, null, id)} />
         )}
         <ul className="mt-5 space-y-4">
           {shown.map((r) => (
@@ -910,7 +913,7 @@ export function Comments({ docId, comments, me, canWrite, onAdd, onUpdate, onTas
       </h3>
       {canWrite && (
         <Composer key={`${me}:${docId}`} me={me} draftKey={`${me}:${docId}:top`}
-          placeholder="의견이나 질문을 남기세요. Ctrl+Enter 로 남깁니다." onSubmit={(b, id) => onAdd(b, null, id)} />
+          placeholder={hint} onSubmit={(b, id) => onAdd(b, null, id)} />
       )}
       <ul className="mt-5 space-y-4">
         {open.map((r) => (

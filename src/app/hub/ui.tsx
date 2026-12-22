@@ -183,6 +183,16 @@ export const tmTextBtn =
   'inline-flex min-h-[38px] items-center px-1 text-[14px] font-bold text-tm-blue underline underline-offset-[3px] ' +
   'transition-colors duration-150 hover:text-tm-deep';
 
+/** 도구 줄 - 휴대폰에서 줄이 여러 겹 쌓이면 본문이 밀려난다. 한 줄로 두고 옆으로 민다(좌우 여백까지 흘려 잘린 것이 보이게) */
+export const tmSwipe =
+  'max-[720px]:no-scrollbar max-[720px]:relative max-[720px]:-mx-4 max-[720px]:flex-nowrap max-[720px]:overflow-x-auto max-[720px]:overscroll-x-contain max-[720px]:px-4 ' +
+  'max-[720px]:-my-1 max-[720px]:py-1 max-[720px]:[&>*]:flex-none';
+
+/** 카드 안의 도구 줄 - 넓은 화면에서는 없는 것처럼(contents), 휴대폰에서는 옆으로 미는 한 줄. 카드 안쪽 여백이 12px 인 곳에 쓴다 */
+export const tmSwipeRow =
+  'contents max-[720px]:no-scrollbar max-[720px]:relative max-[720px]:flex max-[720px]:-mx-3 max-[720px]:-my-1 max-[720px]:basis-[calc(100%+24px)] max-[720px]:items-center ' +
+  'max-[720px]:gap-2 max-[720px]:overflow-x-auto max-[720px]:overscroll-x-contain max-[720px]:px-3 max-[720px]:py-1 max-[720px]:[&>*]:flex-none';
+
 /** 숫자 알약 - 칸 머리의 개수 */
 export const tmCount =
   'inline-grid h-[22px] min-w-[26px] place-items-center rounded-full bg-tm-tint px-2 text-[12.5px] font-bold tabular-nums text-tm-deep';
@@ -706,16 +716,18 @@ export function PageHead({
        쓰는 쪽에서 order · basis-full 을 주어 다음 줄을 다 쓰게 한다 - 버튼 밑에 깔리지 않는다 */
     /* 저장 상태 알약은 제목 옆에 둔다(제 줄을 따로 쓰지 않는다). 낮은 화면(노트북 768 · 가로로 든 휴대폰)에서는
        쓰는 법 안내 줄을 접고 여백을 줄여 보기 자리를 넓힌다 */
-    <div className="mb-6 flex flex-none flex-wrap items-end justify-between gap-x-7 gap-y-4 max-[720px]:mb-4 max-[720px]:items-center
-                    [@media(max-height:820px)]:mb-4 [@media(max-height:820px)]:items-center [@media(max-height:820px)]:gap-y-3">
-      <div className="min-w-0 max-w-[68ch] flex-[1_1_360px] max-[720px]:basis-[150px]">
+    <div className="mb-6 flex flex-none flex-wrap items-end justify-between gap-x-7 gap-y-4 max-[720px]:gap-x-2.5 max-[720px]:gap-y-3 max-[720px]:mb-4 max-[720px]:items-center
+                    [@media(max-height:820px)]:mb-4 [@media(max-height:820px)]:items-center [@media(max-height:820px)]:gap-y-3
+                    [@media(min-width:721px)_and_(max-height:500px)]:mb-3 [@media(min-width:721px)_and_(max-height:500px)]:flex-nowrap">
+      <div className="min-w-0 max-w-[68ch] flex-[1_1_360px] max-[720px]:basis-[110px]
+                      [@media(min-width:721px)_and_(max-height:500px)]:max-w-[44%] [@media(min-width:721px)_and_(max-height:500px)]:flex-none">
         <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
           <h1 className="text-[28px] font-extrabold leading-[1.25] tracking-[-0.02em] text-tm-deep max-[900px]:text-[24px]
                          [@media(max-height:500px)]:text-[22px]">{title}</h1>
           {saved && (
             <p
               className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-tm-line bg-tm-card px-3 py-[5px] text-[13px] font-semibold text-tm-sub ${
-                saved.tone === 'warn' ? '' : 'max-[720px]:hidden'}`}
+                saved.tone === 'warn' ? '' : 'max-[720px]:hidden [@media(max-height:500px)]:hidden'}`}
             >
               <i className={`h-2 w-2 rounded-full ${
                 saved.tone === 'ok' ? 'bg-tm-ok' : saved.tone === 'busy' ? 'bg-tm-edge' : 'bg-tm-red'}`} aria-hidden />
@@ -725,8 +737,25 @@ export function PageHead({
         </div>
         {lead && <p className="mt-2 text-[15.5px] leading-[1.7] text-tm-ink max-[720px]:hidden [@media(max-height:820px)]:hidden">{lead}</p>}
       </div>
-      {children && <div className="flex min-w-0 max-w-full flex-none items-center gap-2 max-[720px]:contents">{children}</div>}
+      {children && <div className="flex min-w-0 max-w-full flex-none items-center gap-2 max-[720px]:contents
+                                [@media(min-width:721px)_and_(max-height:500px)]:flex-1 [@media(min-width:721px)_and_(max-height:500px)]:justify-end">{children}</div>}
     </div>
+  );
+}
+
+/* ── 아래에서 올라오는 칸 ─────────────────────────────
+   좁은 화면의 자세히 · 미리보기. 판 안에 가두면(absolute) 도구 줄과 아래 줄에 눌려 몇 줄만 보인다 -
+   화면 아래에 붙여 거의 다 쓰고, 뒤를 누르거나 Esc 로 닫는다 */
+export function BottomSheet({ label, onClose, children }: { label: string; onClose(): void; children: React.ReactNode }) {
+  return (
+    <>
+      <button type="button" aria-label={`${label} 닫기`} onClick={onClose} className="fixed inset-0 z-40 cursor-default bg-black/35" />
+      <aside aria-label={label} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
+        className="fixed inset-x-0 bottom-0 z-[41] flex h-[82dvh] animate-tm-rise flex-col overflow-hidden rounded-t-[18px] border-t border-tm-line bg-tm-card
+                   pb-[env(safe-area-inset-bottom)] shadow-tm-pop [@media(max-height:500px)]:h-[94dvh]">
+        {children}
+      </aside>
+    </>
   );
 }
 
@@ -822,7 +851,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-[100] grid animate-tm-fade place-items-center bg-[rgba(15,26,41,0.6)] p-6 max-[720px]:p-0"
+      className="fixed inset-0 z-[100] grid animate-tm-fade place-items-center bg-[rgba(15,26,41,0.6)] p-6 max-[720px]:p-0 [@media(max-height:500px)]:p-2"
       /* 바깥을 눌러 닫기 - 안에서 누른 채 끌다가 바깥에서 뗀 경우(글자 고르기)는 닫지 않는다 */
       onMouseDown={(e) => {
         downOnOverlay.current = e.target === e.currentTarget;
@@ -837,9 +866,9 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={`${id}-title`}
         tabIndex={-1}
-        className={`flex max-h-[calc(100dvh-48px)] animate-tm-pop flex-col overflow-hidden rounded-tm-lg bg-tm-card text-[15.5px] leading-[1.6] text-tm-ink shadow-tm-pop ${width}`}
+        className={`flex max-h-[calc(100dvh-48px)] [@media(max-height:500px)]:max-h-[calc(100dvh-16px)] animate-tm-pop flex-col overflow-hidden rounded-tm-lg bg-tm-card text-[15.5px] leading-[1.6] text-tm-ink shadow-tm-pop ${width}`}
       >
-        <div className="flex flex-none items-center justify-between gap-4 border-b border-tm-line py-[18px] pl-[26px] pr-5 max-[720px]:py-3.5 max-[720px]:pl-4 max-[720px]:pr-3">
+        <div className="flex flex-none items-center justify-between gap-4 border-b border-tm-line py-[18px] pl-[26px] pr-5 max-[720px]:py-3.5 max-[720px]:pl-4 max-[720px]:pr-3 [@media(max-height:500px)]:py-2">
           <div className="min-w-0">
             <h2 className="text-[20px] font-extrabold tracking-[-0.01em] text-tm-deep" id={`${id}-title`}>{title}</h2>
             {sub && <p className="mt-0.5 text-[14px] text-tm-sub">{sub}</p>}
@@ -850,7 +879,7 @@ export function Modal({
         </div>
         <div className="min-h-0 flex-1 overflow-auto p-[26px] max-[720px]:px-4 max-[720px]:py-[18px]">{children}</div>
         {foot && (
-          <div className="flex flex-none flex-wrap items-center gap-2.5 border-t border-tm-line bg-tm-bg px-[26px] py-4 max-[720px]:px-4 max-[720px]:py-3">
+          <div className="flex flex-none flex-wrap items-center gap-2.5 border-t border-tm-line bg-tm-bg px-[26px] py-4 max-[720px]:px-4 max-[720px]:py-3 [@media(max-height:500px)]:py-2">
             {foot}
           </div>
         )}
