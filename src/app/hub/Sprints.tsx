@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState } from 'react';
 import {
-  PRIORITIES, STATUSES, descendantIds, levelOf, localToday, parentOf,
+  PRIORITIES, STATUSES, descendantIds, levelOf, localToday, parentOf, statusLabel,
   type Priority, type Status, type Task,
 } from './types';
 import {
@@ -10,8 +10,8 @@ import {
   type Sprint, type SprintStore, type SprintText,
 } from './sprintStore';
 import {
-  DueBadge, IconChevron, IconPlus, LevelIcon, Modal, NewMark, People, PriorityDot, StatusMenu,
-  tmBtn, tmBtnPrimary, tmCard, tmCount, tmGhostBtn, tmGhostDanger, tmInput, tmLabel, tmSelect, tmTextarea, useConfirm,
+  DueBadge, IconChevron, IconPlus, LevelIcon, Modal, MoreMenu, NewMark, People, PriorityDot, STATUS_STYLE, StatusMenu,
+  tmBtn, tmBtnPrimary, tmCard, tmCount, tmEditBtn, tmGhostBtn, tmGhostDanger, tmInput, tmLabel, tmSelect, tmTextarea, useConfirm, usePhone, type SheetItem,
 } from './ui';
 
 /*
@@ -249,6 +249,23 @@ function useSprintActions(env: PlanEnv) {
 
 export function SprintBar({ env, active, onBacklog }: { env: PlanEnv; active: Sprint[]; onBacklog(): void }) {
   const { complete, node } = useSprintActions(env);
+  const phone = usePhone();
+  if (phone) {
+    /* 휴대폰 - 얇은 한 줄. 누르면 스프린트를 마치거나 고칠 수 있는 백로그로 간다 */
+    const ids = new Set(active.map((s) => s.id));
+    const mine = env.all.filter((t) => t.sprintId && ids.has(t.sprintId));
+    const done = mine.filter((t) => t.status === 'done').length;
+    const one = active.length === 1 ? active[0] : null;
+    return (
+      <button type="button" onClick={onBacklog} aria-label={`${one ? one.name : `진행 중인 스프린트 ${active.length}개`}, ${mine.length}개 중 ${done}개 완료, 백로그에서 보기`}
+        className="tm-press mb-1.5 flex min-h-11 w-full flex-none items-center gap-2 rounded-tm-sm bg-tm-tint px-3.5 text-left text-[14px]">
+        <b className="min-w-0 truncate font-bold text-tm-ink">{one ? one.name : `진행 중인 스프린트 ${active.length}개`}</b>
+        {one && <span className="flex-none font-semibold tabular-nums text-tm-sub">{sprintLeft(one)}</span>}
+        <span className="ml-auto flex-none font-bold tabular-nums text-tm-blue">{done}/{mine.length}</span>
+        <span className="-rotate-90 text-tm-sub" aria-hidden><IconChevron size={15} /></span>
+      </button>
+    );
+  }
   return (
     <>
       <div className="mb-3 flex flex-none flex-col gap-2">
@@ -289,6 +306,7 @@ export function Backlog({ env, missing }: { env: PlanEnv; missing: boolean }) {
   const { tasks, all, sprints, store, on, hierarchy } = env;
   const [confirm, confirmNode] = useConfirm();
   const { complete, node: completeNode } = useSprintActions(env);
+  const phone = usePhone();
   const [dialog, setDialog] = useState<{ mode: 'create' | 'edit' | 'start'; sprint?: Sprint } | null>(null);
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [showClosed, setShowClosed] = useState(false);
@@ -431,6 +449,45 @@ export function Backlog({ env, missing }: { env: PlanEnv; missing: boolean }) {
     const isFolded = folded.has(t.id);
     const level = hierarchy ? levelOf(t, byId, hasKids.has(t.id)) : null;
     const parent = depth === 0 && hierarchy ? parentOf(t, byId) : null;
+    if (phone) {
+      /* 휴대폰 - 제목이 먼저, 아래에 번호 · 상태 · 마감. 옮길 칸은 ⋯ (기기의 고르기 창이 뜬다) */
+      return (
+        <li key={t.id} className="flex items-stretch border-b border-tm-line last:border-0" style={{ paddingLeft: depth * 16 }}>
+          <button type="button" onClick={() => env.onOpen(t.id)} className="flex min-w-0 flex-1 items-start gap-2.5 py-3 pl-4 pr-1 text-left active:bg-tm-bg">
+            <span className="mt-[3px] flex-none">{level !== null ? <LevelIcon level={level} size={17} /> : <PriorityDot p={t.priority} />}</span>
+            <span className="min-w-0 flex-1">
+              <span className={`line-clamp-2 text-[15.5px] font-semibold leading-[1.4] ${fin ? 'text-tm-sub line-through' : 'text-tm-ink'}`}>{t.title || '제목 없음'}</span>
+              <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] font-semibold text-tm-sub">
+                <span className="tabular-nums">{t.key}</span>
+                <span className="inline-flex items-center gap-1.5"><i aria-hidden className={`h-2 w-2 rounded-full ${STATUS_STYLE[t.status].dot}`} />{statusLabel(t.status)}</span>
+                <DueBadge due={t.due} time={t.dueTime} done={fin} />
+                {env.unread?.has(t.id) && <NewMark />}
+              </span>
+            </span>
+            <span className="mt-0.5 flex-none"><People task={t} size={24} max={2} /></span>
+          </button>
+          {kids > 0 && (
+            <button type="button" onClick={() => setFolded((f) => { const n = new Set(f); if (n.has(t.id)) n.delete(t.id); else n.add(t.id); return n; })}
+              aria-label={`${t.key} 하위 업무 ${kids}개 ${isFolded ? '펼치기' : '접기'}`} aria-expanded={!isFolded}
+              className="grid w-10 flex-none place-items-center text-tm-sub">
+              <span className={`transition-transform duration-150 ${isFolded ? '-rotate-90' : ''}`}><IconChevron size={16} /></span>
+            </button>
+          )}
+          {on && (
+            <span className="relative mr-1 grid w-10 flex-none place-items-center text-tm-sub">
+              <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden fill="currentColor">
+                <circle cx="10" cy="4.5" r="1.6" /><circle cx="10" cy="10" r="1.6" /><circle cx="10" cy="15.5" r="1.6" />
+              </svg>
+              <select aria-label={`${t.key} 옮길 칸`} value={box ?? BACKLOG} onChange={(e) => assign(t.id, e.target.value === BACKLOG ? null : e.target.value)}
+                className="absolute inset-0 h-full w-full cursor-pointer appearance-none text-[16px] opacity-0">
+                <option value={BACKLOG}>백로그로</option>
+                {open.map((s) => <option key={s.id} value={s.id}>{s.name}{s.state === 'active' ? ' (진행 중)' : ''}</option>)}
+              </select>
+            </span>
+          )}
+        </li>
+      );
+    }
     return (
       <li key={t.id} draggable={on}
         onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t.id); setDragId(t.id); }}
@@ -492,7 +549,7 @@ export function Backlog({ env, missing }: { env: PlanEnv; missing: boolean }) {
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-4">
 
         {/* ── 스프린트 칸 ── */}
-        {on && (
+        {on && !phone && (
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-[16px] font-extrabold text-tm-deep">스프린트</h2>
             {open.length > 0 && <span className={tmCount}>{open.length}</span>}
@@ -503,7 +560,7 @@ export function Backlog({ env, missing }: { env: PlanEnv; missing: boolean }) {
         )}
         {on && open.length === 0 && (
           <p className="rounded-tm border-2 border-dashed border-tm-edge/50 px-4 py-5 text-[14px] leading-[1.65] text-tm-sub">
-            스프린트를 만들면 백로그 위에 스프린트 칸이 생깁니다. 그 기간에 할 업무를 끌어 넣고 <b className="text-tm-ink">스프린트 시작</b>을 누르면,
+            스프린트를 만들면 백로그 위에 스프린트 칸이 생깁니다. 그 기간에 할 업무를 {phone ? '넣고' : '끌어 넣고'} <b className="text-tm-ink">스프린트 시작</b>을 누르면,
             보드 탭에는 그 스프린트의 업무만 보입니다.
           </p>
         )}
@@ -519,8 +576,32 @@ export function Backlog({ env, missing }: { env: PlanEnv; missing: boolean }) {
           const done = mine.filter((t) => t.status === 'done').length;
           const busy = s.state === 'planned' ? busyWith(s) : undefined;
           const rows = rowsOf(items);
+          const menu: SheetItem[] = [
+            { label: '이름 · 목표 · 기간 고치기', onSelect: () => setDialog({ mode: 'edit', sprint: s }) },
+            ...(s.state === 'active' ? [{ label: '스프린트 완료', onSelect: () => complete(s) }] : []),
+            ...(s.state === 'planned' && canRemove(s) ? [{ label: '스프린트 지우기', danger: true, onSelect: () => void remove(s) }] : []),
+          ];
           return (
             <section key={s.id} aria-label={`${s.name} 스프린트`} className={boxClass(s.id)} {...dropProps(s.id)}>
+              {phone ? (
+              <header className="border-b border-tm-line pb-3 pl-4 pr-2 pt-2">
+                <div className="flex items-center gap-2">
+                  <h3 className="min-w-0 truncate text-[17px] font-extrabold text-tm-deep">{s.name}</h3>
+                  <StateChip state={s.state} />
+                  <span className="ml-auto flex flex-none items-center">
+                    {s.state === 'planned' && (
+                      <button type="button" disabled={!!busy} onClick={() => setDialog({ mode: 'start', sprint: s })} className={`${tmEditBtn} px-3.5 disabled:opacity-40`}>시작</button>
+                    )}
+                    <MoreMenu label={`${s.name} 메뉴`} items={menu} />
+                  </span>
+                </div>
+                <p className="text-[13.5px] font-semibold tabular-nums text-tm-sub">
+                  {sprintSpan(s)}{s.state === 'active' ? ` · ${sprintLeft(s)} · ${done}/${mine.length} 완료` : ` · 업무 ${items.length}개`}
+                </p>
+                {s.goal && <p className="mt-1 line-clamp-2 pr-2 text-[14px] leading-[1.5] text-tm-ink">{s.goal}</p>}
+                {busy && <p className="mt-1 pr-2 text-[13px] font-semibold text-tm-sub">&lsquo;{busy.name}&rsquo; 스프린트를 먼저 완료해야 시작할 수 있습니다.</p>}
+              </header>
+              ) : (
               <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-tm-line px-4 py-3">
                 <h3 className="text-[16px] font-extrabold text-tm-deep">{s.name}</h3>
                 <StateChip state={s.state} />
@@ -555,11 +636,12 @@ export function Backlog({ env, missing }: { env: PlanEnv; missing: boolean }) {
                   </p>
                 )}
               </header>
+              )}
               {rows.length > 0 ? (
                 <ul>{rows.map((r) => row(r, s.id))}</ul>
               ) : (
                 <p className="px-4 py-5 text-center text-[13.5px] font-semibold text-tm-sub">
-                  아래 백로그에서 업무를 끌어다 놓거나, 업무 줄 끝의 칸에서 이 스프린트를 고르세요.
+                  {phone ? '아래 백로그의 업무 오른쪽 점 세 개를 눌러 이 스프린트를 고르세요.' : '아래 백로그에서 업무를 끌어다 놓거나, 업무 줄 끝의 칸에서 이 스프린트를 고르세요.'}
                 </p>
               )}
               <div className="border-t border-tm-line">{addBtn(s.id, '이 스프린트에 업무 추가')}</div>
@@ -567,12 +649,19 @@ export function Backlog({ env, missing }: { env: PlanEnv; missing: boolean }) {
           );
         })}
 
+        {on && phone && (
+          <button type="button" onClick={() => setDialog({ mode: 'create' })}
+            className="tm-press -my-1 flex min-h-12 w-full items-center justify-center gap-1.5 rounded-tm-btn border border-dashed border-tm-edge/60 text-[14.5px] font-bold text-tm-sub">
+            <IconPlus size={16} /> 스프린트 만들기
+          </button>
+        )}
+
         {/* ── 백로그 ── */}
         <section aria-label="백로그" className={boxClass(BACKLOG)} {...dropProps(BACKLOG)}>
           <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-tm-line px-4 py-3">
             <h3 className="text-[16px] font-extrabold text-tm-deep">백로그</h3>
             <span className={tmCount}>{backlogItems.length}</span>
-            <span className="text-[13px] text-tm-sub">
+            <span className="text-[13px] text-tm-sub max-[720px]:hidden">
               {on ? '아직 스프린트에 넣지 않은 업무입니다. 끝낸 업무는 보이지 않습니다.' : '끝내지 않은 업무입니다. 상태를 바꾸면 보드에 나타납니다.'}
             </span>
           </header>

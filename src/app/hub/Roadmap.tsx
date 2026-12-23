@@ -154,15 +154,15 @@ export default function Roadmap({
   return (
     <div className="tm-flow-body flex min-h-0 flex-1 flex-col">
       {/* 보기 설정 */}
-      <div className="mb-3.5 flex flex-none flex-wrap items-center gap-2.5">
+      <div className="mb-3.5 flex flex-none flex-wrap items-center gap-2.5 max-[720px]:mb-2.5 max-[720px]:justify-end">
         <label className="sr-only" htmlFor="rm-group">묶는 기준</label>
         <select id="rm-group" value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)}
-          className={tmSelect}>
+          className={`${tmSelect} max-[720px]:h-11 max-[720px]:text-[16px]`}>
           <option value="domain">영역별</option>
           <option value="assignee">책임자별</option>
         </select>
         {hiddenDone > 0 && (
-          <span className="ml-auto text-[13.5px] text-tm-sub">
+          <span className="ml-auto text-[13.5px] text-tm-sub max-[720px]:hidden">
             지난주까지 마감된 완료 작업 {hiddenDone}건은 로드맵에 올라오지 않습니다
           </span>
         )}

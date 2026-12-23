@@ -7,8 +7,8 @@ import { useMembers } from './members';
 import { isRemote } from './supabase';
 import { localToday, type Doc, type Member, type Task } from './types';
 import {
-  Avatar, IconArrow, IconPlus, IconSearch, PageHead,
-  tmBtn, tmBtnPrimary, tmCard, tmFieldBase, tmGhostBtn, tmGhostDanger, tmInput, tmLabel, useConfirm,
+  Avatar, IconArrow, IconPlus, IconSearch, MoreMenu, PageHead, PhoneHead,
+  tmBtn, tmBtnPrimary, tmCard, tmFieldBase, tmGhostBtn, tmGhostDanger, tmInput, tmLabel, useConfirm, usePhone,
 } from './ui';
 import {
   MEETING_GUESTS_MAX, MEETING_PLACE_MAX, MEETING_TITLE_MAX, useMeetingStore,
@@ -164,6 +164,7 @@ export default function Meetings({ me, admin, docs, tasks, onOpenDoc, onTaskOpen
   const [route, setRoute] = useState<Route>({ kind: 'view' });
   /** 좁은 화면에서 목록을 보는 중인가. 넓은 화면은 목록과 회의록이 늘 함께 보여 이 값을 쓰지 않는다 */
   const [listing, setListing] = useState(!linked);
+  const phone = usePhone();
   const [query, setQuery] = useState('');
   const [mineOnly, setMineOnly] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -338,7 +339,26 @@ export default function Meetings({ me, admin, docs, tasks, onOpenDoc, onTaskOpen
 
   return (
     <>
-      <PageHead title="회의록" lead="팀이 함께 보는 회의 기록입니다. 회의한 날과 참석자를 적고 안건 · 결정 · 할 일을 남깁니다.">
+      <PageHead title="회의록" lead="팀이 함께 보는 회의 기록입니다. 회의한 날과 참석자를 적고 안건 · 결정 · 할 일을 남깁니다."
+        phone={active && !listing ? {
+          title: '회의록', back: { label: '회의록 목록으로', go: () => setListing(true) },
+          tools: (
+            <>
+              <button type="button" onClick={() => setRoute({ kind: 'edit', snap: active })} className="tm-press h-11 rounded-full px-3.5 text-[14.5px] font-bold text-tm-blue">수정</button>
+              <MoreMenu label="회의록 메뉴" items={[
+                { label: '링크 복사', onSelect: () => void copyLink(active) },
+                ...(canRemove(active) ? [{ label: '회의록 삭제', danger: true, sep: true, onSelect: () => void removeMeeting(active) }] : []),
+              ]} />
+            </>
+          ),
+        } : {
+          search: sorted.length > 0 ? { value: query, onChange: setQuery, placeholder: '회의록 검색' } : undefined,
+          tabs: sorted.length > 0 ? {
+            label: '회의록 보기', value: mineOnly ? 'mine' : 'all', onPick: (v) => setMineOnly(v === 'mine'),
+            items: [{ id: 'all', label: '전체 회의' }, { id: 'mine', label: '내가 참석한 회의' }],
+          } : undefined,
+          primary: { label: '새 회의록', onClick: () => setRoute({ kind: 'edit', snap: null }) },
+        }}>
         <button type="button" onClick={() => setRoute({ kind: 'edit', snap: null })} className={`${tmBtnPrimary} max-[720px]:ml-auto`}>
           <IconPlus />
           새 회의록
@@ -374,7 +394,7 @@ export default function Meetings({ me, admin, docs, tasks, onOpenDoc, onTaskOpen
           {/* 회의록 목록 */}
           <aside className={`${listing ? 'flex' : 'hidden'} min-h-0 w-full flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm
                              md:flex md:w-[340px] md:shrink-0`}>
-            <div className="flex flex-none flex-col gap-2.5 border-b border-tm-line p-3">
+            <div className="flex flex-none flex-col gap-2.5 border-b border-tm-line p-3 max-[720px]:hidden">
               <div className="relative">
                 <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-tm-sub">
                   <IconSearch size={17} />
@@ -406,7 +426,7 @@ export default function Meetings({ me, admin, docs, tasks, onOpenDoc, onTaskOpen
                   <h2 className="px-2 pb-1 pt-2.5 text-[12.5px] font-bold text-tm-sub">{g.month}</h2>
                   <ul className="space-y-0.5">
                     {g.items.map((m) => {
-                      const on = m.id === active?.id;
+                      const on = !phone && m.id === active?.id;
                       const d = parseDay(m.date);
                       const who = m.attendees.length
                         ? `${nameOf(m.attendees[0])}${m.attendees.length > 1 ? ` 외 ${m.attendees.length - 1}명` : ''}`
@@ -448,7 +468,7 @@ export default function Meetings({ me, admin, docs, tasks, onOpenDoc, onTaskOpen
           {/* 고른 회의록 */}
           {active && (
             <article className={`${listing ? 'hidden' : 'flex'} tm-flow-clip min-w-0 flex-1 flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm md:flex`}>
-              <div className="tm-flow-bar flex flex-none flex-wrap items-center gap-2 border-b border-tm-line px-7 py-3 max-[720px]:px-4 max-[360px]:gap-1.5 max-[360px]:px-3">
+              <div className="tm-flow-bar flex flex-none max-[720px]:hidden flex-wrap items-center gap-2 border-b border-tm-line px-7 py-3 max-[720px]:px-4 max-[360px]:gap-1.5 max-[360px]:px-3">
                 <button type="button" onClick={() => setListing(true)} className={`${tmGhostBtn} md:hidden`}>
                   <IconArrow dir="left" />
                   목록
@@ -669,7 +689,14 @@ function Editor({ me, snap, store, refs, members, nameOf, confirm, onNotice, onD
   return (
     <div className={`${tmCard} px-8 pb-8 pt-6 max-[900px]:px-5 max-[720px]:px-4 max-[720px]:pt-4`}>
       <div className="mx-auto flex max-w-[900px] flex-col gap-4">
-        <div className="flex flex-wrap items-center gap-2.5">
+        <PhoneHead title={snap ? '회의록 수정' : '새 회의록'} back={{ label: '쓰기 그만두기', go: () => void cancel() }}
+          tools={
+            <>
+              <button type="button" onClick={() => void save()} className="tm-press h-9 flex-none rounded-full bg-tm-blue px-4 text-[14.5px] font-bold text-white disabled:opacity-50 [@media(pointer:coarse)]:h-11">저장</button>
+              {savedAt && <MoreMenu label="회의록 쓰기 메뉴" items={[{ label: '임시 저장 지우기', danger: true, onSelect: () => void discard() }]} />}
+            </>
+          } />
+        <div className="flex flex-wrap items-center gap-2.5 max-[720px]:hidden">
           <h1 className="mr-auto text-[22px] font-extrabold text-tm-deep">{snap ? '회의록 수정' : '새 회의록'}</h1>
           <span className="text-[13px] tabular-nums text-tm-sub max-[720px]:order-1 max-[720px]:flex-[1_1_55%]" aria-live="polite">
             {savedAt ? `임시 저장 ${stampLabel(savedAt).split(' ').pop()}` : '쓰는 대로 이 브라우저에 임시 저장됩니다'}

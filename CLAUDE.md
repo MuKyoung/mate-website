@@ -46,7 +46,10 @@ Trust this map. Do not scan the file tree to rediscover structure.
   changes every minute and resends on change or every 30 min; deployed as a
   web app it also serves the Hub's "드라이브 확인" button via doPost). Sejong admin design, `tm-*`
   tokens; at 900px and below globals.css "휴대폰 모양" swaps the token values for a
-  Toss-like look, use `tm-soft` / `tm-field` / `tm-press`, PC unchanged). Installable
+  Toss-like look, use `tm-soft` / `tm-field` / `tm-press`, PC unchanged; at 720px and
+  below every screen puts its title, search, tabs, ⋯ menu and single round add button
+  in the shell's top bar via `PhoneHead` / `PageHead phone={…}` in `ui.tsx`, never as
+  extra rows in the page). Installable
   PWA: `Pwa.tsx`, `public/hub.webmanifest`, `public/hub-sw.js` (offline page only, no
   caching). With `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`
   at build time it uses Supabase (login, `remote.ts`, `team.ts`; schema/RLS in

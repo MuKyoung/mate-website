@@ -6,7 +6,7 @@ import {
   type NewsFeed, type NewsItem, type NewsKind, type NewsLoad, type NewsPlatform, type NewsTopic,
 } from './newsFeed';
 import { markRead, useUnread } from './reads';
-import { IconSearch, NewMark, PageHead, tmFieldBase, tmGhostBtn } from './ui';
+import { BarButton, IconNav, IconSearch, Modal, MoreMenu, NewMark, PageHead, PhoneHead, tmBtn, tmBtnPrimary, tmFieldBase, tmGhostBtn, tmLabel, tmSelect, usePhone } from './ui';
 
 /*
  * 커뮤니티 > AI 소식 - 매일 아침 7시(서울) Claude API 가 웹 검색으로 모은 새 클로드 스킬 · AI 모델 소식(newsFeed.ts).
@@ -94,6 +94,7 @@ export default function AiNews({ me }: { me: string }) {
         title="AI 소식"
         lead="매일 아침 7시에 Claude 가 X · 스레드 · 인스타그램 · 페이스북 · 유튜브와 공식 발표를 찾아, 유니티 3D · 2D 리소스, 게임 개발, 영상, 웹사이트 제작에 쓸 새 클로드 스킬과 AI 모델 소식을 모읍니다. 카드를 옆으로 넘겨 보고, 마지막 카드에서 원문을 엽니다."
         saved={saved}
+        phone={{ tools: <MoreMenu label="AI 소식 메뉴" items={[{ label: '새로 읽기', onSelect: () => void reload(), disabled: busy }]} /> }}
       >
         <button type="button" onClick={() => void reload()} disabled={busy} className={tmGhostBtn}>
           {busy ? '읽는 중…' : '새로 읽기'}
@@ -125,6 +126,10 @@ function NewsBoard({ feed, fresh }: { feed: NewsFeed; fresh: ReadonlySet<string>
   const [claudeOnly, setClaudeOnly] = useState(false);
   const [platform, setPlatform] = useState<NewsPlatform | ''>('');
   const [query, setQuery] = useState('');
+  const phone = usePhone();
+  const [filterOpen, setFilterOpen] = useState(false);
+  const filters = Number(!!kind) + Number(claudeOnly) + Number(!!platform);
+  const clear = () => { setKind(null); setClaudeOnly(false); setPlatform(''); };
 
   const topicCount = useMemo(() => {
     const m = new Map<NewsTopic, number>();
@@ -153,7 +158,43 @@ function NewsBoard({ feed, fresh }: { feed: NewsFeed; fresh: ReadonlySet<string>
 
   return (
     <div className="tm-fill tm-flow tm-flow-clip flex min-h-0 flex-1 flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm">
-      <div className="flex flex-none flex-col gap-2.5 border-b border-tm-line px-4 py-3 max-[720px]:px-3">
+      {/* 휴대폰 - 주제는 위 탭, 찾기 · 종류 · 출처는 위 띠의 아이콘 */}
+      <PhoneHead search={{ value: query, onChange: setQuery, placeholder: '소식 찾기' }}
+        tools={<BarButton label="걸러 보기" badge={filters} onClick={() => setFilterOpen(true)}><IconNav name="filter" size={22} /></BarButton>}
+        tabs={{ label: '주제', value: topic ?? '', items: [{ id: '', label: '전체' }, ...TOPICS.map((t) => ({ id: t, label: TOPIC_LABEL[t] }))], onPick: (id) => setTopic((id || null) as NewsTopic | null) }} />
+      {phone && filterOpen && (
+        <Modal title="걸러 보기" size="sm" onClose={() => setFilterOpen(false)}
+          foot={
+            <>
+              {filters > 0 && <button type="button" onClick={clear} className={tmBtn}>초기화</button>}
+              <button type="button" onClick={() => setFilterOpen(false)} className={tmBtnPrimary}>{days.reduce((n, d) => n + d.items.length, 0)}건 보기</button>
+            </>
+          }>
+          <div className="grid gap-4">
+            <div>
+              <label className={tmLabel} htmlFor="news-kind">종류</label>
+              <select id="news-kind" value={kind ?? ''} onChange={(e) => setKind((e.target.value || null) as NewsKind | null)} className={`${tmSelect} w-full`}>
+                <option value="">모든 종류</option>
+                {KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+              </select>
+            </div>
+            {platforms.length > 1 && (
+              <div>
+                <label className={tmLabel} htmlFor="news-from">출처</label>
+                <select id="news-from" value={platform} onChange={(e) => setPlatform(e.target.value as NewsPlatform | '')} className={`${tmSelect} w-full`}>
+                  <option value="">모든 출처</option>
+                  {platforms.map((p) => <option key={p} value={p}>{PLATFORM_LABEL[p]}</option>)}
+                </select>
+              </div>
+            )}
+            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[15.5px] font-semibold text-tm-ink">
+              <input type="checkbox" checked={claudeOnly} onChange={(e) => setClaudeOnly(e.target.checked)} className="h-5 w-5 accent-[rgb(var(--tm-blue))]" />
+              클로드 관련 소식만
+            </label>
+          </div>
+        </Modal>
+      )}
+      <div className="flex flex-none flex-col gap-2.5 border-b border-tm-line px-4 py-3 max-[720px]:hidden">
         <div className={`flex flex-wrap items-center gap-1.5 ${swipeRow}`} role="group" aria-label="주제">
           <button type="button" aria-pressed={!topic} onClick={() => setTopic(null)} className={chip}>
             전체 <span className="ml-1 tabular-nums opacity-80">{feed.items.length}</span>

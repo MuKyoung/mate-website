@@ -229,7 +229,14 @@ export default function Schedule({ me, admin, onNotice }: ScheduleProps) {
   return (
     <>
       <PageHead title="팀 일정"
-        lead="팀이 함께 보는 일정 달력입니다. 회의 · 행사 · 휴가 · 외근처럼 날짜가 정해진 일을 올립니다. 업무는 업무 캘린더에 그대로 있고 여기에는 섞이지 않습니다.">
+        lead="팀이 함께 보는 일정 달력입니다. 회의 · 행사 · 휴가 · 외근처럼 날짜가 정해진 일을 올립니다. 업무는 업무 캘린더에 그대로 있고 여기에는 섞이지 않습니다."
+        phone={{
+          tabs: {
+            label: '보기', value: mineOnly ? 'mine' : 'all', onPick: (v) => setMineOnly(v === 'mine'),
+            items: [{ id: 'all', label: '전체 일정' }, { id: 'mine', label: '내 일정' }],
+          },
+          primary: { label: '일정 올리기', onClick: () => openNew(sel) },
+        }}>
         <button type="button" onClick={() => openNew(sel)} className={`${tmBtnPrimary} max-[720px]:ml-auto`}>
           <IconPlus />
           일정 올리기
@@ -245,14 +252,14 @@ export default function Schedule({ me, admin, onNotice }: ScheduleProps) {
         </div>
       )}
 
-      <div className="mb-3.5 flex flex-none flex-wrap items-center gap-2.5">
+      <div className="mb-3.5 flex flex-none flex-wrap items-center gap-2.5 max-[720px]:mb-2.5 max-[720px]:gap-1">
         <button type="button" onClick={() => move(-1)} className={tmIconBtn} aria-label="이전 달"><IconArrow dir="left" /></button>
-        <button type="button" onClick={() => move(1)} className={tmIconBtn} aria-label="다음 달"><IconArrow dir="right" /></button>
-        <h2 className="mx-1 text-[20px] font-extrabold tabular-nums tracking-[-0.01em] text-tm-deep">
+        <button type="button" onClick={() => move(1)} className={`${tmIconBtn} max-[720px]:order-2`} aria-label="다음 달"><IconArrow dir="right" /></button>
+        <h2 className="mx-1 text-[20px] font-extrabold tabular-nums tracking-[-0.01em] text-tm-deep max-[720px]:order-1 max-[720px]:text-[18px]">
           {cursor.getFullYear()}년 {cursor.getMonth() + 1}월
         </h2>
-        <button type="button" onClick={toThisMonth} className={tmGhostBtn}>이번 달</button>
-        <label className="ml-auto inline-flex cursor-pointer items-center gap-2 text-[14.5px] font-semibold text-tm-ink max-[720px]:ml-0 [@media(pointer:coarse)]:min-h-11">
+        <button type="button" onClick={toThisMonth} className={`${tmGhostBtn} max-[720px]:order-3 max-[720px]:ml-auto`}>이번 달</button>
+        <label className="ml-auto inline-flex cursor-pointer items-center gap-2 text-[14.5px] font-semibold text-tm-ink max-[720px]:hidden [@media(pointer:coarse)]:min-h-11">
           <input type="checkbox" checked={mineOnly} onChange={(e) => setMineOnly(e.target.checked)} className="h-[18px] w-[18px] accent-[rgb(var(--tm-blue))]" />
           내 일정만
         </label>
@@ -404,7 +411,7 @@ export default function Schedule({ me, admin, onNotice }: ScheduleProps) {
                   {selDate.getMonth() + 1}월 {selDate.getDate()}일 ({WEEKDAY[selDate.getDay()]})
                 </h3>
                 <span className={tmCount}>{selItems.length}</span>
-                <button type="button" onClick={() => openNew(sel)} className={`ml-auto ${tmGhostBtn}`}>
+                <button type="button" onClick={() => openNew(sel)} className={`ml-auto ${tmGhostBtn} max-[720px]:hidden`}>
                   <IconPlus size={16} />
                   일정 올리기
                 </button>

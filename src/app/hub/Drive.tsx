@@ -13,7 +13,7 @@ import {
 } from './driveFeed';
 import { BigPreview, RecentPanel, SheetPanel, freshChip } from './DriveLists';
 import {
-  BottomSheet, IconClose, IconPlus, IconSearch, PageHead, tmBtnDanger, tmFieldBase, tmGhostBtn, tmIconBtn, tmIconBtnSm, tmSwipeRow, useConfirm, useMediaQuery,
+  BottomSheet, IconArrow, IconClose, IconPlus, IconSearch, MoreMenu, PageHead, PhoneHead, tmBtnDanger, tmFieldBase, tmGhostBtn, tmIconBtn, tmIconBtnSm, tmSwipeRow, useConfirm, useMediaQuery, usePhone,
 } from './ui';
 
 /*
@@ -325,7 +325,9 @@ function FilePreview({ node }: { node: DriveNode }) {
 }
 
 /** 고른 노드 - 위 폴더 길, 이름 · 수, 드라이브에서 열기, 그리고 폴더면 안의 목록 · 파일이면 미리보기 */
-function DrivePanel({ tree, node, onPick, onClose, extra }: {
+function DrivePanel({ tree, node, onPick, onClose, extra, page = false }: {
+  /** 휴대폰 - 이 칸이 화면의 본문이다. 위 폴더로 가는 화살표를 두고 드라이브 단추는 그림으로 줄인다 */
+  page?: boolean;
   tree: DriveTree;
   node: DriveNode;
   onPick(n: DriveNode): void;
@@ -346,7 +348,7 @@ function DrivePanel({ tree, node, onPick, onClose, extra }: {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex-none border-b border-tm-line px-5 pb-4 pt-4 max-[720px]:px-4">
-        {ups.length > 0 && (
+        {ups.length > (page ? 1 : 0) && (
           <nav aria-label="위 폴더" className="mb-1.5 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[12.5px] leading-[1.5] text-tm-sub">
             {ups.map((a, i) => (
               <Fragment key={a.item.id}>
@@ -360,8 +362,16 @@ function DrivePanel({ tree, node, onPick, onClose, extra }: {
           </nav>
         )}
         <div className="flex items-start gap-2.5">
-          <span className={`mt-[3px] ${folder ? 'text-tm-blue' : 'text-tm-sub'}`}><KindIcon kind={kind} size={22} /></span>
+          {page && ups.length > 0 ? (
+            <button type="button" onClick={() => onPick(ups[ups.length - 1])} aria-label={`위 폴더 ${ups[ups.length - 1].item.name}로`}
+              className="tm-press -my-2 -ml-2.5 grid h-11 w-10 flex-none place-items-center rounded-full text-tm-ink active:bg-tm-bg"><IconArrow dir="left" size={20} /></button>
+          ) : (
+            <span className={`mt-[3px] ${folder ? 'text-tm-blue' : 'text-tm-sub'}`}><KindIcon kind={kind} size={22} /></span>
+          )}
           <h2 className="min-w-0 flex-1 break-words text-[18px] font-extrabold leading-[1.4] text-tm-deep">{node.item.name}</h2>
+          {page && (
+            <a href={driveUrl(node.item)} target="_blank" rel="noopener noreferrer" aria-label="드라이브에서 열기" className={`${tmIconBtnSm} -my-2 -mr-1.5`}><IconOpen /></a>
+          )}
           {onClose && (
             <button type="button" onClick={onClose} aria-label="미리보기 닫기" title="닫기" className={`${tmIconBtnSm} -mr-1.5 -mt-1`}>
               <IconClose />
@@ -370,7 +380,7 @@ function DrivePanel({ tree, node, onPick, onClose, extra }: {
         </div>
         <p className="mt-1 text-[13px] leading-[1.6] text-tm-sub">{meta.join(' · ')}</p>
         <a href={driveUrl(node.item)} target="_blank" rel="noopener noreferrer"
-          className={`${tmGhostBtn} mt-3 hover:border-tm-blue hover:bg-tm-tint`}>
+          className={`${tmGhostBtn} mt-3 hover:border-tm-blue hover:bg-tm-tint ${page ? '!hidden' : ''}`}>
           드라이브에서 열기 <IconOpen />
         </a>
         {extra}
@@ -598,6 +608,7 @@ const NOTICE_TONE = {
 /* ── 화면 ───────────────────────────────────────── */
 
 export default function Drive({ me, admin = false }: { me: string; admin?: boolean }) {
+  const phone = usePhone();
   /** null - 처음 읽는 중 */
   const [load, setLoad] = useState<DriveLoad | null>(null);
   const [busy, setBusy] = useState(false);
@@ -709,6 +720,15 @@ export default function Drive({ me, admin = false }: { me: string; admin?: boole
         title="구글 드라이브"
         lead={`팀 구글 드라이브의 폴더 구조입니다. 이름을 누르면 옆에 안의 내용이 보이고, 두 번 누르면 드라이브에서 열립니다. 이름 끝의 동그라미로 접고 펼칩니다. 드라이브가 바뀌면 1~2분 안에 새 목록이 들어옵니다.`}
         saved={snap ? syncBadge(snap, now) : undefined}
+        phone={{
+          title: '드라이브',
+          tools: <MoreMenu label="드라이브 메뉴" items={[
+            snap?.refreshUrl
+              ? { label: checking ? '드라이브 확인 중…' : '드라이브 지금 확인', note: !checking && left > 0 ? `${left}초 뒤 다시` : undefined, disabled: blocked, onSelect: () => void checkNow() }
+              : { label: '목록 다시 읽기', disabled: busy, onSelect: () => void reload() },
+            ...(tree ? [{ label: '구글 드라이브에서 열기', onSelect: () => { window.open(driveUrl(tree.root.item), '_blank', 'noopener,noreferrer'); } }] : []),
+          ]} />,
+        }}
       >
         {/* 확인 결과 · 쉬는 까닭 - 몇 초 뒤 사라진다. 화면 읽기 프로그램에도 알린다 */}
         <p role="status" aria-live="polite"
@@ -738,6 +758,11 @@ export default function Drive({ me, admin = false }: { me: string; admin?: boole
           </a>
         )}
       </PageHead>
+      {phone && (notice || checking) && (
+        <p role="status" className={`mb-3 flex-none rounded-tm-sm border px-3 py-2 text-[13.5px] font-semibold leading-[1.5] ${NOTICE_TONE[notice?.tone ?? 'ok']}`}>
+          {notice?.text ?? '구글 드라이브를 확인하는 중입니다'}
+        </p>
+      )}
 
       {load === null ? (
         <div className={messageCard}><p className="text-[15px] font-semibold text-tm-sub">드라이브 목록을 읽는 중…</p></div>
@@ -788,6 +813,9 @@ function DriveMap({ tree, me, admin, refreshUrl, onChanged }: {
 }) {
   const narrow = useMediaQuery('(max-width: 720px)');
   const coarse = useMediaQuery('(pointer: coarse)');
+  const phone = usePhone();
+  /** 휴대폰 - 처음에는 폴더를 하나씩 들어가 보는 목록, '트리' 탭을 눌러야 판을 그린다 */
+  const [treeOn, setTreeOn] = useState(false);
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
   /** 넓으면 오른쪽에 늘 있는 칸, 좁으면 노드를 누를 때 아래에서 올라오는 칸 */
   const wide = useMediaQuery('(min-width: 1180px)');
@@ -1006,6 +1034,7 @@ function DriveMap({ tree, me, admin, refreshUrl, onChanged }: {
     setPin(n.item.mime === DRIVE_FOLDER ? null : n);
     setSelectedId(n.item.id);
     setPanel(false);
+    if (phone) setQuery('');
     if (!wide) openSheet(n);
     request({ kind: 'center', key: n.item.id, focus });
   };
@@ -1212,14 +1241,81 @@ function DriveMap({ tree, me, admin, refreshUrl, onChanged }: {
     <NewFolderList list={newFolders} now={now} reviewsOn={reviewsOn} hasCreated={hasCreated}
       onPick={(n) => { setCheckList(false); pick(n); }} onReview={(n) => void markReviewed(n, true)} onClose={onClose ?? (() => setCheckList(false))} />
   ) : (
-    <DrivePanel tree={tree} node={selected} onPick={pick} onClose={onClose} extra={<>{checkBox(selected)}{feedBox(selected)}</>} />
+    <DrivePanel tree={tree} node={selected} onPick={pick} onClose={onClose} page={phone && !treeOn} extra={<>{checkBox(selected)}{feedBox(selected)}</>} />
   );
+
+  /** 찾은 것들 - 넓은 화면은 찾기 칸 아래, 휴대폰은 본문 자리 */
+  const resultRows = shown.map((n, i) => {
+    const kind = kindOf(n.item.mime, n.item.name);
+    return (
+      <li key={n.item.id} className="flex items-center gap-1 px-1.5">
+        <button type="button" data-result={i} onClick={() => reveal(n)} onKeyDown={onResultKey}
+          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 py-2 text-left transition-colors duration-150
+                     hover:bg-tm-tint focus-visible:bg-tm-tint focus-visible:outline-none">
+          <span className={kind === 'folder' ? 'text-tm-blue' : 'text-tm-sub'}><KindIcon kind={kind} /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[14.5px] font-semibold text-tm-ink">{n.item.name}</span>
+            <span className="block truncate text-[12.5px] text-tm-sub">{pathOf(n) || '팀 드라이브 바로 아래'}</span>
+          </span>
+        </button>
+        <a href={driveUrl(n.item)} target="_blank" rel="noopener noreferrer" className={tmIconBtnSm}
+          aria-label={`${n.item.name} 드라이브에서 열기`} title="드라이브에서 열기">
+          <IconOpen />
+        </a>
+      </li>
+    );
+  });
+  const resultText = results.length === 0 ? '찾은 것이 없습니다'
+    : results.length > shown.length ? `${num(results.length)}개 찾음 · 앞의 ${shown.length}개`
+      : `${num(results.length)}개 찾음`;
+
+  const goTab = (id: string) => {
+    setQuery('');
+    setSheet(false);
+    setTreeOn(id === 'tree');
+    if (id === 'recent' || id === 'sheets') { openFeed(id); return; }
+    setFeed(null);
+    setFeedFrom(null);
+    setCheckList(id === 'new');
+    if (id === 'tree') { setSheet(false); request({ kind: 'center', key: selectedId, focus: false }); }
+  };
+  const phoneHead = (
+    <PhoneHead search={{ value: query, onChange: setQuery, placeholder: '폴더 · 파일 찾기' }}
+      tabs={{
+        label: '드라이브 보기', value: treeOn ? 'tree' : checkList ? 'new' : feed ?? 'folder', onPick: goTab,
+        items: [
+          { id: 'folder', label: '폴더' }, { id: 'recent', label: '최근', badge: unseen }, { id: 'sheets', label: '시트' },
+          { id: 'new', label: '새 폴더', badge: newFolders.length }, { id: 'tree', label: '트리' },
+        ],
+      }} />
+  );
+  if (phone && (!treeOn || q)) {
+    return (
+      <div className="tm-fill flex min-h-0 flex-1 flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm">
+        {phoneHead}
+        {checkMsg && (
+          <p role="status" className={`m-3 mb-0 flex-none rounded-tm-sm border px-3 py-2 text-[13px] font-semibold ${checkMsg.ok ? NOTICE_TONE.ok : NOTICE_TONE.err}`}>{checkMsg.text}</p>
+        )}
+        {q ? (
+          <>
+            <p className="flex-none px-4 pb-1.5 pt-4 text-[13.5px] font-semibold text-tm-sub" aria-live="polite">{resultText}</p>
+            <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-3">{resultRows}</ul>
+          </>
+        ) : (
+          /* 본문이라 닫을 것이 없다 - 목록 칸들의 닫기 단추를 감춘다 */
+          <div className="min-h-0 flex-1 [&_button[title='닫기']]:hidden">{panelBody()}</div>
+        )}
+        {trashNode}
+      </div>
+    );
+  }
 
   return (
     <div className="tm-fill flex min-h-0 flex-1 flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm">
+      {phoneHead}
       {/* ── 막대: 찾기 · 단계 · 파일 · 크기 ── */}
       <div className="flex flex-none flex-wrap items-center gap-2 border-b border-tm-line px-4 py-3 max-[720px]:px-3">
-        <div ref={searchBox} className="relative min-w-0 flex-[1_1_220px] max-w-[340px] max-[720px]:max-w-none">
+        <div ref={searchBox} className="relative min-w-0 flex-[1_1_220px] max-w-[340px] max-[720px]:hidden">
           <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-tm-sub"><IconSearch size={17} /></span>
           <input
             ref={searchInput}
@@ -1246,32 +1342,11 @@ function DriveMap({ tree, me, admin, refreshUrl, onChanged }: {
             <div id="drive-results"
               className="absolute left-0 top-[calc(100%+6px)] z-20 w-[min(560px,calc(100vw-48px))] overflow-hidden rounded-tm-sm border border-tm-line bg-tm-card shadow-tm-up">
               <p className="border-b border-tm-line px-3.5 py-2 text-[13px] font-semibold text-tm-sub" aria-live="polite">
-                {results.length === 0 ? '찾은 것이 없습니다'
-                  : results.length > shown.length ? `${num(results.length)}개 찾음 · 앞의 ${shown.length}개`
-                    : `${num(results.length)}개 찾음`}
+                {resultText}
               </p>
               {shown.length > 0 && (
                 <ul className="max-h-[min(55vh,420px)] overflow-y-auto py-1">
-                  {shown.map((n, i) => {
-                    const kind = kindOf(n.item.mime, n.item.name);
-                    return (
-                      <li key={n.item.id} className="flex items-center gap-1 px-1.5">
-                        <button type="button" data-result={i} onClick={() => reveal(n)} onKeyDown={onResultKey}
-                          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 py-2 text-left transition-colors duration-150
-                                     hover:bg-tm-tint focus-visible:bg-tm-tint focus-visible:outline-none">
-                          <span className={kind === 'folder' ? 'text-tm-blue' : 'text-tm-sub'}><KindIcon kind={kind} /></span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-[14.5px] font-semibold text-tm-ink">{n.item.name}</span>
-                            <span className="block truncate text-[12.5px] text-tm-sub">{pathOf(n) || '팀 드라이브 바로 아래'}</span>
-                          </span>
-                        </button>
-                        <a href={driveUrl(n.item)} target="_blank" rel="noopener noreferrer" className={tmIconBtnSm}
-                          aria-label={`${n.item.name} 드라이브에서 열기`} title="드라이브에서 열기">
-                          <IconOpen />
-                        </a>
-                      </li>
-                    );
-                  })}
+                  {resultRows}
                 </ul>
               )}
             </div>
@@ -1290,7 +1365,7 @@ function DriveMap({ tree, me, admin, refreshUrl, onChanged }: {
           title={`폴더 안의 파일도 그립니다. 한 폴더에 ${FILE_CAP}개까지 그리고 나머지는 드라이브에서 봅니다`}>
           파일도 보기
         </button>
-        <button type="button" aria-pressed={checkList} onClick={openCheckList} className={seg}
+        <button type="button" aria-pressed={checkList} onClick={openCheckList} className={`${seg} max-[720px]:hidden`}
           title={hasCreated
             ? `만든 지 ${NEW_FOLDER_DAYS}일 안 된 폴더 중 아직 아무도 확인하지 않은 것 - 이름 · 위치 · 빈 폴더를 점검합니다`
             : '드라이브 쪽 스크립트를 새 판으로 올리면 새로 만든 폴더를 모아 보여 줍니다'}>
@@ -1301,7 +1376,7 @@ function DriveMap({ tree, me, admin, refreshUrl, onChanged }: {
             </span>
           )}
         </button>
-        <button type="button" aria-pressed={feed === 'recent'} onClick={() => openFeed('recent')} className={seg}
+        <button type="button" aria-pressed={feed === 'recent'} onClick={() => openFeed('recent')} className={`${seg} max-[720px]:hidden`}
           title="새로 올라오거나 고친 파일을 폴더별로 모아 봅니다. 기간(하루 · 3일 · 7일 · 30일)과 내 담당 폴더만 보기는 나에게만 적용됩니다">
           최근 올라온 것
           {unseen > 0 && (
@@ -1311,7 +1386,7 @@ function DriveMap({ tree, me, admin, refreshUrl, onChanged }: {
             </span>
           )}
         </button>
-        <button type="button" aria-pressed={feed === 'sheets'} onClick={() => openFeed('sheets')} className={seg}
+        <button type="button" aria-pressed={feed === 'sheets'} onClick={() => openFeed('sheets')} className={`${seg} max-[720px]:hidden`}
           title="팀 드라이브의 시트를 최근에 고친 순으로 모아 보고, 오래 그대로인 시트를 짚습니다">
           구글 시트
           {staleSheets > 0 && (

@@ -17,8 +17,8 @@ import type { Member, Task } from './types';
 import type { CanvasApi } from './wikiGraph';
 import type { MindDetails } from './OrgMind';
 import {
-  Avatar, BottomSheet, IconClose, IconNav, IconPlus, IconSearch, Modal, PageHead,
-  tmBtn, tmBtnPrimary, tmFieldBase, tmGhostBtn, tmIconBtn, tmIconBtnSm, tmInput, tmLabel, tmSelect, tmSwipeRow, tmTextarea, useMediaQuery,
+  Avatar, BarButton, BottomSheet, IconClose, IconNav, IconPlus, IconSearch, Modal, PageHead, PhoneHead,
+  tmBtn, tmBtnPrimary, tmFieldBase, tmGhostBtn, tmIconBtn, tmIconBtnSm, tmInput, tmLabel, tmSelect, tmSwipeRow, tmTextarea, useMediaQuery, usePhone,
 } from './ui';
 
 /*
@@ -876,6 +876,9 @@ export default function Org({ me, admin, tasks, onRole, onTasks, onNotice }: {
         lead="팀원의 소속과 맡은 일, 쓰면 좋은 MATE Studio 도구, 담당 구글 폴더를 한 장에 봅니다. 카드를 누르면 옆에 자세히 보이고, 본인과 관리자는 '고치기'로 바꿉니다."
         saved={store.status === 'missing' ? { tone: 'warn', text: '조직도 표 설정 전 · 보기만' }
           : store.status === 'error' ? { tone: 'warn', text: '조직도를 읽지 못했습니다' } : undefined}
+        phone={{
+          tools: members.some((m) => m.id === me) && <BarButton label="내 카드 고치기" onClick={() => setEditing(me)}><IconPen size={20} /></BarButton>,
+        }}
       >
         {members.some((m) => m.id === me) && (
           <button type="button" onClick={() => setEditing(me)} className={`${tmGhostBtn} hover:border-tm-blue hover:bg-tm-tint`}>
@@ -943,6 +946,9 @@ function OrgMap({ tree, me, view, prefs, savePrefs, dtree, openTasks, missing, c
   const [mindZoom, setMindZoom] = useState(1);
   const layout = useMemo(() => layoutOf(tree.root, closed, d), [tree, closed, d]);
 
+  const phone = usePhone();
+  /** 휴대폰 - 처음에는 팀별 명단. 트리 · 마인드맵은 탭을 눌러야 그린다 */
+  const [listOn, setListOn] = useState(true);
   const [selected, setSelected] = useState('root');
   const [sheet, setSheet] = useState(false);
 
@@ -1127,13 +1133,75 @@ function OrgMap({ tree, me, view, prefs, savePrefs, dtree, openTasks, missing, c
   };
 
   const hitCount = hits?.size ?? 0;
+  const phoneHead = (
+    <PhoneHead search={{ value: query, onChange: setQuery, placeholder: '이름 · 직무 · 맡은 일 찾기' }}
+      tabs={{
+        label: '조직도 모양', value: listOn ? 'list' : shape,
+        items: [{ id: 'list', label: '팀별 명단' }, { id: 'tree', label: '트리' }, { id: 'mind', label: '마인드맵' }],
+        onPick: (id) => { setSheet(false); setListOn(id === 'list'); if (id !== 'list') { setShape(id as Shape); request({ kind: 'center', key: 'root', smooth: false }); } },
+      }} />
+  );
+  if (phone && listOn) {
+    const groups = [...tree.units, NO_UNIT].map((u) => ({
+      unit: u, people: tree.people.filter((x) => (x.entry?.unit.trim() || NO_UNIT) === u && (!hits || hits.has(x.key))),
+    })).filter((g) => g.people.length > 0);
+    return (
+      <div className="flex flex-col gap-3">
+        {phoneHead}
+        {missing && (
+          <p className="rounded-tm-sm bg-tm-warn-tint px-3.5 py-2.5 text-[13px] leading-[1.6] text-tm-warn-deep">조직도 표가 아직 없어 팀원 목록과 직무만 보입니다.</p>
+        )}
+        {tool && (
+          <p className="flex items-center justify-between gap-2 text-[14px] font-semibold text-tm-sub" aria-live="polite">
+            <span><b className="text-tm-deep">{STUDIO_APPS.find((a) => a.id === tool)?.name}</b> 쓰는 사람 {hitCount}명</span>
+            <button type="button" onClick={() => setTool('')} className="-my-2 min-h-11 px-1 font-bold text-tm-blue">모두 보기</button>
+          </p>
+        )}
+        {groups.length === 0 && <p className="py-16 text-center text-[15px] text-tm-sub">맞는 사람이 없습니다</p>}
+        {groups.map((g) => (
+          <section key={g.unit} aria-label={g.unit} className="rounded-tm border border-tm-line bg-tm-card px-2 pb-2 shadow-tm">
+            <button type="button" onClick={() => pick(`unit:${g.unit}`)} aria-label={`${g.unit} 자세히`}
+              className="flex min-h-12 w-full items-center gap-2 px-2.5 pt-1.5 text-left">
+              <h2 className={`min-w-0 truncate text-[16px] font-extrabold ${g.unit === NO_UNIT ? 'text-tm-sub' : 'text-tm-deep'}`}>{g.unit}</h2>
+              <span className="text-[14px] font-semibold tabular-nums text-tm-sub">{g.people.length}</span>
+              <span className="ml-auto text-[13px] font-semibold text-tm-sub">팀 보기</span>
+            </button>
+            <ul>
+              {g.people.map((x) => {
+                const duty = dutyLines(x.entry?.duties ?? '')[0];
+                return (
+                  <li key={x.key}>
+                    <button type="button" onClick={() => pick(x.key)} className="flex w-full items-center gap-3 rounded-tm-sm px-2.5 py-2.5 text-left active:bg-tm-bg">
+                      <Avatar id={x.key} size={40} />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-baseline gap-1.5">
+                          <b className="flex-none text-[15.5px] font-bold text-tm-ink">{x.label}</b>
+                          {x.key === me && <span className="flex-none rounded-full bg-tm-tint px-1.5 text-[11.5px] font-bold text-tm-blue">나</span>}
+                          <span className="min-w-0 truncate text-[13.5px] text-tm-sub">{x.member?.role || '직무 미정'}</span>
+                        </span>
+                        {duty && <span className="mt-0.5 block truncate text-[13.5px] text-tm-sub">{duty}</span>}
+                      </span>
+                      {(openTasks.get(x.key) ?? 0) > 0 && <span className="flex-none text-[13px] font-semibold tabular-nums text-tm-sub">작업 {openTasks.get(x.key)}</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+        {sheet && <BottomSheet label="자세히" onClose={() => setSheet(false)}>{panel(() => setSheet(false))}</BottomSheet>}
+      </div>
+    );
+  }
+
   const brokenNames = tree.broken.map((id) => tree.byKey.get(id)?.label).filter(Boolean);
 
   return (
     <div className="tm-fill flex min-h-0 flex-1 flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm">
+      {phoneHead}
       {/* ── 막대: 찾기 · 도구 · 보기 · 크기 ── */}
       <div className="flex flex-none flex-wrap items-center gap-2 border-b border-tm-line px-4 py-3 max-[720px]:px-3">
-        <div className="relative min-w-0 max-w-[300px] flex-[1_1_200px] max-[720px]:max-w-none">
+        <div className="relative min-w-0 max-w-[300px] flex-[1_1_200px] max-[720px]:hidden">
           <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-tm-sub"><IconSearch size={17} /></span>
           <input type="text" inputMode="search" enterKeyHint="search" autoComplete="off" value={query}
             onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setQuery(''); }}
@@ -1164,7 +1232,7 @@ function OrgMap({ tree, me, view, prefs, savePrefs, dtree, openTasks, missing, c
           </p>
         )}
 
-        <div role="group" aria-label="모양" className="flex items-center gap-1">
+        <div role="group" aria-label="모양" className="flex items-center gap-1 max-[720px]:hidden">
           <button type="button" aria-pressed={shape === 'tree'} onClick={() => setShape('tree')} className={`${seg} gap-1.5 pl-3`}
             title="위에서 아래로 뻗는 조직도 - 카드에 도구 · 폴더 · 작업 수까지"><IconNav name="org" size={16} />트리</button>
           <button type="button" aria-pressed={shape === 'mind'} onClick={() => setShape('mind')} className={`${seg} gap-1.5 pl-3`}

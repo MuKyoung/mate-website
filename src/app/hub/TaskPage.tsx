@@ -7,15 +7,15 @@ import { docToMd } from './docMarkdown';
 import { localUpload, teamFileUrl, uploadTeamFile } from './blogStore';
 import { isRemote } from './supabase';
 import {
-  DEPTH_LABEL, TASK_DEPTH_MAX, ancestorsOf, depthOf, descendantIds, heightOf, localDay,
+  DEPTH_LABEL, TASK_DEPTH_MAX, ancestorsOf, depthOf, descendantIds, heightOf, localDay, priorityLabel,
   type Task, type TaskLevel,
 } from './types';
 import { TaskRefs } from './TaskRefs';
 import { Fields, Subtasks, type Draft, type Extras, type Family } from './TaskPanel';
 import { useMember, useMembers } from './members';
 import {
-  Avatar, DomainChip, IconArrow, IconLock, LevelIcon, PriorityDot, StatusPill, SubCount,
-  tmBtn, tmBtnPrimary, tmCard, tmFieldBase, tmGhostBtn, tmGhostDanger, tmLabel, useConfirm,
+  Avatar, DomainChip, DueBadge, IconArrow, IconChevron, IconLock, LevelIcon, Modal, MoreMenu, PhoneHead, PriorityDot, StatusPill, SubCount,
+  tmBtn, tmBtnPrimary, tmCard, tmFieldBase, tmGhostBtn, tmGhostDanger, tmLabel, useConfirm, usePhone,
 } from './ui';
 
 /*
@@ -62,6 +62,9 @@ export default function TaskPage({
   onNewDoc?(): void;
 }) {
   const bodyRef = useRef<HTMLDivElement>(null);
+  const phone = usePhone();
+  /** 휴대폰 - 업무 정보(상태 · 담당 · 날짜 …) 고치기 창 */
+  const [infoOpen, setInfoOpen] = useState(false);
   const [confirm, confirmNode] = useConfirm();
   const owner = useMember(task.assignee);
   const members = useMembers();
@@ -274,9 +277,62 @@ export default function TaskPage({
     refs: task.refs ?? [],
   };
 
+  /** 상태 · 담당 · 날짜 칸 - 넓은 화면은 오른쪽 칸, 휴대폰은 창 */
+  const info = (
+    <>
+      {/* 다른 작업으로 넘어가면 칸 상태(연 시간 칸 · 치던 라벨)를 새로 */}
+      <Fields key={task.id} draft={draft} set={(p) => onUpdate(p as Partial<Task>)} knownLabels={knownLabels} parents={parents}
+        privacy={extras ? { me: extras.me, can: task.owner === extras.me } : undefined} times={times} crew={crew} />
+
+      <dl className="mt-6 grid grid-cols-[96px_minmax(0,1fr)] gap-x-4 gap-y-2.5 border-t border-tm-line pt-[18px] text-[14.5px] leading-[1.6]">
+        {/* 휴대폰은 바로 위 고르는 칸과 겹치므로 날짜만 */}
+        {!phone && (
+          <>
+        <dt className="font-bold text-tm-sub">책임자</dt>
+        <dd className="flex min-w-0 items-center gap-2 text-tm-ink">
+          <Avatar id={task.assignee} size={22} />
+          {owner?.name ?? '없음'}
+        </dd>
+        {crew && (
+          <>
+            <dt className="font-bold text-tm-sub">담당자</dt>
+            <dd className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-tm-ink">
+              {(task.assignees ?? []).length ? (task.assignees ?? []).map((id) => (
+                <span key={id} className="inline-flex items-center gap-1.5">
+                  <Avatar id={id} size={22} />
+                  {members.find((m) => m.id === id)?.name ?? '알 수 없는 팀원'}
+                </span>
+              )) : '없음'}
+            </dd>
+          </>
+        )}
+          </>
+        )}
+        <dt className="font-bold text-tm-sub">만든 날</dt>
+        <dd className="tabular-nums text-tm-ink">{localDay(task.createdAt)}</dd>
+        <dt className="font-bold text-tm-sub">마지막 수정</dt>
+        <dd className="tabular-nums text-tm-ink">{localDay(task.updatedAt)}</dd>
+      </dl>
+    </>
+  );
+
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-task-page={task.id}>
+      {/* 휴대폰 - 돌아가기 · 번호는 위 띠에, 링크 복사 · 삭제는 ⋯ 에 */}
+      <PhoneHead title={task.key} back={{ label: `${backLabel} 목록으로`, go: onClose }}
+        tools={<MoreMenu label="업무 메뉴" items={[
+          { label: '링크 복사', onSelect: copyLink },
+          { label: '업무 정보 고치기', onSelect: () => setInfoOpen(true) },
+          { label: '업무 삭제', danger: true, sep: true, onSelect: () => void remove() },
+        ]} />} />
+      {phone && unsaved && (
+        <p className="mb-3 flex items-center gap-2 rounded-tm-sm bg-tm-red-tint px-3.5 py-2.5 text-[13.5px] font-semibold text-tm-red-deep">
+          <i className="h-2 w-2 rounded-full bg-tm-red" aria-hidden />저장하지 못한 변경이 있습니다
+        </p>
+      )}
+
       {/* ── 머리 - 돌아가기 · 번호 · 영역 · 저장 상태 ── */}
+      {!phone && (
       <div className="mb-4 flex flex-none flex-wrap items-center gap-x-2.5 gap-y-2 max-[720px]:mb-3">
         <button type="button" onClick={onClose} className={tmGhostBtn} title="목록으로 (Esc)">
           <IconArrow dir="left" />
@@ -319,6 +375,7 @@ export default function TaskPage({
           <button type="button" onClick={() => void remove()} className={tmGhostDanger}>삭제</button>
         </span>
       </div>
+      )}
 
       <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto pb-1">
         <div className="grid items-start gap-5 min-[1180px]:grid-cols-[minmax(0,1fr)_400px] max-[720px]:gap-3.5">
@@ -367,6 +424,33 @@ export default function TaskPage({
                 <p id="tm-edit-title-hint" className="mt-1 text-[13.5px] font-semibold leading-[1.5] text-tm-red-deep">
                   제목은 비워 둘 수 없습니다. 칸을 떠나면 마지막으로 저장된 제목으로 돌아갑니다.
                 </p>
+              )}
+
+              {/* 휴대폰 - 상태 · 책임자 · 마감 · 우선순위를 제목 바로 아래에. 누르면 고치는 창이 올라온다 */}
+              {phone && (
+                <button type="button" onClick={() => setInfoOpen(true)} aria-haspopup="dialog" aria-label="업무 정보 고치기"
+                  className="tm-press mt-3 block w-full rounded-tm-sm bg-[var(--tm-fill)] px-4 py-3.5 text-left">
+                  <span className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+                    {([
+                      ['상태', <StatusPill key="s" s={task.status} />],
+                      ['마감', task.due ? <DueBadge key="d" due={task.due} time={task.dueTime} done={task.status === 'done'} /> : <span key="d" className="text-tm-sub">없음</span>],
+                      ['책임자', <span key="o" className="flex min-w-0 items-center gap-1.5"><Avatar id={task.assignee} size={22} /><span className="truncate">{owner?.name ?? '없음'}</span></span>],
+                      ['우선순위', <span key="p" className="flex items-center gap-1.5"><PriorityDot p={task.priority} />{priorityLabel(task.priority)}</span>],
+                    ] as const).map(([k, v]) => (
+                      <span key={k} className="flex min-w-0 flex-col gap-1">
+                        <span className="text-[12.5px] font-semibold text-tm-sub">{k}</span>
+                        <span className="flex min-h-[26px] min-w-0 items-center text-[15px] font-semibold text-tm-ink">{v}</span>
+                      </span>
+                    ))}
+                  </span>
+                  <span className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-tm-line pt-3">
+                    <DomainChip id={task.domain} />
+                    {level !== null && <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-tm-sub"><LevelIcon level={level} size={15} />{DEPTH_LABEL[level]}</span>}
+                    {task.private && <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-tm-sub"><IconLock size={13} />나만 보기</span>}
+                    {family && kids.length > 0 && <SubCount done={kidDone} total={kids.length} />}
+                    <span className="ml-auto inline-flex items-center gap-0.5 text-[13.5px] font-bold text-tm-blue">모두 보기<span className="-rotate-90" aria-hidden><IconChevron size={14} /></span></span>
+                  </span>
+                </button>
               )}
 
               <div className="mt-5 mb-3 flex items-center gap-2">
@@ -440,39 +524,20 @@ export default function TaskPage({
           </div>
 
           {/* ── 오른쪽 - 상태 · 담당 · 날짜 같은 칸. 넓은 화면에서는 스크롤해도 따라온다 ── */}
+          {!phone && (
           <aside aria-label="업무 정보" className={`${tmCard} px-6 py-6 min-[1180px]:sticky min-[1180px]:top-0 max-[720px]:px-4 max-[720px]:py-4`}>
             <p className={`${tmLabel} !mb-4 text-[15px] font-extrabold text-tm-deep`}>업무 정보</p>
-            {/* 다른 작업으로 넘어가면 칸 상태(연 시간 칸 · 치던 라벨)를 새로 */}
-            <Fields key={task.id} draft={draft} set={(p) => onUpdate(p as Partial<Task>)} knownLabels={knownLabels} parents={parents}
-              privacy={extras ? { me: extras.me, can: task.owner === extras.me } : undefined} times={times} crew={crew} />
-
-            <dl className="mt-6 grid grid-cols-[96px_minmax(0,1fr)] gap-x-4 gap-y-2.5 border-t border-tm-line pt-[18px] text-[14.5px] leading-[1.6]">
-              <dt className="font-bold text-tm-sub">책임자</dt>
-              <dd className="flex min-w-0 items-center gap-2 text-tm-ink">
-                <Avatar id={task.assignee} size={22} />
-                {owner?.name ?? '없음'}
-              </dd>
-              {crew && (
-                <>
-                  <dt className="font-bold text-tm-sub">담당자</dt>
-                  <dd className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-tm-ink">
-                    {(task.assignees ?? []).length ? (task.assignees ?? []).map((id) => (
-                      <span key={id} className="inline-flex items-center gap-1.5">
-                        <Avatar id={id} size={22} />
-                        {members.find((m) => m.id === id)?.name ?? '알 수 없는 팀원'}
-                      </span>
-                    )) : '없음'}
-                  </dd>
-                </>
-              )}
-              <dt className="font-bold text-tm-sub">만든 날</dt>
-              <dd className="tabular-nums text-tm-ink">{localDay(task.createdAt)}</dd>
-              <dt className="font-bold text-tm-sub">마지막 수정</dt>
-              <dd className="tabular-nums text-tm-ink">{localDay(task.updatedAt)}</dd>
-            </dl>
+            {info}
           </aside>
+          )}
         </div>
       </div>
+      {phone && infoOpen && (
+        <Modal title="업무 정보" sub="고치면 바로 저장됩니다" onClose={() => setInfoOpen(false)}
+          foot={<button type="button" onClick={() => setInfoOpen(false)} className={tmBtnPrimary}>완료</button>}>
+          {info}
+        </Modal>
+      )}
       {confirmNode}
     </div>
   );

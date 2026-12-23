@@ -184,6 +184,8 @@
   /* 창 아래 단추 - 자리를 똑같이 나눠 크게. 단추를 오른쪽으로 밀던 빈 칸은 뺀다 */
   html[data-shell='app'] .tm-foot > span.flex-1:empty { display: none; }
   html[data-shell='app'] .tm-foot > :is(button, a) { flex: 1 1 auto; height: 52px; font-size: 16px; }
+  /* 고치는 창의 지우기 - 저장보다 커 보이지 않게 제 글자만큼만 */
+  html[data-shell='app'] .tm-foot > button[class*='border-tm-red']:not(:last-child) { flex: 0 0 auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   html[data-shell='app'] :is(.tm-soft, .tm-press):active:not(:disabled) { transform: none; }
@@ -253,6 +255,20 @@ html[data-shell='app'] { --tm-page-pt: 20px; }
   html[data-shell='app'] .tm-page-inner { flex: none; }
   html[data-shell='app'] .tm-fill { flex: none; height: max(200px, var(--tm-fill-h)); }
 }
+/* 휴대폰 짜임(ui.tsx PhoneHead) - 제목은 위 띠로 올라가 위 여백을 줄이고, 보기 탭(46)이 있으면 그만큼 판을 낮춘다.
+   떠 있는 단추가 있으면 마지막 줄이 그 밑에 깔리지 않게 아래를 비운다 */
+@media (max-width: 720px) {
+  html[data-shell='app'] {
+    --tm-page-pt: 14px;
+    --tm-fill-h: calc(100dvh - 155px - var(--tm-tabs-h, 0px) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  html[data-shell='app']:has(.tm-bar-tabs > *) { --tm-tabs-h: 46px; }
+  html[data-shell='app'] .tm-page { padding-top: var(--tm-page-pt); }
+  html[data-shell='app']:has(.tm-fab > *) .tm-page { padding-bottom: 88px; }
+}
+@media (max-width: 720px) and (max-height: 500px) {
+  html[data-shell='app'] { --tm-fill-h: calc(100dvh - 131px - var(--tm-tabs-h, 0px) - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+}
 /* 낮은 넓은 화면(1366x768 · 1280x720 노트북) - 위아래 여백을 줄여 보기 자리를 넓힌다(쪽 머리 안내 줄도 접는다, ui.tsx PageHead) */
 @media (min-width: 901px) and (max-height: 820px) {
   html[data-shell='app'] .tm-page { padding-top: 24px; padding-bottom: 20px; }
@@ -294,6 +310,10 @@ html[data-shell='app'] { --tm-page-pt: 20px; }
 }
 @media (max-width: 767px) {
   html[data-shell='app'] .tm-page .tm-flow-1 .tm-toolbar { top: calc(64px - var(--tm-page-pt)); z-index: 14; }
+}
+@media (max-width: 720px) {
+  /* 휴대폰의 문서 막대는 위 띠에 있다 */
+  html[data-shell='app'] .tm-page .tm-flow-1 .tm-toolbar { top: calc(-1 * var(--tm-page-pt)); }
 }
 @media (max-height: 500px) {
   /* 가로로 든 휴대폰은 막대를 붙여 두면 글이 두세 줄만 보인다 */

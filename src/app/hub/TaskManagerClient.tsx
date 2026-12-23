@@ -18,10 +18,10 @@ import {
   type ColorBy, type DomainColor, type DomainKey, type Member, type Priority, type Status, type Task, type TaskLevel,
 } from './types';
 import {
-  Avatar, DOMAIN_FILL, DomainChip, DueBadge, IconArrow, IconChevron, IconNav, IconPlus, IconSearch, Modal, NewMark, ThemeCycle, ThemeSwitch,
+  Avatar, BarButton, ColorByPicker, DOMAIN_FILL, DomainChip, DueBadge, IconArrow, IconChevron, IconNav, IconPlus, IconSearch, Modal, NewMark, ThemeCycle, ThemeSwitch,
   PRIORITY_STYLE, PageHead, ParentLine, People, PriorityDot, STATUS_STYLE, StatusPill, SubCount, TaskCard, TaskMarks, Toast,
   tmBtn, tmBtnPrimary, tmCallout, tmCount, tmEditBtn, tmGhostBtn, tmIconBtnSm, tmInput, tmSelect, tmTab, tmTextBtn,
-  useMediaQuery, type NavIcon,
+  PhoneSlotsContext, tmLabel, useMediaQuery, usePhone, type NavIcon,
 } from './ui';
 import { InstallBanner, useHubWorker, useInstall } from './Pwa';
 import { NewTaskDialog, type Draft, type Extras, type Family } from './TaskPanel';
@@ -496,6 +496,17 @@ function Workspace({ account }: { account?: Account }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   /** 걸러 보기를 단추 하나로 접는 화면 - 휴대폰, 그리고 가로로 든 휴대폰(높이 500 아래) */
   const compactFilters = useMediaQuery('(max-width: 720px), (max-height: 500px)');
+  /** 휴대폰 짜임 - 위 띠 · 보기 탭 · 떠 있는 단추의 빈자리. 화면마다 PageHead · PhoneHead 가 끼워 넣는다(ui.tsx) */
+  const phone = usePhone();
+  const [barTitle, setBarTitle] = useState<HTMLElement | null>(null);
+  const [barSearch, setBarSearch] = useState<HTMLElement | null>(null);
+  const [barTools, setBarTools] = useState<HTMLElement | null>(null);
+  const [barTabs, setBarTabs] = useState<HTMLElement | null>(null);
+  const [fabSlot, setFabSlot] = useState<HTMLElement | null>(null);
+  const phoneSlots = useMemo(
+    () => ({ title: barTitle, search: barSearch, tools: barTools, tabs: barTabs, fab: fabSlot }),
+    [barTitle, barSearch, barTools, barTabs, fabSlot],
+  );
   /** Supabase 모드 - 팀원 창 */
   const [teamOpen, setTeamOpen] = useState(false);
   const [appOpen, setAppOpen] = useState(false);
@@ -1448,7 +1459,7 @@ function Workspace({ account }: { account?: Account }) {
           {s.id === 'done' && doneHidden > 0 && (
             <p className="rounded-tm-btn bg-tm-bg px-3 py-2.5 text-center text-[13px] font-semibold leading-[1.55] text-tm-sub">
               {doneKeep === 'hide' ? `완료 ${doneHidden}건을 숨겼습니다` : `끝낸 지 ${doneKeep}일이 지난 완료 ${doneHidden}건을 숨겼습니다`}
-              <span className="block text-[12.5px] font-medium">검색하거나 위의 보관 기간을 바꾸면 보입니다</span>
+              <span className="block text-[12.5px] font-medium">검색하거나 완료 보관 기간을 바꾸면 보입니다</span>
             </p>
           )}
 
@@ -1462,6 +1473,51 @@ function Workspace({ account }: { account?: Account }) {
           </div>
         </div>
       </section>
+    );
+  };
+
+  /** 걸러 보기 칸들 - 넓은 화면은 찾기 옆 한 줄, 휴대폰(sheet)은 아래에서 올라오는 창에 이름표와 함께 세로로 */
+  const filterFields = (sheet: boolean) => {
+    const name = sheet ? tmLabel : 'sr-only';
+    const wrap = sheet ? '' : 'contents';
+    const w = (basis: string) => `${tmSelect} ${sheet ? 'w-full' : `min-w-0 ${basis}`}`;
+    return (
+      <>
+        <div className={wrap}>
+          <label className={name} htmlFor="tm-filter-priority">우선순위{!sheet && '로 걸러 보기'}</label>
+          <select id="tm-filter-priority" value={priorityFilter}
+            onChange={(e) => setPriorityFilter(e.target.value as Priority | 'all')} className={w('flex-[0_1_200px]')}>
+            <option value="all">우선순위 전체</option>
+            {PRIORITIES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+          </select>
+        </div>
+        {scope.kind !== 'mine' && (
+          <div className={wrap}>
+            <label className={name} htmlFor="tm-filter-assignee">담당자{!sheet && '로 걸러 보기'}</label>
+            <select id="tm-filter-assignee" value={assigneeFilter}
+              onChange={(e) => setAssigneeFilter(e.target.value)} className={w('flex-[0_1_200px]')}>
+              <option value="all">담당자 전체</option>
+              {people.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+              <option value="none">미배정</option>
+            </select>
+          </div>
+        )}
+        <div className={wrap}>
+          <label className={name} htmlFor="tm-done-keep">완료한 업무{!sheet && '를 얼마나 남겨 둘지'}</label>
+          <select id="tm-done-keep" value={String(doneKeep)}
+            title="완료한 업무는 마지막으로 고친 날부터 이 기간이 지나면 보드 · 목록 · 타임라인에서 숨깁니다. 캘린더 · 로드맵과 검색에는 그대로 나옵니다"
+            onChange={(e) => { const hit = DONE_KEEPS.find((k) => String(k.id) === e.target.value); if (hit) setDoneKeep(hit.id); }}
+            className={w('flex-[0_1_176px]')}>
+            {DONE_KEEPS.map((k) => <option key={k.id} value={String(k.id)}>{k.label}</option>)}
+          </select>
+        </div>
+        {hierarchy && (
+          <button type="button" onClick={() => setTopOnly(!topOnly)} aria-pressed={topOnly} className={`${tmTab} ${sheet ? 'justify-self-start' : ''}`}
+            title="다른 작업의 하위 업무는 숨기고 상위 작업만 봅니다">
+            상위 작업만
+          </button>
+        )}
+      </>
     );
   };
 
@@ -1623,14 +1679,18 @@ function Workspace({ account }: { account?: Account }) {
       <div className="flex min-h-0 min-w-0 flex-col">
 
         {/* ── 좁은 화면: 위쪽 띠 ── */}
-        <header className="relative z-30 box-content flex h-[58px] flex-none items-center justify-between gap-3 bg-tm-bg px-4 pt-[env(safe-area-inset-top)] min-[901px]:hidden
-                           [@media(max-height:500px)]:h-12">
+        <header className="group/bar relative z-30 box-content flex h-[58px] flex-none items-center justify-between gap-3 bg-tm-bg px-4 pt-[env(safe-area-inset-top)] min-[901px]:hidden
+                           max-[720px]:gap-0.5 [@media(max-height:500px)]:h-12">
+          {/* 휴대폰(720 이하) - 로고 대신 화면 제목. 찾는 동안은 띠가 통째로 찾기 칸이 된다 */}
+          <div ref={setBarTitle} className="peer flex min-w-0 flex-1 items-center empty:hidden min-[721px]:hidden group-has-[[data-bar-search]]/bar:hidden" />
+          <div ref={setBarSearch} className="flex min-w-0 flex-1 items-center empty:hidden min-[721px]:hidden" />
           <button type="button" onClick={() => goTasks({ kind: 'all' })} aria-label="Hub 처음 화면"
-            className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-tm-sm">
+            className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-tm-sm max-[720px]:hidden max-[720px]:peer-empty:flex">
             <Image src="/images/logo.png" alt="" width={96} height={24} className="h-auto w-[96px]" />
             <span className="whitespace-nowrap rounded-full bg-tm-tint px-[9px] py-0.5 text-[12px] font-bold text-tm-deep">Hub</span>
           </button>
-          <details ref={acct} className="relative">
+          <div ref={setBarTools} className="ml-auto flex flex-none items-center empty:hidden min-[721px]:hidden group-has-[[data-bar-back]]/bar:-mr-2 group-has-[[data-bar-search]]/bar:hidden" />
+          <details ref={acct} className="relative flex-none max-[720px]:group-has-[[data-bar-back]]/bar:hidden max-[720px]:group-has-[[data-bar-search]]/bar:hidden">
             <summary aria-label="사람 메뉴"
               className="relative grid h-11 w-11 cursor-pointer list-none place-items-center rounded-full [&::-webkit-details-marker]:hidden">
               <Avatar id={me} size={34} />
@@ -1668,6 +1728,7 @@ function Workspace({ account }: { account?: Account }) {
             </div>
           </details>
         </header>
+        <div ref={setBarTabs} className="tm-bar-tabs flex-none empty:hidden min-[721px]:hidden" />
 
         {/* ── 본문 - 좁거나 낮은 화면에서는 쪽 머리째 스크롤한다(globals.css 의 tm-page · tm-fill) ── */}
         <div className="tm-page flex min-h-0 flex-1 flex-col px-11 pb-7 pt-10 max-[1500px]:px-8 max-[900px]:px-4 max-[900px]:pb-4 max-[900px]:pt-5">
@@ -1768,6 +1829,14 @@ function Workspace({ account }: { account?: Account }) {
                   title={scopeTitle}
                   lead={currentView.hint}
                   saved={saved}
+                  phone={{
+                    search: { value: query, onChange: setQuery, placeholder: '작업 검색' },
+                    tools: (
+                      <BarButton label="걸러 보기" badge={filterCount} onClick={() => setFiltersOpen(true)}><IconNav name="filter" size={22} /></BarButton>
+                    ),
+                    tabs: { label: '보기', value: view, items: VIEWS, onPick: (id) => setView(id as View) },
+                    primary: { label: '새 작업', onClick: newTask },
+                  }}
                 >
                   {/* 좁은 화면: 새 작업 버튼은 제목 옆으로 가고, 보기 알약은 아래 줄을 혼자 다 쓴다(넘치면 가로로 민다) */}
                   <div ref={setViewTabs} role="group" aria-label="보기"
@@ -1788,8 +1857,15 @@ function Workspace({ account }: { account?: Account }) {
                 </PageHead>
 
                 {/* 찾기 · 걸러 보기 */}
-                <div className="mb-[18px] flex flex-none flex-wrap items-center gap-2.5 max-[720px]:mb-3.5">
-                  <div className="relative min-w-0 max-w-[420px] flex-[1_1_260px] max-[720px]:max-w-none max-[720px]:flex-[1_1_150px]">
+                {phone ? filtersOn && (
+                  /* 휴대폰 - 찾기 · 걸러 보기는 위 띠의 아이콘에 있다. 걸렀을 때만 몇 건인지와 푸는 단추를 보인다 */
+                  <div className="mb-2.5 flex flex-none items-center justify-between gap-3 text-[14px] font-semibold text-tm-sub">
+                    <span role="status">조건에 맞는 업무 <b className="font-bold tabular-nums text-tm-deep">{visible.length}</b>건</span>
+                    <button type="button" onClick={clearFilters} className="-my-2 min-h-11 px-1 font-bold text-tm-blue">필터 초기화</button>
+                  </div>
+                ) : (
+                <div className="mb-[18px] flex flex-none flex-wrap items-center gap-2.5">
+                  <div className="relative min-w-0 max-w-[420px] flex-[1_1_260px]">
                     <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-tm-sub">
                       <IconSearch />
                     </span>
@@ -1816,40 +1892,7 @@ function Workspace({ account }: { account?: Account }) {
                   )}
 
                   <div id="tm-filters" className={compactFilters && !filtersOpen ? 'hidden' : 'contents'}>
-                  <label className="sr-only" htmlFor="tm-filter-priority">우선순위로 걸러 보기</label>
-                  <select id="tm-filter-priority" value={priorityFilter}
-                    onChange={(e) => setPriorityFilter(e.target.value as Priority | 'all')}
-                    className={`${tmSelect} min-w-0 flex-[0_1_200px] max-[720px]:flex-[1_1_140px]`}>
-                    <option value="all">우선순위 전체</option>
-                    {PRIORITIES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-                  </select>
-
-                  {scope.kind !== 'mine' && (
-                    <>
-                      <label className="sr-only" htmlFor="tm-filter-assignee">담당자로 걸러 보기</label>
-                      <select id="tm-filter-assignee" value={assigneeFilter}
-                        onChange={(e) => setAssigneeFilter(e.target.value)}
-                        className={`${tmSelect} min-w-0 flex-[0_1_200px] max-[720px]:flex-[1_1_140px]`}>
-                        <option value="all">담당자 전체</option>
-                        {people.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                        <option value="none">미배정</option>
-                      </select>
-                    </>
-                  )}
-
-                  <label className="sr-only" htmlFor="tm-done-keep">완료한 업무를 얼마나 남겨 둘지</label>
-                  <select id="tm-done-keep" value={String(doneKeep)}
-                    title="완료한 업무는 마지막으로 고친 날부터 이 기간이 지나면 보드 · 목록 · 타임라인에서 숨깁니다. 캘린더 · 로드맵과 검색에는 그대로 나옵니다"
-                    onChange={(e) => { const hit = DONE_KEEPS.find((k) => String(k.id) === e.target.value); if (hit) setDoneKeep(hit.id); }}
-                    className={`${tmSelect} min-w-0 flex-[0_1_176px] max-[720px]:flex-[1_1_140px]`}>
-                    {DONE_KEEPS.map((k) => <option key={k.id} value={String(k.id)}>{k.label}</option>)}
-                  </select>
-                  {hierarchy && (
-                    <button type="button" onClick={() => setTopOnly(!topOnly)} aria-pressed={topOnly} className={tmTab}
-                      title="다른 작업의 하위 업무는 숨기고 상위 작업만 봅니다">
-                      상위 작업만
-                    </button>
-                  )}
+                  {filterFields(false)}
                   </div>
 
                   {filtersOn && (
@@ -1858,8 +1901,9 @@ function Workspace({ account }: { account?: Account }) {
                     </button>
                   )}
 
-                  <span className="ml-auto text-[14px] font-semibold tabular-nums text-tm-sub max-[720px]:hidden">{visible.length}건 표시</span>
+                  <span className="ml-auto text-[14px] font-semibold tabular-nums text-tm-sub">{visible.length}건 표시</span>
                 </div>
+                )}
 
                 {/* Supabase 모드 - 예전에 이 브라우저에 쓴 것을 팀 저장소로 옮길지 */}
                 {leftover && (
@@ -1932,7 +1976,7 @@ function Workspace({ account }: { account?: Account }) {
                   <div className="min-h-0 flex-1 overflow-auto rounded-tm border border-tm-line bg-tm-card shadow-tm">{emptyState}</div>
                 )}
                 {slot === 'board' && !(filtersOn && visible.length === 0) && (
-                  <div role="group" aria-label="보드 칸 고르기" className="tm-flow-bar -mx-4 mb-2.5 hidden bg-tm-bg px-4 py-1.5 max-[560px]:block">
+                  <div role="group" aria-label="보드 칸 고르기" className="tm-flow-bar -mx-4 -mt-1.5 mb-2 hidden bg-tm-bg px-4 py-1.5 max-[560px]:block">
                     <div className="grid grid-cols-4 gap-1 rounded-tm-btn bg-[var(--tm-fill)] p-1">
                       {BOARD_STATUSES.map((s, i) => (
                         <button key={s.id} type="button" onClick={() => goCol(i)} aria-pressed={boardCol === i}
@@ -1949,9 +1993,9 @@ function Workspace({ account }: { account?: Account }) {
                     className="-mx-1 -mb-1 min-h-0 flex-1 overflow-x-auto overflow-y-hidden px-1 pb-1 max-[900px]:-mx-4 max-[900px]:flex-none max-[900px]:px-4
                                max-[900px]:snap-x max-[900px]:snap-mandatory max-[900px]:scroll-px-4 [@media(max-height:500px)]:flex-none">
                     {/* 넓은 화면(1280~)에서는 네 칸을 나눠 채운다 - 1366 노트북에서도 가로 스크롤 없이 다 보이게 */}
-                    <div className="flex h-full min-w-max items-stretch gap-3 xl:min-w-0">
+                    <div className="flex h-full min-w-max items-stretch gap-3 max-[560px]:gap-5 xl:min-w-0">
                       {BOARD_STATUSES.map((s) => column(s,
-                        'w-[288px] max-[900px]:w-[272px] max-[900px]:snap-start max-[560px]:w-[calc(100vw-56px)] xl:w-auto xl:min-w-[196px] xl:flex-1'))}
+                        'w-[288px] max-[900px]:w-[272px] max-[900px]:snap-start max-[560px]:w-[calc(100vw-32px)] xl:w-auto xl:min-w-[196px] xl:flex-1'))}
                     </div>
                   </div>
                 )}
@@ -2035,26 +2079,9 @@ function Workspace({ account }: { account?: Account }) {
                     {visible.length === 0 && emptyState}
                   </div>
                 )}
-                {/* 휴대폰: 표는 가로로 밀어야 상태 뒤 칸이 보였다 - 한 작업을 두 줄 카드로, 정렬은 고르기 칸으로 */}
+                {/* 휴대폰: 표는 가로로 밀어야 상태 뒤 칸이 보였다 - 한 작업을 두 줄 카드로, 정렬은 걸러 보기 창에서 */}
                 {slot === 'list' && (
                   <div className="tm-flow-body hidden min-h-0 flex-1 flex-col max-[640px]:flex">
-                    <div className="mb-2.5 flex flex-none items-center gap-2.5">
-                      <label className="sr-only" htmlFor="tm-list-sort">줄 세우기</label>
-                      <select id="tm-list-sort" value={sort ? `${sort.by}:${sort.dir}` : 'none'}
-                        onChange={(e) => {
-                          const [by, dir] = e.target.value.split(':');
-                          setSort(by === 'none' ? null : { by: by as NonNullable<typeof sort>['by'], dir: dir === '-1' ? -1 : 1 });
-                        }}
-                        className={`${tmSelect} min-w-0 flex-1`}>
-                        <option value="none">상태 순(보드와 같은 순서)</option>
-                        <option value="due:1">마감 빠른 순</option>
-                        <option value="priority:1">우선순위 높은 순</option>
-                        <option value="title:1">제목 가나다순</option>
-                        <option value="domain:1">영역 순</option>
-                        <option value="assignee:1">책임자 이름 순</option>
-                      </select>
-                      <span className="flex-none text-[14px] font-semibold tabular-nums text-tm-sub">{visible.length}건</span>
-                    </div>
                     <div className="tm-flow-body tm-flow-clip min-h-0 flex-1 overflow-auto rounded-tm border border-tm-line bg-tm-card shadow-tm">
                       <ul>
                         {sorted.map((t) => (
@@ -2094,6 +2121,11 @@ function Workspace({ account }: { account?: Account }) {
               </>
             )}
           </div>
+        </div>
+
+        {/* ── 휴대폰: 그 화면의 주 동작 하나 - 아래 메뉴 바로 위에 떠 있다 ── */}
+        <div className="relative z-20 h-0 flex-none min-[721px]:hidden">
+          <div ref={setFabSlot} className="tm-fab pointer-events-none absolute bottom-4 right-4" />
         </div>
 
         {/* ── 좁은 화면: 아래쪽 메뉴 ── */}
@@ -2136,6 +2168,45 @@ function Workspace({ account }: { account?: Account }) {
           tasks={hierarchy ? tasksAll : undefined}
           onCreate={handleCreate}
           onClose={() => { setCreating(null); setCreatingDue(null); setCreatingSprint(null); }} />
+      )}
+
+      {phone && filtersOpen && (
+        <Modal title="걸러 보기" size="sm" onClose={() => setFiltersOpen(false)}
+          foot={
+            <>
+              {filtersOn && <button type="button" onClick={clearFilters} className={tmBtn}>초기화</button>}
+              <button type="button" onClick={() => setFiltersOpen(false)} className={tmBtnPrimary}>{visible.length}건 보기</button>
+            </>
+          }>
+          <div className="grid gap-4">
+            {filterFields(true)}
+            {view === 'list' && (
+              <div>
+                <label className={tmLabel} htmlFor="tm-list-sort">줄 세우기</label>
+              <select id="tm-list-sort" value={sort ? `${sort.by}:${sort.dir}` : 'none'}
+                onChange={(e) => {
+                  const [by, dir] = e.target.value.split(':');
+                  setSort(by === 'none' ? null : { by: by as NonNullable<typeof sort>['by'], dir: dir === '-1' ? -1 : 1 });
+                }}
+                className={`${tmSelect} w-full`}>
+                <option value="none">상태 순(보드와 같은 순서)</option>
+                <option value="due:1">마감 빠른 순</option>
+                <option value="priority:1">우선순위 높은 순</option>
+                <option value="title:1">제목 가나다순</option>
+                <option value="domain:1">영역 순</option>
+                <option value="assignee:1">책임자 이름 순</option>
+              </select>
+              </div>
+            )}
+            {(view === 'calendar' || view === 'timeline') && (
+              <div>
+                <p className={tmLabel}>색 기준</p>
+                <ColorByPicker id="tm-sheet-color" value={colorBy} onChange={setColorBy}
+                  onEdit={editColors ? () => { setFiltersOpen(false); editColors(); } : undefined} />
+              </div>
+            )}
+          </div>
+        </Modal>
       )}
 
       {menu && (
@@ -2211,7 +2282,9 @@ function Workspace({ account }: { account?: Account }) {
   /* 카드 · 목록 · 보기 · 작업 창이 영역 이름과 색, 사람 · 라벨 색을 여기서 읽는다 */
   return (
     <DomainsContext.Provider value={domains}>
-      <ColorsContext.Provider value={colorStore.picks}>{page}</ColorsContext.Provider>
+      <ColorsContext.Provider value={colorStore.picks}>
+        <PhoneSlotsContext.Provider value={phoneSlots}>{page}</PhoneSlotsContext.Provider>
+      </ColorsContext.Provider>
     </DomainsContext.Provider>
   );
 }

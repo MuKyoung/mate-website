@@ -22,7 +22,7 @@ import {
 } from './reportFiles';
 import { CommitInput } from './DomainDialog';
 import {
-  IconArrow, IconPlus, Modal, PageHead, useConfirm,
+  IconArrow, IconPlus, Modal, MoreMenu, PageHead, PhoneHead, useConfirm,
   tmBtn, tmBtnPrimary, tmCallout, tmCount, tmEditBtn, tmFieldBase, tmGhostBtn, tmGhostDanger, tmIconBtn, tmSelect, tmTab, tmSwipeRow, tmTextBtn,
 } from './ui';
 
@@ -575,18 +575,6 @@ export default function Reports({
     }
   };
 
-  /* 휴대폰: 쪽 머리의 저장 상태 알약이 숨으므로 일간 · 주간 알약 오른쪽에 짧게 */
-  const phoneStatus = usable && (
-    <p className="ml-auto flex items-center gap-2 text-[13px] font-semibold text-tm-sub min-[721px]:hidden">
-      <i aria-hidden className={`h-2 w-2 flex-none rounded-full ${saved.tone === 'ok' ? 'bg-tm-ok' : saved.tone === 'busy' ? 'bg-tm-edge' : 'bg-tm-red'}`} />
-      <span className={saved.tone === 'warn' ? 'text-tm-red-deep' : ''}>
-        {isRemote
-          ? store.sync === 'error' ? '저장하지 못한 변경이 있습니다' : store.sync === 'saving' ? '저장 중…' : '모두 저장됨'
-          : store.saveError ? '이 브라우저에 저장하지 못했습니다' : '이 브라우저에만 저장'}
-      </span>
-    </p>
-  );
-
   const head = (
     <PageHead
       title={kind === 'daily' ? '일간보고' : '주간보고'}
@@ -594,6 +582,10 @@ export default function Reports({
         ? `회의 전에 내 스크럼을 채웁니다. 프로젝트별로 완료 · 예정을 적고, 블로커 · 공유사항은 없으면 비워 둡니다. ${isRemote ? '적는 대로 저장되고 팀 모두에게 바로 보입니다.' : '적는 대로 이 브라우저에 저장됩니다.'}`
         : '금요일 스크럼 전까지 내 주간보고를 채웁니다. 이번 주 스크럼을 프로젝트별로 모아 한 번에 채울 수 있습니다. PM 은 팀원 요약을 읽고 팀 요약을 적습니다.'}
       saved={usable ? saved : undefined}
+      phone={{
+        title: '팀 보고',
+        tabs: { label: '보고 종류', value: kind, onPick: (id) => onKind(id as 'daily' | 'weekly'), items: [{ id: 'daily', label: '일간보고' }, { id: 'weekly', label: '주간보고' }] },
+      }}
     >
       {/* 좁은 화면: 일간 · 주간 알약은 다음 줄을 혼자 쓰고, 복사 단추는 제목 옆에 붙는다 */}
       <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-2 max-[720px]:order-1 max-[720px]:basis-full">
@@ -610,7 +602,6 @@ export default function Reports({
           </span>
           단축키 S · W
         </button>
-        {phoneStatus}
       </div>
       <button type="button" disabled={!usable} onClick={copyNow} className={`${tmBtn} max-[720px]:ml-auto max-[720px]:px-4`}>
         글로 복사
@@ -653,7 +644,7 @@ export default function Reports({
   } else {
     const common = {
       store, people, today, members, canAdmin: canEditPeople, mine, mineAuto: !!linked, onMine: setMineChoice, names, nameOf, onNotice,
-      onRoster: () => setRosterOpen(true),
+      onRoster: () => setRosterOpen(true), onCopyText: copyNow,
     };
     body = kind === 'daily' ? (
       <DailyView {...common} day={day} onDay={setDay} archive={archive}
@@ -742,6 +733,8 @@ interface ViewProps {
   onNotice(text: string, tone?: 'ok' | 'err'): void;
   onRoster(): void;
   onCopyLink(): void;
+  /** 이 보고를 글로 복사(휴대폰의 ⋯ 에서) */
+  onCopyText(): void;
 }
 
 /** 명단에서 나를 고른다(계정이 이어지지 않았을 때) */
@@ -775,12 +768,12 @@ function ComposerHead({ title, sub, mine, members, picker, children }: {
   return (
     <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-tm-line px-5 py-3.5 max-[720px]:px-4">
       {mine && <PersonMark name={mine.name} member={memberOfPerson(mine, members)} size={36} />}
-      <div className="min-w-0">
+      <div className="min-w-0 max-[720px]:flex-[1_1_calc(100%-60px)]">
         <h2 className="text-[17px] font-extrabold text-tm-deep">{title}</h2>
         <p className="text-[13.5px] font-semibold text-tm-sub">{sub}</p>
       </div>
       {picker}
-      {children && <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>}
+      {children && <div className="ml-auto flex flex-wrap items-center gap-2 max-[720px]:ml-0 max-[720px]:basis-full max-[720px]:[&>*]:flex-1 max-[720px]:[&>*]:px-2">{children}</div>}
     </header>
   );
 }
@@ -824,7 +817,7 @@ function DailyEditor({ idBase, store, day, person, entry, names, wide, onRemoveA
 }
 
 function DailyView({
-  store, people, today, members, canAdmin, mine, mineAuto, onMine, names, nameOf, onNotice, onRoster, onCopyLink, day, onDay, archive,
+  store, people, today, members, canAdmin, mine, mineAuto, onMine, names, nameOf, onNotice, onRoster, onCopyLink, onCopyText, day, onDay, archive,
 }: ViewProps & { day: string; onDay(d: string): void; archive: Archive }) {
   const uid = useId();
   const [boxRef, width] = useWidth();
@@ -894,7 +887,14 @@ function DailyView({
 
   return (
     <div ref={boxRef} className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="mb-4 flex flex-none flex-wrap items-center gap-x-2 gap-y-2.5">
+      <PhoneHead tools={<MoreMenu label="보고 메뉴" items={[
+        { label: '회의 모드', onSelect: () => setMeeting(true) },
+        ...(archive.ready ? [{ label: archive.busy ? '드라이브로 옮기는 중…' : '스크럼 종료', note: pendingFiles > 0 ? `첨부 ${pendingFiles}` : undefined, disabled: archive.busy, onSelect: () => void endScrum() }] : []),
+        { label: '글로 복사', onSelect: onCopyText },
+        { label: '링크 복사', onSelect: onCopyLink },
+        ...(canAdmin ? [{ label: '명단 관리', onSelect: onRoster, sep: true }] : []),
+      ]} />} />
+      <div className="mb-4 max-[720px]:mb-3 flex flex-none flex-wrap items-center gap-x-2 gap-y-2.5">
         <button type="button" onClick={() => onDay(stepWorkday(day, -1))} aria-label="이전 평일" title="이전 평일" className={tmIconBtn}>
           <IconArrow dir="left" />
         </button>
@@ -907,7 +907,7 @@ function DailyView({
         <WriteStatus written={written} total={roster.length} onJump={jump}
           missing={roster.filter((r) => !isDailyFilled(r.entry)).map((r) => r.person)} />
         <span className="flex-1 max-[720px]:hidden" />
-        <div className={tmSwipeRow}>
+        <div className={`${tmSwipeRow} max-[720px]:hidden`}>
         <button type="button" onClick={() => setMeeting(true)} className={tmBtnPrimary} title="한 사람씩 크게 띄웁니다. ← → 로 넘깁니다">
           회의 모드
         </button>
@@ -935,7 +935,7 @@ function DailyView({
             <>
               <DailyEditor idBase={`${uid}-mine-${day}`} store={store} day={day} person={mine} entry={myEntry} names={names} wide={wide}
                 onRemoveAsk={removeAsk} />
-              <p className="mt-3 text-[13px] leading-[1.6] text-tm-sub">{WRITING_HELP}</p>
+              <p className="mt-3 text-[13px] leading-[1.6] text-tm-sub max-[720px]:hidden">{WRITING_HELP}</p>
             </>
           ) : (
             <p className="text-[15px] leading-[1.7] text-tm-ink">
@@ -1158,7 +1158,7 @@ function WeeklyEditor({ idBase, store, week, person, entry, names, wide, onRemov
 }
 
 function WeeklyView({
-  store, people, today, members, canAdmin, mine, mineAuto, onMine, names, nameOf, onNotice, onRoster, onCopyLink, week, onWeek, onOpenDay,
+  store, people, today, members, canAdmin, mine, mineAuto, onMine, names, nameOf, onNotice, onRoster, onCopyLink, onCopyText, week, onWeek, onOpenDay,
 }: ViewProps & { week: string; onWeek(w: string): void; onOpenDay(d: string): void }) {
   const uid = useId();
   const [boxRef, width] = useWidth();
@@ -1242,7 +1242,13 @@ function WeeklyView({
 
   return (
     <div ref={boxRef} className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="mb-4 flex flex-none flex-wrap items-center gap-x-2 gap-y-2.5">
+      <PhoneHead tools={<MoreMenu label="보고 메뉴" items={[
+        { label: '회의 모드', onSelect: () => setMeeting(true) },
+        { label: '글로 복사', onSelect: onCopyText },
+        { label: '링크 복사', onSelect: onCopyLink },
+        ...(canAdmin ? [{ label: '명단 관리', onSelect: onRoster, sep: true }] : []),
+      ]} />} />
+      <div className="mb-4 max-[720px]:mb-3 flex flex-none flex-wrap items-center gap-x-2 gap-y-2.5">
         {/* 화살표 둘과 날짜는 한 줄에 묶는다 - 좁은 휴대폰에서 다음 주 화살표만 아랫줄로 떨어졌다 */}
         <span className="flex min-w-0 max-w-full items-center gap-2">
           <button type="button" onClick={() => onWeek(addDays(week, -7))} aria-label="지난주" title="지난주" className={tmIconBtn}>
@@ -1259,7 +1265,7 @@ function WeeklyView({
         <WriteStatus written={written} total={roster.length} onJump={jump}
           missing={roster.filter((r) => !isWeeklyFilled(r.entry)).map((r) => r.person)} />
         <span className="flex-1 max-[720px]:hidden" />
-        <div className={tmSwipeRow}>
+        <div className={`${tmSwipeRow} max-[720px]:hidden`}>
         <button type="button" onClick={() => setMeeting(true)} className={tmBtnPrimary} title="팀 요약부터 한 사람씩 크게 띄웁니다. ← → 로 넘깁니다">
           회의 모드
         </button>
@@ -1363,7 +1369,7 @@ function WeeklyView({
               <WeeklyEditor idBase={`${uid}-mine-${week}`} store={store} week={week} person={mine} entry={myEntry} names={names} wide={wide}
                 onRemoveAsk={removeAsk} />
               {myEntry?.feedback.trim() && <NoteBox title="PM 피드백" text={myEntry.feedback} tone="blue" />}
-              <p className="mt-3 text-[13px] leading-[1.6] text-tm-sub">{WRITING_HELP}</p>
+              <p className="mt-3 text-[13px] leading-[1.6] text-tm-sub max-[720px]:hidden">{WRITING_HELP}</p>
             </>
           ) : (
             <p className="text-[15px] leading-[1.7] text-tm-ink">

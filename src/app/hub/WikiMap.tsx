@@ -29,7 +29,7 @@ import { titleOf } from './DocPanels';
 import { docLinkIds } from './docMarkdown';
 import { useMembers } from './members';
 import { usePainter, type Painter } from './colorStore';
-import { IconNav, IconPlus, PAINT, tmCount, tmGhostBtn, tmIconBtn, tmTab, useMediaQuery } from './ui';
+import { IconNav, IconPlus, PAINT, PhoneHead, tmCount, tmGhostBtn, tmIconBtn, tmTab, useMediaQuery } from './ui';
 import { ALL, MENTION_RE, STATUS_DOT, TASK_RE, buildGraph, type CanvasApi } from './wikiGraph';
 import WikiPresent from './WikiPresent';
 
@@ -901,9 +901,13 @@ export default function WikiMap({
   return (
     <div className="tm-wikimap flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm">
       <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-2 border-b border-tm-line px-4 py-3 max-[720px]:px-3 max-[720px]:py-2.5">
-        {/* 보기 방식 */}
+        <PhoneHead tabs={{
+          label: '보기 방식', value: mode, items: MODES.map((m) => ({ id: m.id, label: m.label })),
+          onPick: (id) => { const m = MODES.find((x) => x.id === id); if (m) setPrefs((p) => ({ ...p, mode: m.id })); },
+        }} />
+        {/* 보기 방식 - 휴대폰은 위 띠의 탭 */}
         <div role="group" aria-label="보기 방식"
-          className="flex flex-none items-center gap-1 rounded-full border border-tm-line bg-tm-bg p-1 max-[720px]:w-full max-[720px]:p-0.5">
+          className="max-[720px]:hidden flex flex-none items-center gap-1 rounded-full border border-tm-line bg-tm-bg p-1 max-[720px]:w-full max-[720px]:p-0.5">
           {MODES.map((m) => (
             <button key={m.id} type="button" aria-pressed={mode === m.id} title={m.hint} aria-label={m.aria}
               onClick={() => setPrefs((p) => ({ ...p, mode: m.id }))}

@@ -158,20 +158,20 @@ export default function Calendar({
   return (
     <div className="tm-flow-body flex min-h-0 flex-1 flex-col">
       {/* 달 넘기기 */}
-      <div className="mb-3.5 flex flex-none flex-wrap items-center gap-2.5 max-[720px]:gap-2">
+      <div className="mb-3.5 flex flex-none flex-wrap items-center gap-2.5 max-[720px]:mb-2.5 max-[720px]:gap-1">
         <button type="button" onClick={() => move(-1)} className={tmIconBtn} aria-label="이전 달">
           <IconArrow dir="left" />
         </button>
-        <button type="button" onClick={() => move(1)} className={tmIconBtn} aria-label="다음 달">
+        <button type="button" onClick={() => move(1)} className={`${tmIconBtn} max-[720px]:order-2`} aria-label="다음 달">
           <IconArrow dir="right" />
         </button>
-        <h2 className="mx-1 text-[20px] font-extrabold tabular-nums tracking-[-0.01em] text-tm-deep">
+        <h2 className="mx-1 text-[20px] font-extrabold tabular-nums tracking-[-0.01em] text-tm-deep max-[720px]:order-1 max-[720px]:text-[18px]">
           {cursor.getFullYear()}년 {cursor.getMonth() + 1}월
         </h2>
-        <button type="button" onClick={toThisMonth} className={tmGhostBtn}>
+        <button type="button" onClick={toThisMonth} className={`${tmGhostBtn} max-[720px]:order-3 max-[720px]:ml-auto`}>
           이번 달
         </button>
-        <div className="ml-auto max-[720px]:ml-0">
+        <div className="ml-auto max-[720px]:hidden">
           <ColorByPicker id="cal-color" value={colorBy} onChange={onColorBy} onEdit={onEditColors} />
         </div>
       </div>

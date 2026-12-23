@@ -27,6 +27,13 @@
 .tm-rcell-pm p.is-empty::before {
   content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: rgb(var(--tm-sub)); opacity: 0.75;
 }
+/* 휴대폰 - 도움말이 두 줄이 되면 칸 밖으로 넘친다. 한 줄로 두고 끝을 줄인다 */
+@media (max-width: 720px) {
+  .tm-rcell-pm p.is-empty { position: relative; }
+  .tm-rcell-pm p.is-empty::before {
+    position: absolute; inset: 0 0 auto; float: none; height: auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  }
+}
 /* 표 칸의 도움말은 올리거나 쓸 때만 - 빈 칸이 많아도 표가 어지럽지 않게 */
 .tm-rcell[data-variant='cell']:not(:hover):not(:focus-within) p.is-empty::before { opacity: 0; }
 

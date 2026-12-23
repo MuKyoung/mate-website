@@ -4,9 +4,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { localISO, localToday, type Memo } from './types';
 import type { MemoStore } from './memoStore';
 import {
-  IconArrow, IconPlus, IconSearch, PageHead,
+  IconArrow, IconPlus, IconSearch, MoreMenu, PageHead,
   tmBtnPrimary, tmCallout, tmEditBtn, tmFieldBase, tmGhostBtn, tmGhostDanger,
-  useConfirm,
+  useConfirm, usePhone,
 } from './ui';
 
 /*
@@ -46,6 +46,7 @@ export default function Memos({ store, me }: { store: MemoStore; me: string }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   /** 좁은 화면에서 목록을 보는 중인가. 넓은 화면은 목록과 편집이 늘 함께 보여 이 값을 쓰지 않는다 */
   const [listing, setListing] = useState(true);
+  const phone = usePhone();
   const [query, setQuery] = useState('');
   const [confirm, confirmNode] = useConfirm();
   /* 보던 메모를 다른 창 · 기기에서 지웠다(Supabase 모드). 지워진 글을 새 메모로 되살릴 수 있게 마지막 모습을 들고 있는다 */
@@ -148,7 +149,21 @@ export default function Memos({ store, me }: { store: MemoStore; me: string }) {
 
   return (
     <>
-      <PageHead title="내 메모" lead="나만 보는 메모입니다. 다른 팀원에게는 보이지 않고, 적는 대로 저장됩니다.">
+      <PageHead title="내 메모" lead="나만 보는 메모입니다. 다른 팀원에게는 보이지 않고, 적는 대로 저장됩니다."
+        phone={memo && !listing ? {
+          title: '메모', back: { label: '메모 목록으로', go: () => setListing(true) },
+          tools: (
+            <>
+              <span className="px-1 text-[13px] font-semibold text-tm-sub" aria-live="polite">
+                {store.sync === 'error' ? <b className="text-tm-red-deep">저장 안 됨</b> : store.sync === 'saving' ? '저장 중…' : '저장됨'}
+              </span>
+              <MoreMenu label="메모 메뉴" items={[{ label: '메모 삭제', danger: true, onSelect: () => void removeMemo() }]} />
+            </>
+          ),
+        } : {
+          search: mine.length > 0 ? { value: query, onChange: setQuery, placeholder: '메모 검색' } : undefined,
+          primary: { label: '새 메모', onClick: newMemo },
+        }}>
         <button type="button" onClick={newMemo} className={`${tmBtnPrimary} max-[720px]:ml-auto`}>
           <IconPlus />
           새 메모
@@ -202,7 +217,7 @@ export default function Memos({ store, me }: { store: MemoStore; me: string }) {
           {/* 메모 목록 */}
           <aside className={`${listing ? 'flex' : 'hidden'} min-h-0 w-full flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm
                              md:flex md:w-[300px] md:shrink-0`}>
-            <div className="relative flex-none border-b border-tm-line p-3">
+            <div className="relative flex-none border-b border-tm-line p-3 max-[720px]:hidden">
               <span className="pointer-events-none absolute left-[26px] top-1/2 -translate-y-1/2 text-tm-sub">
                 <IconSearch size={17} />
               </span>
@@ -219,12 +234,12 @@ export default function Memos({ store, me }: { store: MemoStore; me: string }) {
               ) : (
                 <ul className="space-y-0.5">
                   {shown.map((m) => {
-                    const on = m.id === memo?.id;
+                    const on = !phone && m.id === memo?.id;
                     const blank = isBlank(m);
                     return (
                       <li key={m.id}>
                         <button type="button" onClick={() => open(m.id)} aria-current={on ? 'page' : undefined}
-                          className={`flex w-full flex-col gap-0.5 rounded-tm-sm px-3 py-2.5 text-left transition-colors duration-150 ${
+                          className={`flex w-full flex-col gap-0.5 rounded-tm-sm px-3 py-2.5 text-left transition-colors duration-150 max-[720px]:py-3 max-[720px]:text-[16px] ${
                             on ? 'bg-tm-blue text-white focus-visible:outline-white' : 'text-tm-ink hover:bg-tm-tint'}`}>
                           <span className="flex w-full min-w-0 items-baseline gap-2">
                             <b className={`min-w-0 flex-1 truncate text-[14.5px] ${blank ? 'font-semibold' : 'font-bold'} ${
@@ -250,7 +265,7 @@ export default function Memos({ store, me }: { store: MemoStore; me: string }) {
           {/* 편집 - 늘 고칠 수 있는 상태다 */}
           {memo && (
             <div className={`${listing ? 'hidden' : 'flex'} tm-flow-clip min-w-0 flex-1 flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm md:flex`}>
-              <div className="tm-flow-bar flex flex-none flex-wrap items-center gap-x-3.5 gap-y-2 border-b border-tm-line px-7 py-3 max-[720px]:px-4">
+              <div className="tm-flow-bar flex flex-none max-[720px]:hidden flex-wrap items-center gap-x-3.5 gap-y-2 border-b border-tm-line px-7 py-3 max-[720px]:px-4">
                 <button type="button" onClick={() => setListing(true)} className={`${tmGhostBtn} md:hidden`}>
                   <IconArrow dir="left" />
                   목록
@@ -279,13 +294,13 @@ export default function Memos({ store, me }: { store: MemoStore; me: string }) {
                     bodyRef.current?.focus();
                   }}
                   placeholder="제목 (비워 둬도 됩니다)"
-                  className={`${tmFieldBase} h-12 w-full flex-none px-3.5 text-[17px] font-bold`} />
+                  className={`${tmFieldBase} h-12 w-full flex-none px-3.5 text-[17px] font-bold max-[720px]:h-11 max-[720px]:!bg-transparent max-[720px]:px-0 max-[720px]:text-[21px] max-[720px]:font-extrabold`} />
                 <label className="sr-only" htmlFor="memo-body">메모 내용</label>
                 <textarea id="memo-body" ref={bodyRef} value={memo.body}
                   onChange={(e) => store.update(memo.id, { body: e.target.value })}
                   placeholder="적는 대로 저장됩니다. 다른 팀원에게는 보이지 않습니다."
                   spellCheck={false}
-                  className={`${tmFieldBase} block min-h-[200px] w-full flex-1 resize-none p-4 text-[16px] leading-[1.7]`} />
+                  className={`${tmFieldBase} block min-h-[200px] w-full flex-1 resize-none p-4 text-[16px] leading-[1.7] max-[720px]:!bg-transparent max-[720px]:p-0`} />
               </div>
             </div>
           )}

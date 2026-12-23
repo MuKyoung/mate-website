@@ -8,8 +8,8 @@ import { freshPosts, markRead, useUnread } from './reads';
 import { isRemote } from './supabase';
 import type { Doc, Task } from './types';
 import {
-  Avatar, IconArrow, IconPlus, IconSearch, Modal, NewMark, tmBtn, tmBtnPrimary, tmCallout, tmCard, tmFieldBase, tmGhostBtn,
-  tmGhostDanger, tmIconBtnSm, tmInput, tmLabel, tmSelect, tmTab, tmTextBtn, tmTextarea, useConfirm,
+  Avatar, BarButton, IconArrow, IconPlus, IconSearch, Modal, MoreMenu, NewMark, PhoneHead, tmBtn, tmBtnPrimary, tmCallout, tmCard, tmFieldBase, tmGhostBtn,
+  tmGhostDanger, tmIconBtnSm, tmInput, tmLabel, tmSelect, tmTab, tmTextBtn, tmTextarea, useConfirm, usePhone, type SheetItem,
 } from './ui';
 import {
   COMMENT_MAX, TAG_LEN, TAG_MAX, TITLE_MAX, cleanTags, useBlogStore,
@@ -236,6 +236,7 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
     return post && comment ? { post, comment, n: Date.now() } : null;
   });
   const looking = useLooking();
+  const phone = usePhone();
 
   useEffect(() => { setModeNow(readMode()); }, []);
   const setMode = (m: ListMode) => {
@@ -518,8 +519,9 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
     </form>
   );
   const sidebar = (
-    <aside aria-label="블로그 메뉴" className={`flex min-w-0 flex-col gap-4 max-[1099px]:order-2 ${route.kind === 'write' ? 'max-[1099px]:hidden' : ''}`}>
-      <section className={sideCard}>
+    <aside aria-label="블로그 메뉴" className={`flex min-w-0 flex-col gap-4 max-[1099px]:order-2 ${route.kind === 'write' ? 'max-[1099px]:hidden' : ''} ${route.kind !== 'list' ? 'max-[720px]:hidden' : ''}`}>
+      {/* 휴대폰은 글쓰기 · 소식 · 카테고리가 위 띠와 탭에 있어 겹치는 칸을 뺀다 */}
+      <section className={`${sideCard} max-[720px]:hidden`}>
         <div className="flex items-center gap-3">
           <span aria-hidden className="grid h-12 w-12 flex-none place-items-center rounded-[14px] bg-tm-deep text-[20px] font-extrabold text-white">M</span>
           <div className="min-w-0">
@@ -540,7 +542,7 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
         </div>
       </section>
 
-      <section className={sideCard} aria-label="내 글 소식">
+      <section className={`${sideCard} max-[720px]:hidden`} aria-label="내 글 소식">
         <div className={sideHead}>
           <span className="inline-flex items-center gap-1.5">
             내 글 소식
@@ -569,7 +571,7 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
 
       {searchForm('max-[1099px]:hidden')}
 
-      <section className={sideCard} aria-label="카테고리">
+      <section className={`${sideCard} max-[720px]:hidden`} aria-label="카테고리">
         <div className={sideHead}>
           <span>카테고리</span>
           {admin && (
@@ -738,8 +740,30 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
       <div className="grid gap-6 min-[1100px]:grid-cols-[256px_minmax(0,1fr)] min-[1500px]:grid-cols-[280px_minmax(0,1fr)]">
         {sidebar}
         <div className="min-w-0 max-[1099px]:order-1">
-          {route.kind === 'list' && searchForm('mb-3 min-[1100px]:hidden')}
-          {(route.kind === 'list' || route.kind === 'activity') && chips}
+          {route.kind === 'list' && (
+            <PhoneHead title="블로그"
+              search={{ value: filter.q, placeholder: '블로그 글 검색', onSubmit: (q) => go({ q }), onChange: (v) => { if (!v && filter.q) go({}); } }}
+              tools={
+                <>
+                  <BarButton label="내 글 소식" badge={freshActs.length} onClick={() => setRoute({ kind: 'activity' })}><IconBell size={22} /></BarButton>
+                  <MoreMenu label="블로그 메뉴" items={[
+                    { label: '내가 쓴 글', onSelect: () => go({ author: me }) },
+                    { label: '앨범형으로 보기', checked: mode === 'album', onSelect: () => setMode(mode === 'album' ? 'list' : 'album') },
+                    ...(admin ? [{ label: '카테고리 관리', onSelect: () => setManage(true), sep: true }] : []),
+                  ]} />
+                </>
+              }
+              tabs={{
+                label: '카테고리',
+                value: filter.unread ? UNREAD : filter.author || filter.tag || filter.q ? null : filter.cat ?? '',
+                items: [{ id: '', label: '전체' }, { id: UNREAD, label: '안 읽은 글', badge: fresh.length }, ...tops.flatMap((c) => [c, ...kidsOf(c.id)]).map((c) => ({ id: c.id, label: c.name })),
+                  ...((catCount.get(NONE) ?? 0) > 0 ? [{ id: NONE, label: '미분류' }] : [])],
+                onPick: (id) => (id === UNREAD ? go({ unread: true }) : go({ cat: id || null })),
+              }}
+              primary={{ label: '글쓰기', onClick: () => setRoute({ kind: 'write', id: null }) }} />
+          )}
+          {route.kind === 'list' && !phone && searchForm('mb-3 min-[1100px]:hidden')}
+          {(route.kind === 'list' || route.kind === 'activity') && !phone && chips}
           {main}
         </div>
       </div>
@@ -843,8 +867,12 @@ function ActivityView({ acts, fresh, nameOf, onOpen, onReadAll, onBack }: {
 }) {
   const [more, setMore] = useState(PAGE_ACTS);
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="flex flex-col gap-5 max-[720px]:gap-3">
+      <PhoneHead title="내 글 소식" back={{ label: '글 목록으로', go: onBack }}
+        tools={fresh.size > 0 && (
+          <button type="button" onClick={onReadAll} className="tm-press h-11 rounded-full px-3 text-[14.5px] font-bold text-tm-blue">모두 읽음</button>
+        )} />
+      <div className="max-[720px]:hidden flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[26px] font-extrabold leading-[1.25] tracking-[-0.02em] text-tm-deep max-[900px]:text-[22px]">내 글 소식</h1>
           <p className="mt-1 text-[14px] text-tm-sub">
@@ -895,7 +923,7 @@ function NotifyToggle({ compact = false, onMore }: { compact?: boolean; onMore?(
   const [failed, setFailed] = useState(false);
   if (state === 'unsupported') {
     return compact ? null : (
-      <p className={`${tmCard} px-5 py-4 text-[14px] leading-[1.6] text-tm-sub`}>
+      <p className={`${tmCard} px-5 py-4 text-[14px] leading-[1.6] text-tm-sub max-[720px]:hidden`}>
         이 브라우저에서는 윈도우 알림을 쓸 수 없습니다. PC 의 Chrome 이나 Edge 에서 켜 주세요.
       </p>
     );
@@ -921,7 +949,7 @@ function NotifyToggle({ compact = false, onMore }: { compact?: boolean; onMore?(
   }
   const head = state === 'on' ? '윈도우 알림이 켜져 있습니다' : state === 'blocked' ? '브라우저가 이 사이트의 알림을 막고 있습니다' : '윈도우 알림이 꺼져 있습니다';
   return (
-    <section aria-label="윈도우 알림" className={`${tmCard} flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4`}>
+    <section aria-label="윈도우 알림" className={`${tmCard} max-[720px]:hidden flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4`}>
       <span className={`grid h-10 w-10 flex-none place-items-center rounded-full ${state === 'on' ? 'bg-tm-blue text-white' : 'bg-tm-tint text-tm-blue'}`}>
         <IconBell size={20} />
       </span>
@@ -1021,10 +1049,22 @@ function ListView({
       .sort((a, b) => score(b) - score(a)).slice(0, 4);
   }, [plain, cur, all, likesOf, commentCount]);
   const notices = shown.filter((p) => p.notice).slice(0, 5);
+  const phone = usePhone();
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-end justify-between gap-3 max-[720px]:gap-2">
+    <div className="flex flex-col gap-5 max-[720px]:gap-3">
+      {/* 휴대폰 - 카테고리는 탭이 말해 준다. 찾기 · 태그 · 글쓴이로 걸렀을 때와 읽지 않은 글이 있을 때만 한 줄 */}
+      {phone && (filter.q || filter.tag || filter.author || (filter.unread && fresh.size > 0)) && (
+        <div className="flex items-center gap-2 text-[14px] font-semibold text-tm-sub">
+          <h2 className="min-w-0 truncate text-[16px] font-extrabold text-tm-deep">{title}</h2>
+          <span className="flex-none tabular-nums">{shown.length}</span>
+          <button type="button" onClick={filter.unread ? onReadAll : onClear} className="-my-2 ml-auto min-h-11 flex-none px-1 font-bold text-tm-blue">
+            {filter.unread ? '모두 읽음' : '전체 보기'}
+          </button>
+        </div>
+      )}
+      {!phone && (
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 max-[720px]:flex-[1_1_110px]">
           <h1 className="text-[26px] font-extrabold leading-[1.25] tracking-[-0.02em] text-tm-deep max-[900px]:text-[22px]">{title}</h1>
           <p className="mt-1 text-[14px] text-tm-sub">
@@ -1059,6 +1099,7 @@ function ListView({
           </button>
         </div>
       </div>
+      )}
 
       {notices.length > 0 && cur === 1 && (
         <section aria-label="공지" className={`${tmCard} divide-y divide-tm-line px-4`}>
@@ -1074,7 +1115,23 @@ function ListView({
         </section>
       )}
 
-      {popular.length > 0 && (
+      {phone && popular.length > 0 && (
+        <section aria-label="인기 글" className={`${tmCard} px-4 pb-1.5 pt-3.5`}>
+          <p className="text-[14px] font-extrabold text-tm-deep">인기 글</p>
+          <ol>
+            {popular.slice(0, 3).map((p, i) => (
+              <li key={p.id}>
+                <button type="button" onClick={() => onOpen(p.id)} className="flex min-h-12 w-full items-center gap-3 text-left active:bg-tm-bg">
+                  <b className="w-3 flex-none text-[15px] font-extrabold tabular-nums text-tm-blue">{i + 1}</b>
+                  <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-tm-ink">{p.title}</span>
+                  <span className="inline-flex flex-none items-center gap-1 text-[13px] tabular-nums text-tm-sub"><IconHeart size={13} />{likesOf.get(p.id)?.length ?? 0}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+      {!phone && popular.length > 0 && (
         <section aria-label="인기 글">
           <p className="mb-2.5 text-[15px] font-extrabold text-tm-deep">인기 글</p>
           <ul className="grid grid-cols-2 gap-3 min-[900px]:grid-cols-4">
@@ -1232,16 +1289,21 @@ function PostView({
     return siblings.slice(start, start + 5);
   })();
   const comments = store.comments.filter((c) => c.post === post.id);
+  const menu: SheetItem[] = [
+    { label: '링크 복사', onSelect: onCopy },
+    ...(canEdit ? [{ label: '글 수정', onSelect: onEdit }, { label: '글 삭제', danger: true, sep: true, onSelect: onRemove }] : []),
+  ];
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5 max-[720px]:gap-3">
+      <PhoneHead title={catLabel(post.category)} back={{ label: '글 목록으로', go: onBack }} tools={<MoreMenu label="글 메뉴" items={menu} />} />
       <article className={`${tmCard} px-10 pb-8 pt-7 max-[900px]:px-6 max-[720px]:px-4 max-[720px]:pb-6 max-[720px]:pt-5`}>
         <div className="mx-auto max-w-[860px]">
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={onBack} className={`${tmGhostBtn} h-[34px] px-2.5`}>
+          <div className={`flex flex-wrap items-center gap-2 ${nextUnread ? '' : 'max-[720px]:hidden'}`}>
+            <button type="button" onClick={onBack} className={`${tmGhostBtn} h-[34px] px-2.5 max-[720px]:hidden`}>
               <IconArrow dir="left" />목록
             </button>
-            <button type="button" onClick={onCat} className="rounded-md px-1.5 py-1 text-[14px] font-bold text-tm-blue hover:underline">
+            <button type="button" onClick={onCat} className="rounded-md px-1.5 py-1 text-[14px] font-bold text-tm-blue hover:underline max-[720px]:hidden">
               {catLabel(post.category)}
             </button>
             {nextUnread && (
@@ -1252,7 +1314,7 @@ function PostView({
             )}
           </div>
 
-          <h1 className="mt-4 text-[30px] font-extrabold leading-[1.35] tracking-[-0.02em] text-tm-ink [overflow-wrap:anywhere] max-[720px]:text-[23px]">
+          <h1 className="mt-4 text-[30px] font-extrabold leading-[1.35] tracking-[-0.02em] text-tm-ink [overflow-wrap:anywhere] max-[720px]:mt-0 max-[720px]:text-[23px]">
             {post.notice && <span className="mr-2 align-middle text-[14px] font-bold text-tm-red">[공지]</span>}
             {post.title}
           </h1>
@@ -1271,7 +1333,7 @@ function PostView({
                 </p>
               </div>
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1.5 max-[720px]:hidden">
               <button type="button" onClick={onCopy} className={`${tmGhostBtn} h-[34px] px-3`}><IconLink />링크 복사</button>
               {canEdit && <button type="button" onClick={onEdit} className={`${tmGhostBtn} h-[34px] px-3`}>수정</button>}
               {canEdit && <button type="button" onClick={onRemove} className={`${tmGhostDanger} h-[34px] px-3`}>삭제</button>}
@@ -1630,7 +1692,14 @@ function Writer({ me, admin, post, store, refs, tops, kidsOf, defaultCat, confir
   return (
     <div className={`${tmCard} px-8 pb-8 pt-6 max-[900px]:px-5 max-[720px]:px-4 max-[720px]:pt-4`}>
       <div className="mx-auto flex max-w-[900px] flex-col gap-4">
-        <div className="flex flex-wrap items-center gap-2.5">
+        <PhoneHead title={post ? '글 수정' : '글쓰기'} back={{ label: '쓰기 그만두기', go: () => void cancel() }}
+          tools={
+            <>
+              <button type="button" onClick={publish} disabled={busy} className="tm-press h-9 flex-none rounded-full bg-tm-blue px-4 text-[14.5px] font-bold text-white disabled:opacity-50 [@media(pointer:coarse)]:h-11">{post ? '저장' : '발행'}</button>
+              {savedAt && <MoreMenu label="글쓰기 메뉴" items={[{ label: '임시 저장 지우기', danger: true, onSelect: () => void discard() }]} />}
+            </>
+          } />
+        <div className="flex flex-wrap items-center gap-2.5 max-[720px]:hidden">
           <h1 className="mr-auto text-[22px] font-extrabold text-tm-deep">{post ? '글 수정' : '글쓰기'}</h1>
           <span className="text-[13px] tabular-nums text-tm-sub max-[720px]:order-1 max-[720px]:flex-[1_1_55%]" aria-live="polite">
             {savedAt ? `임시 저장 ${whenOf(savedAt, true).split(' ').pop()}` : '쓰는 대로 이 브라우저에 임시 저장됩니다'}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import {
   COLOR_BYS, DEPTH_LABEL, KEY_FALLBACK, STATUSES, peopleOf, statusLabel,
@@ -697,21 +697,196 @@ export function DueBadge({ due, time, done }: { due: string | null; time?: strin
   );
 }
 
+/* ── 휴대폰 짜임(720px 이하) ─────────────────────────────
+   제목 줄 · 알약 줄 · 찾기 줄이 겹겹이 쌓여 내용이 밀려나던 것을, 앱처럼 자리를 나눴다(2026-12-23 사용자 요청).
+   - 위 띠: 화면 제목(또는 뒤로 가기) + 아이콘 동작 + 사람 메뉴. 찾기를 누르면 띠가 찾기 칸으로 바뀐다
+   - 띠 바로 아래: 보기 탭 한 줄(밑줄)
+   - 아래 메뉴 위: 그 화면의 주 동작 하나(떠 있는 단추)
+   화면(PageHead · PhoneHead)이 껍데기(TaskManagerClient)의 빈자리에 끼워 넣는다 */
+export const usePhone = () => useMediaQuery('(max-width: 720px)');
+
+type PhoneSlots = Record<'title' | 'search' | 'tools' | 'tabs' | 'fab', HTMLElement | null>;
+export const PhoneSlotsContext = createContext<PhoneSlots | null>(null);
+
+type PhoneTabItem = { id: string; label: string; badge?: number };
+export type PhoneHeadProps = {
+  title?: string;
+  /** 뒤로 가기 - 있으면 제목 왼쪽에 화살표를 두고 사람 메뉴 자리를 비운다 */
+  back?: { label: string; go(): void };
+  /** 제목 자리에 글자 대신 그릴 것(위키의 문서 고르기) */
+  heading?: React.ReactNode;
+  search?: { value: string; onChange(v: string): void; placeholder: string; /** 주면 글자마다가 아니라 확인을 눌렀을 때 찾는다 */ onSubmit?(v: string): void };
+  tools?: React.ReactNode;
+  tabs?: { label: string; value: string | null; items: readonly PhoneTabItem[]; onPick(id: string): void };
+  primary?: { label: string; onClick(): void };
+};
+
+/** 위 띠의 아이콘 단추 */
+export function BarButton({ label, onClick, badge = 0, pressed, disabled, children }: {
+  label: string; onClick(): void; badge?: number; pressed?: boolean; disabled?: boolean; children: React.ReactNode;
+}) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} aria-pressed={pressed} aria-label={badge > 0 ? `${label} ${badge}` : label}
+      className="tm-press relative grid h-11 w-11 flex-none place-items-center rounded-full text-tm-ink active:bg-[var(--tm-fill)] aria-pressed:text-tm-blue disabled:opacity-40">
+      {children}
+      {badge > 0 && (
+        <span aria-hidden className="absolute right-0.5 top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-tm-blue px-1 text-[11px] font-bold tabular-nums text-white">
+          {badge > 99 ? '99+' : badge}
+        </span>
+      )}
+    </button>
+  );
+}
+
+export type SheetItem = { label: string; onSelect(): void; danger?: boolean; disabled?: boolean; checked?: boolean; note?: string; sep?: boolean };
+
+/** ⋯ - 누르면 아래에서 올라오는 할 일 목록. 자주 쓰지 않는 동작을 화면에서 치운다 */
+export function MoreMenu({ label, items, className }: { label: string; items: SheetItem[]; className?: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" aria-label={label} aria-haspopup="dialog" onClick={() => setOpen(true)}
+        className={className ?? 'tm-press order-last grid h-11 w-11 flex-none place-items-center rounded-full text-tm-ink active:bg-[var(--tm-fill)]'}>
+        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden fill="currentColor">
+          <circle cx="4.5" cy="10" r="1.6" /><circle cx="10" cy="10" r="1.6" /><circle cx="15.5" cy="10" r="1.6" />
+        </svg>
+      </button>
+      {open && createPortal(
+        <Modal title={label} size="sm" onClose={() => setOpen(false)}>
+          <ul className="-mx-2 flex flex-col">
+            {items.map((it) => (
+              <li key={it.label} className={it.sep ? 'mt-1.5 border-t border-tm-line pt-1.5' : ''}>
+                <button type="button" disabled={it.disabled} aria-pressed={it.checked}
+                  onClick={() => { setOpen(false); it.onSelect(); }}
+                  className={`tm-press flex min-h-[52px] w-full items-center gap-3 rounded-tm-sm px-2 text-left text-[16px] font-semibold active:bg-tm-bg disabled:opacity-40 ${
+                    it.danger ? 'text-tm-red-deep' : 'text-tm-ink'}`}>
+                  <span className="min-w-0 flex-1">{it.label}</span>
+                  {it.note && <span className="flex-none text-[13px] text-tm-sub">{it.note}</span>}
+                  {it.checked && <span className="flex-none text-tm-blue"><IconCheck size={18} /></span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Modal>, document.body)}
+    </>
+  );
+}
+
+function PhoneTabs({ label, value, items, onPick }: NonNullable<PhoneHeadProps['tabs']>) {
+  const row = useRef<HTMLDivElement>(null);
+  /* 고른 탭이 화면 밖에 있으면 줄을 밀어 보이게 */
+  useEffect(() => {
+    const el = row.current;
+    const on = el?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (el && on) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;
+  }, [value]);
+  return (
+    <div ref={row} role="group" aria-label={label}
+      className="no-scrollbar relative flex h-[46px] overflow-x-auto overscroll-x-contain border-b border-tm-line px-1.5">
+      {items.map((t) => (
+        <button key={t.id} type="button" aria-pressed={value === t.id} onClick={() => onPick(t.id)}
+          className="relative flex h-full flex-none items-center gap-1 whitespace-nowrap px-2.5 text-[15px] font-semibold text-tm-sub focus-visible:-outline-offset-2
+                     after:absolute after:inset-x-2.5 after:bottom-0 after:h-[2.5px] after:rounded-full aria-pressed:font-bold aria-pressed:text-tm-deep aria-pressed:after:bg-tm-deep">
+          {t.label}
+          {(t.badge ?? 0) > 0 && <span className="text-[13px] font-bold tabular-nums text-tm-red">{t.badge}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function BarSearch({ value, onChange, onSubmit, placeholder, onClose }: NonNullable<PhoneHeadProps['search']> & { onClose(): void }) {
+  const [text, setText] = useState(value);
+  const shown = onSubmit ? text : value;
+  return (
+    <form role="search" className="flex min-w-0 flex-1 items-center gap-1" onSubmit={(e) => {
+      e.preventDefault();
+      onSubmit?.(text.trim());
+      (document.activeElement as HTMLElement | null)?.blur();
+    }}>
+      <div className="relative min-w-0 flex-1">
+        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-tm-sub"><IconSearch /></span>
+        <input data-bar-search type="text" inputMode="search" enterKeyHint="search" autoComplete="off" autoFocus={!value}
+          value={shown} placeholder={placeholder} aria-label={placeholder}
+          onChange={(e) => (onSubmit ? setText : onChange)(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}
+          className={`${tmFieldBase} h-11 w-full !bg-tm-card pl-11 pr-3 text-[16px]`} />
+      </div>
+      <button type="button" onClick={onClose} className="tm-press h-11 flex-none rounded-tm-sm px-2.5 text-[15px] font-bold text-tm-ink">취소</button>
+    </form>
+  );
+}
+
+/** 휴대폰의 위 띠 · 보기 탭 · 떠 있는 단추. 한 화면에서 여럿 써도 된다(바깥이 제목, 안쪽이 탭 · 찾기) */
+export function PhoneHead({ title, heading, back, search, tools, tabs, primary }: PhoneHeadProps) {
+  const isPhone = usePhone();
+  const slots = useContext(PhoneSlotsContext);
+  const [finding, setFinding] = useState(false);
+  if (!isPhone || !slots) return null;
+  const searching = !!search && (finding || search.value !== '');
+  return (
+    <>
+      {slots.title && (title !== undefined || heading) && createPortal(
+        <>
+          {back && (
+            <button type="button" data-bar-back onClick={back.go} aria-label={back.label}
+              className="tm-press -ml-2.5 grid h-11 w-11 flex-none place-items-center rounded-full text-tm-ink active:bg-[var(--tm-fill)]">
+              <IconArrow dir="left" size={22} />
+            </button>
+          )}
+          {heading ?? <h1 className={`min-w-0 truncate font-extrabold tracking-[-0.02em] text-tm-deep ${back ? 'text-[17px]' : 'text-[22px]'}`}>{title}</h1>}
+        </>, slots.title)}
+      {slots.search && search && searching && createPortal(
+        <BarSearch {...search} onClose={() => { setFinding(false); search.onChange(''); }} />, slots.search)}
+      {slots.tools && (search || tools) && createPortal(
+        <>
+          {/* 어느 화면이든 찾기는 맨 앞, ⋯ 는 맨 뒤 */}
+          {search && <span className="order-first flex"><BarButton label={search.placeholder} onClick={() => setFinding(true)}><IconSearch size={22} /></BarButton></span>}
+          {tools}
+        </>, slots.tools)}
+      {slots.tabs && tabs && createPortal(<PhoneTabs {...tabs} />, slots.tabs)}
+      {slots.fab && primary && createPortal(
+        <button type="button" onClick={primary.onClick}
+          className="tm-press pointer-events-auto grid h-14 w-14 place-items-center rounded-full bg-tm-blue text-white shadow-[0_6px_20px_rgba(16,32,80,0.28)]">
+          <IconPlus size={24} /><span className="sr-only">{primary.label}</span>
+        </button>, slots.fab)}
+    </>
+  );
+}
+
 /* ── 쪽 머리 ─────────────────────────────────────────
    큰 제목 + 설명 한 줄 + 저장 상태 알약, 오른쪽에 버튼들. 좁은 화면에서는 설명을 접는다. */
 export function PageHead({
   title,
   lead,
   saved,
+  phone,
   children,
 }: {
   title: string;
   lead?: React.ReactNode;
+  /** 휴대폰 짜임 - 위 띠 · 보기 탭 · 떠 있는 단추(PhoneHead). children 은 휴대폰에서 그리지 않으므로 같은 일을 여기에 다시 적는다 */
+  phone?: PhoneHeadProps;
   /** 저장 상태 - ok 는 초록 점, busy 는 회색 점(보내는 중), warn 은 빨간 점 */
   saved?: { tone: 'ok' | 'busy' | 'warn'; text: string };
   /** 오른쪽 버튼들 */
   children?: React.ReactNode;
 }) {
+  const isPhone = usePhone();
+  if (isPhone) {
+    return (
+      <>
+        <PhoneHead title={title} {...phone} />
+        {/* 저장하지 못했다는 알림은 늘 보인다 */}
+        {saved?.tone === 'warn' && (
+          <p className="mb-3 flex flex-none items-center gap-2 rounded-tm-sm bg-tm-red-tint px-3.5 py-2.5 text-[13.5px] font-semibold text-tm-red-deep">
+            <i className="h-2 w-2 flex-none rounded-full bg-tm-red" aria-hidden />{saved.text}
+          </p>
+        )}
+        {!phone && children && <div className="mb-3 flex flex-none flex-wrap items-center justify-end gap-2">{children}</div>}
+      </>
+    );
+  }
   return (
     /* 좁은 화면: 오른쪽 묶음을 풀어(contents) 버튼은 제목 옆에 붙인다. 보기 알약처럼 긴 줄은
        쓰는 쪽에서 order · basis-full 을 주어 다음 줄을 다 쓰게 한다 - 버튼 밑에 깔리지 않는다 */

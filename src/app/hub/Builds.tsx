@@ -11,7 +11,7 @@ import {
 } from './driveNotes';
 import { useMember } from './members';
 import {
-  Avatar, BottomSheet, IconClose, IconSearch, PageHead, tmBtn, tmBtnPrimary, tmFieldBase, tmGhostBtn, tmIconBtnSm, tmTextarea, useConfirm, useMediaQuery,
+  Avatar, BottomSheet, IconClose, IconSearch, PageHead, PhoneHead, tmBtn, tmBtnPrimary, tmFieldBase, tmGhostBtn, tmIconBtnSm, tmTextarea, useConfirm, useMediaQuery,
 } from './ui';
 
 /*
@@ -141,8 +141,14 @@ function BuildBoard({ files, me, admin }: { files: BuildFile[]; me: string; admi
   return (
     <div className="tm-fill tm-flow tm-flow-clip flex min-h-0 flex-1 overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="flex flex-none flex-col gap-2.5 border-b border-tm-line px-4 py-3 max-[720px]:px-3">
-          <div className={`flex flex-wrap items-center gap-1.5 ${swipeRow}`} role="group" aria-label="프로젝트">
+        {/* 휴대폰 - 프로젝트는 위 탭, 찾기는 위 띠. 여기에는 빌드 종류만 남는다 */}
+        <PhoneHead search={{ value: query, onChange: setQuery, placeholder: '빌드 파일 찾기' }}
+          tabs={{
+            label: '프로젝트', value: project ?? '', onPick: (id) => { setProject(id || null); setStage(null); },
+            items: [{ id: '', label: '전체' }, ...projects.map((p) => ({ id: p.id, label: p.name }))],
+          }} />
+        <div className={`flex flex-none flex-col gap-2.5 border-b border-tm-line px-4 py-3 max-[720px]:px-3 ${stages.length > 1 ? '' : 'max-[720px]:hidden'}`}>
+          <div className={`flex flex-wrap items-center gap-1.5 ${swipeRow} max-[720px]:hidden`} role="group" aria-label="프로젝트">
             <button type="button" aria-pressed={!project} onClick={() => { setProject(null); setStage(null); }} className={chip}>
               전체 <span className="ml-1 tabular-nums opacity-80">{num(files.length)}</span>
             </button>
@@ -153,7 +159,7 @@ function BuildBoard({ files, me, admin }: { files: BuildFile[]; me: string; admi
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            <div className="relative min-w-0 flex-[1_1_200px] max-w-[300px] max-[720px]:max-w-none">
+            <div className="relative min-w-0 flex-[1_1_200px] max-w-[300px] max-[720px]:hidden">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-tm-sub"><IconSearch size={16} /></span>
               <input type="text" inputMode="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="파일 이름 찾기"
                 aria-label="빌드 파일 찾기"

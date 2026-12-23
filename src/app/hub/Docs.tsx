@@ -20,7 +20,7 @@ import {
   type MenuEntry,
 } from './DocPanels';
 import {
-  Avatar, IconNav, IconPlus, IconSearch, Modal, PageHead, useConfirm,
+  Avatar, BarButton, IconChevron, IconNav, IconPlus, IconSearch, Modal, MoreMenu, PageHead, useConfirm, usePhone,
   tmBtn, tmBtnPrimary, tmCallout, tmEditBtn, tmFieldBase, tmGhostBtn, tmIconBtn, tmInput, tmTab, tmTextBtn,
 } from './ui';
 
@@ -473,6 +473,7 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
   /** 휴대폰(768px 미만) - 찾기 · 즐겨찾기 · 트리 · 휴지통을 담은 서랍 */
   const [drawer, setDrawer] = useState(false);
   const drawerBtn = useRef<HTMLButtonElement>(null);
+  const phone = usePhone();
   const closeDrawer = (focusBack = true) => {
     setDrawer(false);
     if (focusBack) requestAnimationFrame(() => drawerBtn.current?.focus({ preventScroll: true }));
@@ -1086,6 +1087,7 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
   const moveDoc = (moveId ? byId.get(moveId) : null) ?? doc;
 
   /** 찾기 · 즐겨찾기 · 트리 · 휴지통 · 가져오기 - PC 의 왼쪽 칸과 휴대폰 서랍이 같이 쓴다. 서랍에서 문서를 고르면 서랍을 닫는다 */
+  const canCreateDoc = store.ready && !store.loadError;
   const treePanel = (inDrawer: boolean) => {
     const pick = (id: string) => {
       select(id);
@@ -1093,6 +1095,12 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
     };
     return (
       <>
+        {inDrawer && canCreateDoc && (
+          <button type="button" onClick={() => { closeDrawer(false); setCreatingUnder(null); }}
+            className="tm-press mx-3 mt-3 flex h-11 flex-none items-center justify-center gap-1.5 rounded-tm-sm bg-tm-tint text-[15px] font-bold text-tm-blue">
+            <IconPlus size={17} />새 문서
+          </button>
+        )}
         <div className="relative flex-none border-b border-tm-line p-3">
           <span className="pointer-events-none absolute left-[26px] top-1/2 -translate-y-1/2 text-tm-sub">
             <IconSearch size={17} />
@@ -1309,6 +1317,41 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
         lead={view === 'map'
           ? `맨 위 문서 '${homeTitle}' 아래의 카테고리를 마인드맵 · 3D 그래프 · 그래프 · 프레젠테이션으로 봅니다. 마인드맵은 단계 단추로 펼칠 깊이를 고르고, 마인드맵과 PC 의 그래프는 문서를 누르면 바로 열립니다. 나머지는 고른 뒤 문서 열기 단추로 엽니다.`
           : '회의록, 요구사항, 인수인계처럼 팀이 함께 보는 문서를 모읍니다. 편집에서 / 를 누르면 표 · 목록 · 알림 상자를, [[ 를 치면 다른 문서나 작업을 넣습니다.'}
+        /* 휴대폰 - 위 띠가 곧 문서 막대다. 문서 이름을 누르면 문서 목록(찾기 · 트리)이 열리고, 댓글 · 편집 · ⋯ 가 오른쪽에 */
+        phone={view === 'map' ? {
+          title: '위키 지도', back: { label: '문서로 돌아가기', go: () => setView('doc') },
+          tools: <BarButton label="새 문서" onClick={() => setCreatingUnder(null)}><IconPlus size={22} /></BarButton>,
+        } : !doc ? {
+          tools: <BarButton label="문서 찾기" onClick={() => setDialog('find')}><IconSearch size={22} /></BarButton>,
+        } : {
+          heading: (
+            <button ref={drawerBtn} type="button" onClick={() => setDrawer(true)} aria-haspopup="dialog" aria-expanded={drawer}
+              aria-label={`문서 목록 열기 - 지금 문서 ${titleOf(doc)}`}
+              className="tm-press -ml-2 flex h-11 min-w-0 items-center gap-2 rounded-tm-sm px-2 text-left active:bg-[var(--tm-fill)]">
+              <span className="flex-none text-tm-ink"><IconNav name="sidebar" size={22} /></span>
+              <span className="min-w-0 truncate text-[17px] font-extrabold tracking-[-0.01em] text-tm-deep">{titleOf(doc)}{hidden.has(doc.id) ? ' (휴지통)' : ''}</span>
+              <span className="-ml-1 flex-none text-tm-sub"><IconChevron size={16} /></span>
+            </button>
+          ),
+          tools: (
+            <>
+              {wikiOn && !editing && (
+                <button ref={commentBtn} type="button" aria-label={`댓글 ${commentCount}개 ${commentsOpen ? '닫기' : '보기'}`}
+                  aria-expanded={commentsOpen} aria-controls="doc-comment-panel" onClick={() => (commentsOpen ? closeComments() : setCommentsOpen(true))}
+                  className="tm-press flex h-11 min-w-11 flex-none items-center justify-center gap-1 rounded-full px-2 text-[13.5px] font-bold text-tm-ink active:bg-[var(--tm-fill)]">
+                  <CommentGlyph />{commentCount > 0 && <span className="tabular-nums">{commentCount}</span>}
+                </button>
+              )}
+              {canEdit && (
+                <button type="button" onClick={() => setEditingId(editing ? null : doc.id)}
+                  className={`tm-press h-9 flex-none rounded-full px-3.5 text-[14.5px] font-bold [@media(pointer:coarse)]:h-11 ${editing ? 'bg-tm-blue text-white' : 'text-tm-blue active:bg-[var(--tm-fill)]'}`}>
+                  {editing ? '완료' : '편집'}
+                </button>
+              )}
+              <MoreMenu label="문서 메뉴" items={[{ label: '새 문서', onSelect: () => setCreatingUnder(null) }, ...menu]} />
+            </>
+          ),
+        }}
       >
         {/* 좁은 화면: 보기 알약은 '새 문서' 뒤로(같은 줄에 들어가면 한 줄) */}
         <div role="group" aria-label="위키 보기" className="flex flex-none items-center gap-1.5 max-[720px]:order-1">
@@ -1436,7 +1479,8 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
           </div>
         ) : (
           <div className="tm-flow-clip flex min-w-0 flex-1 flex-col overflow-hidden rounded-tm border border-tm-line bg-tm-card shadow-tm">
-            {/* 문서 막대 - 경로 · 함께 보는 사람 · 동작. 휴대폰은 한 줄(65px)로 두고 위에 붙는다(globals.css 의 서식 도구 자리와 맞춘 높이) */}
+            {!phone && (
+            /* 문서 막대 - 경로 · 함께 보는 사람 · 동작. 휴대폰은 한 줄(65px)로 두고 위에 붙는다(globals.css 의 서식 도구 자리와 맞춘 높이) */
             <div className="tm-flow-bar flex flex-none flex-wrap items-center gap-2 border-b border-tm-line px-5 py-2.5 max-[720px]:px-3 max-md:h-[65px] max-md:flex-nowrap">
               {/* 휴대폰 - 문서 목록 서랍(찾기 · 즐겨찾기 · 트리 · 휴지통)을 연다 */}
               <div className="min-w-0 flex-1 md:hidden">
@@ -1527,6 +1571,7 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
                 </DropMenu>
               </div>
             </div>
+            )}
 
             {/* 본문 + 목차 */}
             <div ref={scrollRef} className="tm-flow-body min-h-0 flex-1 overflow-y-auto">
@@ -1563,7 +1608,7 @@ export default function Docs({ store, me, tasks, onTaskClick, onNotice }: {
                   )}
 
                   {/* 아이콘 · 제목 */}
-                  {isHome && (
+                  {isHome && !phone && (
                     <p className="mb-2 flex flex-wrap items-center gap-2 text-[13px] font-semibold text-tm-sub">
                       <span className="rounded-full bg-tm-tint px-2.5 py-0.5 font-bold text-tm-deep">맨 위 문서</span>
                       위키 전체의 맨 위입니다. 이름과 내용은 바꿀 수 있고, 지우거나 옮길 수 없습니다.

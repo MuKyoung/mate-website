@@ -234,14 +234,19 @@ export default function Timeline({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* 보기 설정 */}
-      <div className={`mb-3.5 flex flex-none flex-wrap items-center gap-2.5 max-[720px]:mb-2.5 ${tmSwipe}`}>
+      <div className={`mb-3.5 flex flex-none flex-wrap items-center gap-2.5 max-[720px]:mb-2 max-[720px]:gap-1.5 ${tmSwipe}`}>
         <label className="sr-only" htmlFor="tl-group">묶는 기준</label>
         <select id="tl-group" value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)}
-          className={tmSelect}>
+          className={`${tmSelect} max-[720px]:order-1 max-[720px]:h-11 max-[720px]:flex-1 max-[720px]:text-[16px]`}>
           <option value="domain">영역별</option>
           <option value="assignee">책임자별</option>
         </select>
-        <div role="group" aria-label="보이는 기간" className="flex items-center gap-1.5">
+        {/* 휴대폰은 기간도 고르기 칸으로 - 이전 · 다음 · 오늘과 한 줄에 */}
+        <select aria-label="보이는 기간" value={weeks} onChange={(e) => setWeeks(Number(e.target.value))}
+          className={`${tmSelect} hidden h-11 text-[16px] max-[720px]:order-1 max-[720px]:block`}>
+          {[4, 6, 10].map((w) => <option key={w} value={w}>{w}주</option>)}
+        </select>
+        <div role="group" aria-label="보이는 기간" className="flex items-center gap-1.5 max-[720px]:hidden">
           {[4, 6, 10].map((w) => (
             <button key={w} type="button" onClick={() => setWeeks(w)} aria-pressed={weeks === w} className={tmTab}>
               {w}주
@@ -261,12 +266,12 @@ export default function Timeline({
           </button>
         </div>
         {parentIds.length > 0 && (
-          <button type="button" onClick={() => setClosed(allClosed ? new Set() : new Set(parentIds))} className={tmGhostBtn}
+          <button type="button" onClick={() => setClosed(allClosed ? new Set() : new Set(parentIds))} className={`${tmGhostBtn} max-[720px]:hidden`}
             title="상위 업무 아래의 하위 업무를 한꺼번에 접거나 폅니다">
             {allClosed ? '하위 업무 모두 펼치기' : '하위 업무 모두 접기'}
           </button>
         )}
-        <div className="ml-auto max-[720px]:ml-0">
+        <div className="ml-auto max-[720px]:hidden">
           <ColorByPicker id="tl-color" value={colorBy} onChange={onColorBy} onEdit={onEditColors} />
         </div>
       </div>
@@ -277,6 +282,14 @@ export default function Timeline({
           <div className="sticky left-0 z-20 shrink-0 border-r border-tm-line bg-tm-card" style={{ width: labelW }}>
             <div className="sticky top-0 z-10 flex h-[52px] items-end border-b border-tm-line bg-tm-card px-4 pb-2.5 text-[13px] font-bold text-tm-sub max-[640px]:px-3">
               작업
+              {/* 휴대폰은 위 줄이 좁아 한꺼번에 접는 단추를 여기에 */}
+              {parentIds.length > 0 && (
+                <button type="button" onClick={() => setClosed(allClosed ? new Set() : new Set(parentIds))}
+                  aria-label={allClosed ? '하위 업무 모두 펼치기' : '하위 업무 모두 접기'}
+                  className="-mb-2.5 -mr-3 ml-auto hidden h-11 w-11 place-items-center rounded-full text-tm-sub active:bg-tm-bg max-[720px]:grid">
+                  <span className={`transition-transform duration-150 ${allClosed ? '-rotate-90' : ''}`}><IconChevron size={16} /></span>
+                </button>
+              )}
             </div>
             {groups.map((g) => (
               <div key={g.id}>
@@ -302,10 +315,10 @@ export default function Timeline({
                         className="relative grid h-9 w-7 flex-none place-items-center rounded-md text-tm-sub transition-colors hover:bg-tm-card hover:text-tm-blue">
                         <span className={`transition-transform duration-150 ${open ? '' : '-rotate-90'}`}><IconChevron size={15} /></span>
                       </button>
-                    ) : <span className="w-7 flex-none" aria-hidden />}
+                    ) : <span className={`flex-none ${narrow ? (depth > 0 ? 'w-5' : 'w-2') : 'w-7'}`} aria-hidden />}
                     <button type="button" onClick={() => onOpen(t.id)} title={t.title}
                       className="flex h-full min-w-0 flex-1 items-center gap-2 text-left">
-                      <PriorityDot p={t.priority} />
+                      {!narrow && <PriorityDot p={t.priority} />}
                       {(() => { const lv = levelOf?.(t); return lv != null ? <LevelIcon level={lv} size={15} /> : null; })()}
                       <span className={`truncate max-[640px]:text-[13.5px] ${kids > 0 ? 'text-[14.5px] font-bold' : depth > 0 ? 'text-[14px] font-medium' : 'text-[14.5px] font-semibold'} ${
                         t.status === 'done' ? 'text-tm-sub line-through' : 'text-tm-ink'}`}>

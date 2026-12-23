@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useMembers } from './members';
 import { localDay } from './types';
 import {
-  Avatar, IconLock, IconPlus, IconSearch, Modal, PageHead, useConfirm,
+  Avatar, IconLock, IconPlus, IconSearch, Modal, MoreMenu, PageHead, useConfirm,
   tmBtn, tmBtnPrimary, tmCard, tmFieldBase, tmGhostBtn, tmGhostDanger, tmIconBtnSm, tmInput, tmLabel, tmTextarea,
 } from './ui';
 import {
@@ -278,7 +278,7 @@ export default function Accounts({ me, admin, onNotice }: {
   } else {
     body = (
       <div className="tm-fill tm-flow flex min-h-0 flex-1 flex-col">
-        <div className="mb-4 flex flex-none flex-wrap items-center gap-3">
+        <div className="mb-4 flex flex-none flex-wrap items-center gap-3 max-[720px]:hidden">
           <label htmlFor={searchId} className="sr-only">공용계정 찾기</label>
           <div className="relative w-[min(360px,100%)] max-[720px]:w-auto max-[720px]:flex-1">
             <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-tm-sub"><IconSearch /></span>
@@ -316,6 +316,11 @@ export default function Accounts({ me, admin, onNotice }: {
         lead="팀이 같이 쓰는 서비스 계정의 아이디와 비밀번호입니다. 비밀번호는 암호화해 보관하고, 보거나 복사할 때마다 누가 했는지 기록에 남습니다."
         saved={store.status === 'missing' ? { tone: 'warn', text: '공용계정 표 설정 전' }
           : store.status === 'error' ? { tone: 'warn', text: '공용계정을 읽지 못했습니다' } : undefined}
+        phone={{
+          search: ready && store.list.length > 0 ? { value: query, onChange: setQuery, placeholder: '공용계정 찾기' } : undefined,
+          tools: ready && admin && <MoreMenu label="공용계정 메뉴" items={[{ label: '전체 기록 보기', onSelect: () => setLogOf({ account: null }) }]} />,
+          primary: ready ? { label: '계정 추가', onClick: () => setEditing({ account: null }) } : undefined,
+        }}
       >
         {ready && admin && (
           <button type="button" onClick={() => setLogOf({ account: null })} aria-label="전체 기록" className={`${tmGhostBtn} h-[46px] max-[720px]:w-[46px] max-[720px]:px-0`}>
