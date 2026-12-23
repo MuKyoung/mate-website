@@ -231,7 +231,7 @@ export function useOwnTaskEdits(store: Store, me: string): Store {
 
 /* ── 블로그: 메뉴 숫자용 새 글 목록 ──────────────────────── */
 
-export interface FeedPost { id: string; author: string | null; createdAt: string }
+export interface FeedPost { id: string; author: string | null; createdAt: string; title: string }
 
 /** blogStore.ts 의 브라우저 저장 키 - 블로그 화면 코드를 Hub 첫 짐에 싣지 않으려고 따로 적는다 */
 const BLOG_LOCAL_KEY = 'mate.taskmanager.blog.v1';
@@ -241,18 +241,19 @@ function localFeed(): FeedPost[] {
     const v = JSON.parse(window.localStorage.getItem(BLOG_LOCAL_KEY) ?? 'null') as { posts?: unknown } | null;
     const posts = Array.isArray(v?.posts) ? (v.posts as Partial<FeedPost>[]) : [];
     return posts.flatMap((p) => (p && typeof p.id === 'string' && typeof p.createdAt === 'string'
-      ? [{ id: p.id, author: typeof p.author === 'string' ? p.author : null, createdAt: p.createdAt }] : []));
+      ? [{ id: p.id, author: typeof p.author === 'string' ? p.author : null, createdAt: p.createdAt, title: typeof p.title === 'string' ? p.title : '' }] : []));
   } catch {
     return [];
   }
 }
 
 /**
- * 최근 30일 블로그 글(번호 · 쓴 사람 · 쓴 시각만) - 블로그 화면을 열지 않아도 메뉴에 새 글 수를 단다.
- * 새 글 · 지운 글은 실시간으로, 그 밖에는 탭으로 돌아올 때와 5분마다 다시 읽는다
+ * 최근 30일 블로그 글(번호 · 쓴 사람 · 쓴 시각 · 제목만, 새것부터) - 블로그 화면을 열지 않아도 메뉴에 새 글 수를 단다.
+ * 새 글 · 지운 글은 실시간으로, 그 밖에는 탭으로 돌아올 때와 5분마다 다시 읽는다.
+ * 처음 읽기 전에는 null
  */
-export function useBlogFeed(me: string): FeedPost[] {
-  const [posts, setPosts] = useState<FeedPost[]>([]);
+export function useBlogFeed(me: string): FeedPost[] | null {
+  const [posts, setPosts] = useState<FeedPost[] | null>(null);
   useEffect(() => {
     if (!me) return;
     let alive = true;
@@ -263,12 +264,13 @@ export function useBlogFeed(me: string): FeedPost[] {
         return;
       }
       const floor = new Date(Date.now() - KEEP).toISOString();
-      const { data, error } = await sb().from('tm_blog_posts').select('id, author, created_at')
+      const { data, error } = await sb().from('tm_blog_posts').select('id, author, created_at, title')
         .gt('created_at', floor).order('created_at', { ascending: false }).limit(300);
       // 표가 없거나(블로그 SQL 전) 연결 문제면 그대로 둔다
-      if (!alive || error || !data) return;
-      setPosts((data as { id: string; author: string | null; created_at: string }[])
-        .map((r) => ({ id: r.id, author: r.author ?? null, createdAt: r.created_at })));
+      if (!alive) return;
+      if (error || !data) { setPosts((p) => p ?? []); return; }
+      setPosts((data as { id: string; author: string | null; created_at: string; title: string | null }[])
+        .map((r) => ({ id: r.id, author: r.author ?? null, createdAt: r.created_at, title: r.title ?? '' })));
     };
     const soon = () => {
       if (timer) clearTimeout(timer);
@@ -297,6 +299,6 @@ export function useBlogFeed(me: string): FeedPost[] {
 }
 
 /** 남이 쓴 글 중 아직 열어 보지 않은 것 */
-export function freshPosts<P extends FeedPost>(posts: P[], me: string, unread: UnreadTest): P[] {
+export function freshPosts<P extends Omit<FeedPost, 'title'>>(posts: P[], me: string, unread: UnreadTest): P[] {
   return posts.filter((p) => p.author !== me && unread(p.id, p.createdAt));
 }

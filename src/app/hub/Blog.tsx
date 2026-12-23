@@ -212,7 +212,7 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
   const [confirm, confirmNode] = useConfirm();
 
   const [route, setRouteNow] = useState<Route>(() => {
-    if (jumpTo) return { kind: 'post', id: jumpTo.post };
+    if (jumpTo) return jumpTo.post ? { kind: 'post', id: jumpTo.post } : { kind: 'list' };
     if (typeof window === 'undefined') return { kind: 'list' };
     const q = new URLSearchParams(window.location.search);
     const id = q.get('post');
@@ -220,14 +220,14 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
     // Windows 위젯의 블로그 알림 · 종 - '내 글 소식' 모아 보기
     return q.get('blog') === 'activity' ? { kind: 'activity' } : { kind: 'list' };
   });
-  const [filter, setFilter] = useState<Filter>(NO_FILTER);
+  const [filter, setFilter] = useState<Filter>(() => (jumpTo && !jumpTo.post ? { ...NO_FILTER, unread: true } : NO_FILTER));
   const [page, setPage] = useState(1);
   const [mode, setModeNow] = useState<ListMode>('list');
   const [manage, setManage] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   /** 블로그 소식에서 누른 댓글 - 글을 열고 그 자리로 내려가 잠깐 밝힌다(n 이 바뀌면 다시) */
   const [focus, setFocus] = useState<{ post: string; comment: string; n: number } | null>(() => {
-    if (jumpTo) return jumpTo.comment ? { post: jumpTo.post, comment: jumpTo.comment, n: jumpTo.n } : null;
+    if (jumpTo) return jumpTo.post && jumpTo.comment ? { post: jumpTo.post, comment: jumpTo.comment, n: jumpTo.n } : null;
     if (typeof window === 'undefined') return null;
     // Windows 위젯 알림에서 연 댓글(?post=<글>&comment=<댓글>)
     const q = new URLSearchParams(window.location.search);
@@ -258,6 +258,13 @@ export default function Blog({ me, admin, docs, tasks, onOpenDoc, onTaskOpen, on
   const jumpN = jumpTo?.n;
   useEffect(() => {
     if (!jumpTo) return;
+    if (!jumpTo.post) {
+      setRoute({ kind: 'list' });
+      setFilter({ ...NO_FILTER, unread: true });
+      setPage(1);
+      onJumpDone?.();
+      return;
+    }
     setRoute({ kind: 'post', id: jumpTo.post });
     setFocus(jumpTo.comment ? { post: jumpTo.post, comment: jumpTo.comment, n: jumpTo.n } : null);
     onJumpDone?.();

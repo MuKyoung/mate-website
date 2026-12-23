@@ -49,7 +49,9 @@ Trust this map. Do not scan the file tree to rediscover structure.
   Toss-like look, use `tm-soft` / `tm-field` / `tm-press`, PC unchanged; at 720px and
   below every screen puts its title, search, tabs, ⋯ menu and single round add button
   in the shell's top bar via `PhoneHead` / `PageHead phone={…}` in `ui.tsx`, never as
-  extra rows in the page). Installable
+  extra rows in the page). Phones open on `Today.tsx` (due today, today's events,
+  unread blog posts; `PHONE_QUERY` in `TaskManagerClient.tsx`; a refresh or deep link
+  keeps its own screen). Installable
   PWA: `Pwa.tsx`, `public/hub.webmanifest`, `public/hub-sw.js` (offline page only, no
   caching). With `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`
   at build time it uses Supabase (login, `remote.ts`, `team.ts`; schema/RLS in

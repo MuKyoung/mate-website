@@ -35,6 +35,11 @@ const Docs = dynamic(() => import('./Docs'), {
   ssr: false,
   loading: () => <div className="flex flex-1 items-center justify-center text-[15px] font-semibold text-tm-sub">불러오는 중…</div>,
 });
+/* 휴대폰의 첫 화면 '오늘' - PC 는 받지 않는다 */
+const Today = dynamic(() => import('./Today'), {
+  ssr: false,
+  loading: () => <div className="flex flex-1 items-center justify-center text-[15px] font-semibold text-tm-sub">불러오는 중…</div>,
+});
 /* 일간 · 주간보고는 열 때만 받고, 그때 보고 표에 붙는다 - 작업 화면의 첫 로딩은 그대로 */
 const Reports = dynamic(() => import('./Reports'), {
   ssr: false,
@@ -131,7 +136,7 @@ interface Account {
 }
 
 type View = 'backlog' | 'board' | 'list' | 'timeline' | 'calendar' | 'roadmap';
-type Section = 'tasks' | 'org' | 'schedule' | 'accounts' | 'drive' | 'builds' | 'docs' | 'meetings' | 'memos' | 'daily' | 'weekly' | 'blog' | 'news';
+type Section = 'today' | 'tasks' | 'org' | 'schedule' | 'accounts' | 'drive' | 'builds' | 'docs' | 'meetings' | 'memos' | 'daily' | 'weekly' | 'blog' | 'news';
 
 /** 보기 - hint 는 쪽 머리의 설명 줄에 나온다 */
 const VIEWS: { id: View; label: string; key: string; hint: string }[] = [
@@ -154,6 +159,13 @@ const navTitle = (it: NavItem) => ((it.alert ?? 0) > 0 ? `${it.label} 새 소식
 type NavGroup = { label?: string; action?: { text: string; label: string; go(): void }; items: NavItem[] };
 
 const PREF_KEY = 'mate.taskmanager.prefs.v1';
+
+/** '오늘' 화면이 있는 곳 - 휴대폰(세로 720 이하, 가로로 들면 낮은 손가락 화면). 태블릿 · PC 는 없다 */
+const PHONE_QUERY = '(max-width: 720px), (max-height: 500px) and (pointer: coarse)';
+/** 이 탭(앱을 한 번 켠 동안)에서 이미 첫 화면을 보였다 - 새로고침하면 보던 화면을 그대로 둔다 */
+const OPENED_KEY = 'mate.hub.opened.v1';
+/** 이 주소들로 들어오면 그 화면을 먼저 연다 */
+const DEEP_LINKS = ['doc', 'view', 'post', 'blog', 'meeting', 'task'];
 
 /** 완료한 업무를 얼마나 남겨 둘까 - 마지막으로 고친 날부터 센 날수. hide 는 완료를 모두 숨기고, all 은 모두 보인다 */
 type DoneKeep = 'hide' | 7 | 14 | 30 | 'all';
@@ -545,10 +557,21 @@ function Workspace({ account }: { account?: Account }) {
       if (saved && MEMBERS.some((m) => m.id === saved)) setLocalMe(saved);
     } catch { /* 저장이 막힌 환경 */ }
 
-    // 마지막으로 보던 화면으로 돌아온다
+    /* 휴대폰은 켤 때마다 '오늘'이 먼저 나온다. 보던 중에 새로고침했거나 링크로 들어왔으면 그 화면을 둔다 */
+    const q = new URLSearchParams(window.location.search);
+    const onPhoneNow = window.matchMedia(PHONE_QUERY).matches;
+    let opened = false;
+    try {
+      opened = window.sessionStorage.getItem(OPENED_KEY) === '1';
+      window.sessionStorage.setItem(OPENED_KEY, '1');
+    } catch { /* 저장이 막힌 환경 */ }
+    const todayFirst = onPhoneNow && !opened && !DEEP_LINKS.some((k) => q.has(k));
+
+    // 그 밖에는 마지막으로 보던 화면으로 돌아온다
     const p = readPrefs();
+    if (todayFirst) setSection('today');
     if (p) {
-      if (p.section) setSection(p.section);
+      if (p.section && !todayFirst) setSection(p.section === 'today' && !onPhoneNow ? 'tasks' : p.section);
       if (p.view) setView(p.view);
       if (p.scope) setScope(p.scope);
       if (p.priority) setPriorityFilter(p.priority);
@@ -560,7 +583,6 @@ function Workspace({ account }: { account?: Account }) {
     }
     setRail(typeof p?.rail === 'boolean' ? p.rail : window.innerWidth < 1200);
     // 위키 문서 링크(?doc=)로 들어왔으면 위키를 연다
-    const q = new URLSearchParams(window.location.search);
     if (q.has('doc')) setSection('docs');
     // 갤럭시 홈 화면 위젯('MATE 오늘' 앱, android-widget/)에서 들어왔다 - ?view=calendar 는 그 보기로,
     // ?task=<id> 는 작업 화면으로 와서 목록을 읽은 뒤 그 작업을 연다(아래 효과)
@@ -588,6 +610,12 @@ function Workspace({ account }: { account?: Account }) {
         { section, view, scope, priority: priorityFilter, doneKeep, assignee: assigneeFilter, colorBy, rail, topOnly } satisfies Prefs));
     } catch { /* noop */ }
   }, [prefsLoaded, section, view, scope, priorityFilter, doneKeep, assigneeFilter, colorBy, rail, topOnly]);
+
+  /* 창을 넓혀 '오늘'이 없는 크기가 되면 작업으로 */
+  const onPhone = useMediaQuery(PHONE_QUERY);
+  useEffect(() => {
+    if (prefsLoaded && section === 'today' && !window.matchMedia(PHONE_QUERY).matches) setSection('tasks');
+  }, [prefsLoaded, section, onPhone, setSection]);
 
   const pickMe = (id: string) => {
     setLocalMe(id);
@@ -985,7 +1013,8 @@ function Workspace({ account }: { account?: Account }) {
   const newTasks = useMemo(() => freshTasks(tasksAll, me, taskUnread), [tasksAll, me, taskUnread]);
   const newTaskIds = useMemo(() => new Set(newTasks.map((t) => t.id)), [newTasks]);
   const newDocCount = useMemo(() => freshDocs(docStore.docs, me, docUnread).length, [docStore.docs, me, docUnread]);
-  const newPostCount = useMemo(() => freshPosts(blogFeed, me, blogUnread).length, [blogFeed, me, blogUnread]);
+  const newPosts = useMemo(() => (blogFeed ? freshPosts(blogFeed, me, blogUnread) : null), [blogFeed, me, blogUnread]);
+  const newPostCount = newPosts?.length ?? 0;
   /* 블로그 소식 - 내 글에 달린 댓글 · 공감, 내 댓글의 답글. 안 본 것은 블로그 숫자에 더하고,
      새로 오면 Hub 를 보고 있을 때는 아래 알림, 다른 창을 보고 있으면 윈도우 알림(blogNotify.ts) */
   const blogActs = useBlogActivity(me);
@@ -1033,6 +1062,17 @@ function Workspace({ account }: { account?: Account }) {
   /* 업무 페이지를 열면 주소에 ?task=<id> 를 달아 둔다 - 새로 고쳐도 그 업무가 열리고, 주소를 복사해 보낼 수 있고,
      브라우저의 뒤로 가기로 목록에 돌아온다 */
   const shownTask = section === 'tasks' ? openId : null;
+  /** '오늘'에서 연 업무 - 닫거나 뒤로 가면 작업 목록이 아니라 '오늘'로 돌아간다 */
+  const fromToday = useRef(false);
+  const closeTask = useCallback(() => {
+    setOpenId(null);
+    if (fromToday.current) setSectionNow('today');
+    fromToday.current = false;
+  }, []);
+  useEffect(() => {
+    if (!shownTask) fromToday.current = false;
+  }, [shownTask]);
+  const openFromToday = (id: string) => setSection('tasks', () => { fromToday.current = true; setOpenId(id); });
   useEffect(() => {
     if (!prefsLoaded) return;
     const url = new URL(window.location.href);
@@ -1046,12 +1086,13 @@ function Workspace({ account }: { account?: Account }) {
   useEffect(() => {
     const onPop = () => {
       const id = new URLSearchParams(window.location.search).get('task');
+      if (!id) { closeTask(); return; }
       setOpenId(id);
-      if (id) setSectionNow('tasks');
+      setSectionNow('tasks');
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, []);
+  }, [closeTask]);
 
   /* 열어 둔 작업이 다른 곳에서 지워지면 창을 닫고 알린다. openId 도 비워 나중에 되살아나도 저절로 열리지 않게 한다 */
   const openMissing = !!openId && store.ready && !open;
@@ -1084,10 +1125,11 @@ function Workspace({ account }: { account?: Account }) {
   const [creatingSprint, setCreatingSprint] = useState<string | null>(null);
   const boardSprint = view === 'board' && activeSprints.length === 1 ? activeSprints[0].id : null;
   const handleCreate = useCallback((d: Draft) => {
-    const t = store.create({ ...d, owner: me, sprintId: creatingSprint ?? boardSprint });
+    const t = store.create({ ...d, owner: me, sprintId: creatingSprint ?? (sectionRef.current === 'today' ? null : boardSprint) });
     setCreating(null);
     setCreatingDue(null);
     setCreatingSprint(null);
+    if (sectionRef.current === 'today') { fromToday.current = true; setSectionNow('tasks'); }
     setOpenId(t.id);
   }, [store, me, creatingSprint, boardSprint]);
 
@@ -1101,7 +1143,7 @@ function Workspace({ account }: { account?: Account }) {
 
   /* 새 작업의 처음 값 - 보고 있는 영역, 담당은 나(담당자로 걸러 보는 중이면 그 사람, 미배정으로 걸러 보면 비움) */
   const newDomain = scope.kind === 'domain' && domains.some((d) => d.id === scope.id) ? scope.id : defaultDomain(domains);
-  const newAssignee = scope.kind === 'mine' || assigneeFilter === 'all' ? me : assigneeFilter === 'none' ? null : assigneeFilter;
+  const newAssignee = section === 'today' || scope.kind === 'mine' || assigneeFilter === 'all' ? me : assigneeFilter === 'none' ? null : assigneeFilter;
 
   /** 나만 보기 · 참고자료 - Supabase 에 그 칸(SQL)이 아직 없으면 숨긴다 */
   const taskExtras: Extras | undefined = store.extras ? {
@@ -1230,6 +1272,7 @@ function Workspace({ account }: { account?: Account }) {
   const nav: NavGroup[] = [
     {
       items: [
+        ...(onPhone ? [{ key: 'today', label: '오늘', icon: 'today' as const, active: section === 'today', go: () => setSection('today') }] : []),
         { key: 'all', label: '모든 작업', icon: 'board', count: counts.open,
           active: section === 'tasks' && scope.kind === 'all', go: () => goTasks({ kind: 'all' }) },
         { key: 'mine', label: '내 작업', icon: 'mine', alert: newTasks.length,
@@ -1378,12 +1421,12 @@ function Workspace({ account }: { account?: Account }) {
       </div>
     ));
 
-  /* 좁은 화면 아래쪽 - 자주 쓰는 셋 + 전체 메뉴 */
-  const tabs = nav.flatMap((g) => g.items).filter((it) => it.key === 'all' || it.key === 'mine' || it.key === 'docs');
+  /* 좁은 화면 아래쪽 - 자주 쓰는 셋(휴대폰은 맨 앞에 '오늘') + 전체 메뉴 */
+  const tabs = nav.flatMap((g) => g.items).filter((it) => it.key === 'today' || it.key === 'all' || it.key === 'mine' || it.key === 'docs');
   const inTabs = tabs.some((t) => t.active);
   /* 가로로 든 휴대폰처럼 낮은 화면에서는 그림과 글자를 한 줄에 두어 본문 자리를 늘린다 */
   const tabItem = (active: boolean) =>
-    `tm-press flex min-h-[54px] flex-col items-center justify-center gap-[3px] rounded-tm-sm text-[12px]
+    `tm-press flex min-h-[54px] min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-tm-sm text-[12px]
      [@media(max-height:500px)]:min-h-10 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:gap-1.5 ${
       active ? 'font-bold text-tm-deep [&_svg]:stroke-[2.3]' : 'font-semibold text-tm-sub'}`;
 
@@ -1590,7 +1633,7 @@ function Workspace({ account }: { account?: Account }) {
         rail ? 'px-2 pt-4' : 'px-4 pt-[22px]'}`}>
         {rail ? (
           <div className="mb-2 flex flex-col items-center gap-1.5">
-            <button type="button" onClick={() => goTasks({ kind: 'all' })} aria-label="Hub 처음 화면"
+            <button type="button" onClick={() => (onPhone ? setSection('today') : goTasks({ kind: 'all' }))} aria-label="Hub 처음 화면"
               className="grid min-h-11 place-items-center rounded-tm-sm px-1.5">
               <Image src="/images/logo.png" alt="" width={64} height={16} priority className="h-auto w-[64px]" />
             </button>
@@ -1601,7 +1644,7 @@ function Workspace({ account }: { account?: Account }) {
           </div>
         ) : (
           <div className="mb-1 flex items-start justify-between gap-2">
-            <button type="button" onClick={() => goTasks({ kind: 'all' })} aria-label="Hub 처음 화면"
+            <button type="button" onClick={() => (onPhone ? setSection('today') : goTasks({ kind: 'all' }))} aria-label="Hub 처음 화면"
               className="flex flex-col items-start gap-2.5 rounded-tm-sm px-2.5 pb-3.5 text-left">
               <Image src="/images/logo.png" alt="" width={124} height={31} priority className="h-auto w-[124px]" />
               <span className="rounded-full bg-tm-tint px-[11px] py-[3px] text-[12.5px] font-bold text-tm-deep">Hub</span>
@@ -1684,7 +1727,7 @@ function Workspace({ account }: { account?: Account }) {
           {/* 휴대폰(720 이하) - 로고 대신 화면 제목. 찾는 동안은 띠가 통째로 찾기 칸이 된다 */}
           <div ref={setBarTitle} className="peer flex min-w-0 flex-1 items-center empty:hidden min-[721px]:hidden group-has-[[data-bar-search]]/bar:hidden" />
           <div ref={setBarSearch} className="flex min-w-0 flex-1 items-center empty:hidden min-[721px]:hidden" />
-          <button type="button" onClick={() => goTasks({ kind: 'all' })} aria-label="Hub 처음 화면"
+          <button type="button" onClick={() => (onPhone ? setSection('today') : goTasks({ kind: 'all' }))} aria-label="Hub 처음 화면"
             className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-tm-sm max-[720px]:hidden max-[720px]:peer-empty:flex">
             <Image src="/images/logo.png" alt="" width={96} height={24} className="h-auto w-[96px]" />
             <span className="whitespace-nowrap rounded-full bg-tm-tint px-[9px] py-0.5 text-[12px] font-bold text-tm-deep">Hub</span>
@@ -1734,7 +1777,21 @@ function Workspace({ account }: { account?: Account }) {
         <div className="tm-page flex min-h-0 flex-1 flex-col px-11 pb-7 pt-10 max-[1500px]:px-8 max-[900px]:px-4 max-[900px]:pb-4 max-[900px]:pt-5">
           <div className="tm-page-inner mx-auto flex min-h-0 w-full max-w-[1560px] flex-1 flex-col min-[1800px]:max-w-[2200px]">
 
-            {section === 'drive' ? (
+            {section === 'today' ? (
+              <>
+                <InstallBanner mode={app.mode} onInstall={app.install} />
+                <Today me={me} tasks={tasksAll} today={todayKey} posts={newPosts} saved={saved}
+                  taskError={store.loadError ?? null} onRetry={() => void retryLoad()}
+                  onTask={openFromToday}
+                  onMine={() => goTasks({ kind: 'mine' })}
+                  onSchedule={() => setSection('schedule')}
+                  onPost={(post) => setSection('blog', () => setBlogJump({ post, comment: null, n: Date.now() }))}
+                  onPosts={() => setSection('blog', () => setBlogJump({ post: null, comment: null, n: Date.now() }))}
+                  /* 오늘 화면에서 만드는 작업은 오늘 마감으로 채워 둔다(창에서 고칠 수 있다) */
+                  onNew={() => createAt(todayKey)}
+                  onNotice={(text, tone) => setToast({ text, undo: false, tone: tone === 'err' ? 'err' : undefined })} />
+              </>
+            ) : section === 'drive' ? (
               /* 빈 새 폴더 지우기는 관리자만(드라이브 쪽 웹 앱도 다시 본다) */
               <Drive me={me} admin={!!account && account.me.isAdmin === true} />
             ) : section === 'builds' ? (
@@ -1810,12 +1867,12 @@ function Workspace({ account }: { account?: Account }) {
                 onNotice={(text, tone) => setToast({ text, undo: false, tone: tone === 'err' ? 'err' : undefined })} />
             ) : open ? (
               /* 업무 페이지 - 목록 자리에 연다. 뒤로 가기 · Esc · 왼쪽 단추로 목록에 돌아온다 */
-              <TaskPage task={open} tasks={tasksAll} backLabel={`${scopeTitle} · ${currentView.label}`}
+              <TaskPage task={open} tasks={tasksAll} backLabel={fromToday.current ? '오늘' : `${scopeTitle} · ${currentView.label}`}
                 knownLabels={knownLabels} unsaved={sync === 'error'}
                 family={family} extras={taskExtras} times={store.times} crew={!!store.crew}
                 onUpdate={(patch) => store.update(open.id, patch)}
-                onRemove={() => { store.remove(open.id); setOpenId(null); }}
-                onClose={() => setOpenId(null)}
+                onRemove={() => { store.remove(open.id); closeTask(); }}
+                onClose={closeTask}
                 onOpenTask={(ref) => {
                   const hit = findTask(ref);
                   if (hit) setOpenId(hit.id);
@@ -2130,7 +2187,7 @@ function Workspace({ account }: { account?: Account }) {
 
         {/* ── 좁은 화면: 아래쪽 메뉴 ── */}
         <nav aria-label="Hub 메뉴"
-          className="grid flex-none grid-cols-4 gap-1 rounded-t-[20px] border-t border-tm-line bg-tm-card px-2 pb-[calc(6px+env(safe-area-inset-bottom))] pt-1.5 min-[901px]:hidden">
+          className="flex flex-none gap-1 rounded-t-[20px] border-t border-tm-line bg-tm-card px-2 pb-[calc(6px+env(safe-area-inset-bottom))] pt-1.5 min-[901px]:hidden">
           {tabs.map((t) => (
             <button key={t.key} type="button" onClick={t.go} aria-current={t.active ? 'page' : undefined} className={tabItem(t.active)}>
               <span className="relative">

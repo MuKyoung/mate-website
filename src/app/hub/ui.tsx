@@ -349,9 +349,17 @@ export function useMediaQuery(query: string): boolean {
 }
 
 /** 메뉴 아이콘 */
-export type NavIcon = 'star' | 'board' | 'mine' | 'drive' | 'build' | 'wiki' | 'meeting' | 'schedule' | 'memo' | 'home' | 'menu' | 'phone' | 'monitor' | 'sidebar' | 'filter' | 'mindmap' | 'daily' | 'weekly' | 'org' | 'key' | 'blog' | 'news' | 'sun' | 'moon';
+export type NavIcon = 'today' | 'star' | 'board' | 'mine' | 'drive' | 'build' | 'wiki' | 'meeting' | 'schedule' | 'memo' | 'home' | 'menu' | 'phone' | 'monitor' | 'sidebar' | 'filter' | 'mindmap' | 'daily' | 'weekly' | 'org' | 'key' | 'blog' | 'news' | 'sun' | 'moon';
 export function IconNav({ name, size = 20 }: { name: NavIcon; size?: number }) {
   const paths: Record<NavIcon, React.ReactNode> = {
+    /* 오늘 - 달력에 오늘 한 칸 */
+    today: (
+      <>
+        <rect x="3" y="4.5" width="14" height="12.5" rx="2" />
+        <path d="M3 8.5h14M7 2.5v3.5M13 2.5v3.5" />
+        <circle cx="10" cy="12.7" r="1.7" fill="currentColor" stroke="none" />
+      </>
+    ),
     /* 모든 작업 - 보드의 칸 */
     board: (
       <>

@@ -29,8 +29,8 @@ export interface BlogActivity {
   at: string;
 }
 
-/** 블로그 화면이 넘기는 글 하나로 여는 요청 - n 이 바뀌면 다시 연다 */
-export interface BlogJump { post: string; comment: string | null; n: number }
+/** 블로그를 글 하나로(post 가 null 이면 안 읽은 글 목록으로) 여는 요청 - n 이 바뀌면 다시 연다 */
+export interface BlogJump { post: string | null; comment: string | null; n: number }
 
 interface ActPost { id: string; title: string; author: string | null }
 interface ActComment { id: string; post: string; parentId: string | null; author: string | null; body: string; removed: boolean; createdAt: string }
