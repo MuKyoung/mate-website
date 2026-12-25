@@ -1,7 +1,33 @@
 {
  "version": 1,
- "updatedAt": "2026-12-24T02:19:59.060Z",
+ "updatedAt": "2026-12-25T02:16:02.353Z",
  "items": [
+  {
+   "id": "n87acca224463",
+   "date": "2026-12-25",
+   "collectedAt": "2026-12-25T02:16:02.353Z",
+   "publishedAt": "2026-12-21",
+   "kind": "tool",
+   "claude": true,
+   "topics": [
+    "game",
+    "web"
+   ],
+   "platform": "web",
+   "source": "Claude 공식 변경 기록",
+   "title": "Claude Opus 5.6 · Sonnet 5.6, 자기 작업에 걸릴 시간을 더 현실적으로 말해 줌",
+   "cover": "작업 시간 어림이 더 정확해진 5.6",
+   "summary": "Anthropic이 Claude Opus 5.6과 Sonnet 5.6이 자기 작업에 걸릴 시간을 더 현실적으로 어림한다고 변경 기록에 올렸습니다. 긴 코딩 · 제작 작업을 맡기기 전에 일정을 가늠할 때 도움이 됩니다.",
+   "cards": [
+    "Claude Opus 5.6과 Sonnet 5.6이 자기 작업에 걸릴 시간을 더 현실적으로 어림하도록 바뀌었습니다.",
+    "큰 작업을 맡기기 전에 Claude가 말하는 예상 시간을 계획 잡을 때 참고할 수 있습니다.",
+    "Claude Platform 변경 기록에 올라온 소식이고, Opus · Sonnet 5.6 모델에 해당합니다."
+   ],
+   "use": "유니티 기능 구현이나 웹 페이지 작업을 Claude에게 맡길 때 일정 잡기 참고용",
+   "url": "https://claude.com/changelog/better-time-estimates",
+   "image": "https://assets.claude.com/786da2889c8e64cf3b7beab912f0b8d8aaf68317.png?rect=0%2C72%2C3840%2C2016&w=2400&h=1260&fit=crop",
+   "importance": 1
+  },
   {
    "id": "n918fe58a2833",
    "date": "2026-12-24",
@@ -1584,6 +1610,21 @@
   }
  ],
  "runs": [
+  {
+   "date": "2026-12-25",
+   "at": "2026-12-25T02:16:02.353Z",
+   "added": 1,
+   "searched": [
+    "x",
+    "threads",
+    "instagram",
+    "facebook",
+    "youtube",
+    "github",
+    "web"
+   ],
+   "note": "성탄절이라 새 소식이 적음. Claude 변경 기록 · Claude Code 릴리스(v2.1.355는 버그 수정뿐)와 SNS를 살폈지만 대부분 이미 알린 것이라, 5.6의 작업 시간 어림 개선 1건만 실음."
+  },
   {
    "date": "2026-12-24",
    "at": "2026-12-24T02:19:59.060Z",
