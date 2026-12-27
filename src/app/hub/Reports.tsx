@@ -41,6 +41,9 @@ import {
 
 export type ReportKind = 'daily' | 'weekly';
 
+/** 팀이 보고를 쉬는 중(2026-12-28) - 화면 위에 안내를 띄우고 '채웁니다' 설명을 뺀다. 다시 쓰면 false 로 */
+const REPORTS_PAUSED = true;
+
 /** 빌드마다 하나로 정해지므로 렌더 사이에 훅 순서가 바뀌지 않는다 */
 const useReports: (opts: ReportStoreOptions) => ReportStore = isRemote ? useRemoteReportStore : useReportStore;
 
@@ -578,7 +581,7 @@ export default function Reports({
   const head = (
     <PageHead
       title={kind === 'daily' ? '일간보고' : '주간보고'}
-      lead={kind === 'daily'
+      lead={REPORTS_PAUSED ? undefined : kind === 'daily'
         ? `회의 전에 내 스크럼을 채웁니다. 프로젝트별로 완료 · 예정을 적고, 블로커 · 공유사항은 없으면 비워 둡니다. ${isRemote ? '적는 대로 저장되고 팀 모두에게 바로 보입니다.' : '적는 대로 이 브라우저에 저장됩니다.'}`
         : '금요일 스크럼 전까지 내 주간보고를 채웁니다. 이번 주 스크럼을 프로젝트별로 모아 한 번에 채울 수 있습니다. PM 은 팀원 요약을 읽고 팀 요약을 적습니다.'}
       saved={usable ? saved : undefined}
@@ -658,6 +661,11 @@ export default function Reports({
   return (
     <RenderProvider value={env}>
       {head}
+      {REPORTS_PAUSED && (
+        <p role="note" className={`${tmCallout} mb-3.5 flex-none border-l-tm-warn`}>
+          <span><b className="font-bold text-tm-deep">{kind === 'daily' ? '일간보고' : '주간보고'}</b>는 현재 팀에서 사용하지 않고 있습니다.</span>
+        </p>
+      )}
       {/* 브라우저 저장 모드에서 쓰지 못했다 - 화면의 글은 그대로 두고 다시 저장 · 복사를 준다 */}
       {store.saveError && (
         <div role="alert" className={`${tmCallout} mb-3.5 flex-none border-l-tm-red`}>
