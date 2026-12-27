@@ -1,7 +1,34 @@
 {
  "version": 1,
- "updatedAt": "2026-12-26T02:06:37.672Z",
+ "updatedAt": "2026-12-27T01:18:09.998Z",
  "items": [
+  {
+   "id": "n572581eb4738",
+   "date": "2026-12-27",
+   "collectedAt": "2026-12-27T01:18:09.998Z",
+   "publishedAt": null,
+   "kind": "skill",
+   "claude": true,
+   "topics": [
+    "unity2d",
+    "game"
+   ],
+   "platform": "github",
+   "source": "zeikar (GitHub)",
+   "title": "dotomata, 콘셉트 아트를 움직이는 픽셀 스프라이트 시트로 만드는 Claude Code 플러그인",
+   "cover": "픽셀 스프라이트 시트 자동 제작",
+   "summary": "dotomata는 콘셉트 아트에서 시작해 검사까지 마친 픽셀 아트 스프라이트 시트를 만드는 오픈소스 도구로, Claude Code 플러그인(/dotomata:sprite 등 스킬 두 개와 에이전트)이나 Python CLI로 쓴다. 대기 · 공격 · 피격 · 방어 · 쓰러짐 애니메이션을 리그 기반으로 픽셀 단위로 움직여 만들고, 엔진에서 읽을 수 있는 PNG 시트와 모션 JSON을 내보낸다. 이미지 생성에는 Codex CLI가 필요하다.",
+   "cards": [
+    "dotomata는 2D 게임용 픽셀 아트 스프라이트를 만드는 오픈소스 도구예요. Claude Code 플러그인이나 Python CLI로 써요.",
+    "캐릭터 하나로 대기 · 공격 · 피격 · 방어 · 쓰러짐 애니메이션을 만들고, 스프라이트 시트 PNG와 모션 JSON으로 내보내요.",
+    "선 자세 한 장만 이미지 모델이 그리고, 몸을 부위별로 나눈 리그를 픽셀 단위로 움직여요. 그래서 프레임마다 격자와 팔레트가 맞아요.",
+    "시트를 쓰기 전에 키 · 발 위치 · 팔레트 수 · 반투명 픽셀을 검사해요. 이미지 생성은 Codex CLI를 거쳐요."
+   ],
+   "use": "유니티 2D 캐릭터 · 몬스터의 픽셀 스프라이트 시트 초안을 빠르게 뽑을 때",
+   "url": "https://github.com/zeikar/dotomata",
+   "image": "https://repository-images.githubusercontent.com/1468704349/ca5715f9-c564-439d-8e46-c9709f9a26a5",
+   "importance": 2
+  },
   {
    "id": "n87acca224463",
    "date": "2026-12-25",
@@ -1610,6 +1637,21 @@
   }
  ],
  "runs": [
+  {
+   "date": "2026-12-27",
+   "at": "2026-12-27T01:18:09.998Z",
+   "added": 1,
+   "searched": [
+    "x",
+    "threads",
+    "instagram",
+    "facebook",
+    "youtube",
+    "github",
+    "web"
+   ],
+   "note": "이번 주는 새 소식이 적었음. 픽셀 스프라이트 시트를 만드는 Claude Code 플러그인 dotomata 1건만 골랐고, claude.com 변경 기록과 Claude Code 2.1.355~358에는 팀 작업에 쓸 새 기능이 없었음."
+  },
   {
    "date": "2026-12-26",
    "at": "2026-12-26T02:06:37.672Z",
