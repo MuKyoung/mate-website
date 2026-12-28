@@ -1,7 +1,86 @@
 {
  "version": 1,
- "updatedAt": "2026-12-27T01:18:09.998Z",
+ "updatedAt": "2026-12-28T01:59:58.967Z",
  "items": [
+  {
+   "id": "nbc37aa051595",
+   "date": "2026-12-28",
+   "collectedAt": "2026-12-28T01:59:58.967Z",
+   "publishedAt": "2026-12-24",
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "unity3d"
+   ],
+   "platform": "web",
+   "source": "Voyager (Hugging Face voyager-so)",
+   "title": "TRELLIS.2 Turbo 공개, 사진 한 장을 텍스처 입힌 3D로 더 빨리 만드는 MIT 모델",
+   "cover": "TRELLIS.2를 4배 빠르게",
+   "summary": "Voyager가 마이크로소프트 TRELLIS.2-4B를 바탕으로, 형태 단계를 4단계로 줄인 이미지→3D 모델 TRELLIS.2 Turbo를 MIT 라이선스로 공개했다. 제작사가 잰 결과, ComfyUI에서 텍스처 입힌 GLB를 원본보다 최대 4.5배 빨리 만들었다. 가중치 파일만 바꾸면 기본 ComfyUI 노드에서 그대로 돌아간다.",
+   "cards": [
+    "Voyager가 마이크로소프트 TRELLIS.2를 빠르게 만든 TRELLIS.2 Turbo를 MIT 라이선스로 공개했어요.",
+    "형태를 만드는 단계를 12단계에서 4단계로 줄였어요. 구조와 텍스처 단계는 원래 그대로예요.",
+    "제작사가 잰 결과, ComfyUI에서 텍스처 입힌 GLB를 원본보다 최대 4.5배 빨리 뽑았어요.",
+    "기본 ComfyUI의 TRELLIS.2 노드에 그대로 넣어 쓸 수 있고, Voyager 사이트에서 바로 써 볼 수도 있어요."
+   ],
+   "use": "유니티 3D 소품 · 배경 오브젝트 초안을 이미지 한 장으로 빠르게 뽑을 때",
+   "url": "https://huggingface.co/voyager-so/TRELLIS.2-Turbo",
+   "image": null,
+   "importance": 3
+  },
+  {
+   "id": "n368711e7b571",
+   "date": "2026-12-28",
+   "collectedAt": "2026-12-28T01:59:58.967Z",
+   "publishedAt": "2026-12-22",
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "video",
+    "game"
+   ],
+   "platform": "web",
+   "source": "Neuphonic 공식 블로그",
+   "title": "Neuphonic NeuTTS Mini 1, 한국어 되는 휴대폰용 오픈 음성 합성 모델",
+   "cover": "폰에서 도는 81MB 음성 합성",
+   "summary": "Neuphonic이 휴대폰 같은 기기에서 오프라인으로 돌리는 오픈 음성 합성 모델 NeuTTS Mini 1을 공개했다. 한국어를 포함한 9개 언어를 지원하고, 81MB GGUF 크기에 목소리 복제용 인코더를 따로 붙일 수 있다. 가중치는 Hugging Face, 코드는 GitHub에서 받을 수 있다.",
+   "cards": [
+    "Neuphonic이 기기 안에서 돌리는 음성 합성 모델 NeuTTS Mini 1을 공개했어요.",
+    "한국어 · 영어 · 일본어 · 중국어 등 9개 언어를 지원하고, 24kHz 음성을 만들어요.",
+    "합성 부분은 81MB GGUF 파일이고, 목소리 복제용 인코더를 따로 붙일 수 있어요.",
+    "가중치는 Hugging Face, 코드는 GitHub에 있어요. 라이선스는 Neuphonic Open License예요."
+   ],
+   "use": "영상 내레이션 초안이나 게임 NPC 대사 임시 음성을 로컬에서 만들 때",
+   "url": "https://neuphonic.com/blog/introducing-neutts-mini-1",
+   "image": "https://www.neuphonic.com/img/og/og-blog-introducing-neutts-mini-1.jpg",
+   "importance": 2
+  },
+  {
+   "id": "nfe1454e55b6a",
+   "date": "2026-12-28",
+   "collectedAt": "2026-12-28T01:59:58.967Z",
+   "publishedAt": "2026-12-22",
+   "kind": "model",
+   "claude": false,
+   "topics": [
+    "video"
+   ],
+   "platform": "web",
+   "source": "Zyphra 공식 블로그",
+   "title": "Zyphra ZONOS3-Small 공개, 음성 합성 · 받아쓰기 · 오디오 이해를 한 모델로",
+   "cover": "TTS와 받아쓰기를 한 모델로",
+   "summary": "Zyphra가 음성 합성, 받아쓰기, 오디오 이해를 한 모델에서 하는 ZONOS3-Small을 Apache 2.0으로 공개했다. 전체 610억 개 중 39억 개 파라미터만 쓰는 MoE 구조이고, 대본에 태그를 넣어 말투와 배경 소리를 조절할 수 있다. Hugging Face와 Zyphra Cloud에서 쓸 수 있다.",
+   "cards": [
+    "Zyphra가 오디오 모델 ZONOS3-Small을 Apache 2.0 라이선스로 공개했어요.",
+    "한 모델로 음성 합성(TTS), 음성 인식(받아쓰기), 오디오 이해를 함께 해요.",
+    "대본 속 태그로 말투 · 쉬는 곳 · 배경 소리를 적어서 읽는 방식을 조절할 수 있어요.",
+    "Hugging Face · GitHub에서 받거나, Zyphra Cloud 오디오 플레이그라운드에서 써 볼 수 있어요."
+   ],
+   "use": "영상 내레이션 만들기와 자막용 받아쓰기를 한 모델로 시험해 볼 때",
+   "url": "https://zyphra.com/our-work/zonos3-small",
+   "image": "https://cdn.sanity.io/images/6pyafx7r/production/79f062704eebe971a106b655c1186b585e642827-2400x1256.png?rect=4,0,2392,1256&w=1200&h=630&fm=jpg&q=85&fit=crop",
+   "importance": 2
+  },
   {
    "id": "n572581eb4738",
    "date": "2026-12-27",
@@ -1637,6 +1716,21 @@
   }
  ],
  "runs": [
+  {
+   "date": "2026-12-28",
+   "at": "2026-12-28T01:59:58.967Z",
+   "added": 3,
+   "searched": [
+    "x",
+    "threads",
+    "instagram",
+    "facebook",
+    "youtube",
+    "github",
+    "web"
+   ],
+   "note": "연휴라 클로드 쪽 새 소식은 없었고(changelog · Claude Code v2.1.355~358 모두 이미 알렸거나 작은 수정), TRELLIS.2 Turbo(이미지→3D)와 오픈 음성 모델 NeuTTS Mini 1 · ZONOS3-Small 세 건만 골랐습니다."
+  },
   {
    "date": "2026-12-27",
    "at": "2026-12-27T01:18:09.998Z",
