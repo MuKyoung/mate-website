@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  DEPTH_LABEL, PRIORITIES, STATUSES, TASK_DEPTH_MAX, ancestorsOf, depthOf, heightOf, statusLabel,
+  DEPTH_LABEL, PRIORITIES, STATUSES, TASK_DEPTH_MAX, ancestorsOf, depthOf, heightOf, statusLabel, tagToAdd,
   type Doc, type DomainKey, type Priority, type Status, type Task, type TaskRef,
 } from './types';
 import { TaskRefs } from './TaskRefs';
@@ -78,6 +78,8 @@ export interface Family {
   update(id: string, patch: Partial<Task>): void;
   /** 이 작업 아래에 새 하위 업무를 만든다 */
   create(title: string): void;
+  /** 새 하위 업무 제목 앞에 저절로 붙을 키워드('JM)') - 설정에서 껐거나 붙일 것이 없으면 null */
+  tagFor?(title: string): string | null;
 }
 
 /* 날짜 칸에 연도를 치는 동안에는 0002-, 0020- 같은 값이 잠깐 들어온다 - 그때는 다른 날짜를 옮기지 않는다 */
@@ -331,8 +333,10 @@ export function Fields({ draft, set, knownLabels = [], parents, privacy, times, 
 /* ── 새 작업 ──────────────────────────────────────── */
 
 export function NewTaskDialog({
-  defaultStatus, defaultDomain, defaultAssignee = null, defaultDue, knownLabels, tasks, extras, times, crew, onCreate, onClose,
+  defaultStatus, defaultDomain, defaultAssignee = null, defaultDue, knownLabels, tasks, extras, times, crew, autoTag, onCreate, onClose,
 }: {
+  /** 제목 앞에 영역 키워드를 저절로 붙이는가(설정) - 붙을 키워드를 제목 칸 앞에 미리 보인다. 붙이는 일은 onCreate 쪽에서 */
+  autoTag?: boolean;
   /** 마감 시각 칸을 보일까(그 칸이 있는 DB) */
   times?: boolean;
   /** 담당자 여럿 칸을 보일까(그 칸이 있는 DB) */
@@ -366,6 +370,7 @@ export function NewTaskDialog({
   }, [tasks]);
   const titleRef = useRef<HTMLInputElement>(null);
   const formId = useId();
+  const tag = autoTag ? tagToAdd(draft.title, domains.find((d) => d.id === draft.domain)) : null;
   const [confirm, confirmNode] = useConfirm();
 
   useEffect(() => { titleRef.current?.focus(); }, []);
@@ -411,10 +416,17 @@ export function NewTaskDialog({
             <label className={tmLabel} htmlFor="tm-title">
               제목 <b className="text-[12.5px] font-bold text-tm-red">필수</b>
             </label>
-            <input id="tm-title" ref={titleRef} className={tmInput} required
-              placeholder="무엇을 해야 하나요?"
-              value={draft.title}
-              onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+            <div className="flex items-center gap-2">
+              {tag && (
+                <b title="설정에서 끌 수 있습니다" className="grid h-12 flex-none place-items-center rounded-tm-sm bg-tm-tint px-3 text-[15px] font-bold text-tm-deep">
+                  {tag}<span className="sr-only"> 만들 때 제목 앞에 붙습니다</span>
+                </b>
+              )}
+              <input id="tm-title" ref={titleRef} className={`${tmInput} min-w-0`} required
+                placeholder="무엇을 해야 하나요?"
+                value={draft.title}
+                onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+            </div>
           </div>
           <div>
             <label className={tmLabel} htmlFor="tm-desc">
@@ -459,6 +471,7 @@ export function Subtasks({ task, family, confirm }: { task: Task; family: Family
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     [family.tasks, task.id],
   );
+  const tag = family.tagFor?.(title) ?? null;
   const done = kids.filter((t) => t.status === 'done').length;
   const left = kids.filter((t) => t.status !== 'done');
   /* 하위로 이을 수 있는 작업 - 자기 자신, 이미 하위인 것, 자기 위의 작업(고리가 된다)은 뺀다.
@@ -570,7 +583,12 @@ export function Subtasks({ task, family, confirm }: { task: Task; family: Family
       ) : (
       <div className="flex items-center gap-2">
         <label className="sr-only" htmlFor="tm-sub-new">새 {kidLabel} 제목</label>
-        <input id="tm-sub-new" className={tmInput} placeholder={`새 ${kidLabel} 제목 입력 후 Enter`}
+        {tag && (
+          <b title="설정에서 끌 수 있습니다" className="grid h-12 flex-none place-items-center rounded-tm-sm bg-tm-tint px-3 text-[15px] font-bold text-tm-deep">
+            {tag}<span className="sr-only"> 만들 때 제목 앞에 붙습니다</span>
+          </b>
+        )}
+        <input id="tm-sub-new" className={`${tmInput} min-w-0`} placeholder={`새 ${kidLabel} 제목 입력 후 Enter`}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); add(); } }} />

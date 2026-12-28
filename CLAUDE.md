@@ -32,7 +32,9 @@ Trust this map. Do not scan the file tree to rediscover structure.
   2026-11-16; next.config.js redirects the old path). Tasks (opened as a full
   page `TaskPage.tsx`, `?task=<id>`; key prefix per domain `tm_domains.prefix`
   or a keyword-like short name, personal domains force private; levels
-  epic/task/subtask, max 3; one 책임자 `assignee` + 담당자 `assignees`) ·
+  epic/task/subtask, max 3; one 책임자 `assignee` + 담당자 `assignees`; opt-in
+  title keyword `JM) …` added on create, switch in `Settings.tsx`, rules
+  `tagTitle` / `retagTitle` in `types.ts`) ·
   backlog tab with sprints (`Sprints.tsx`, `sprintStore.ts`, table `tm_sprints`,
   `tm_tasks.sprint_id`; an active sprint limits the board) · team schedule (`Schedule.tsx`,
   `scheduleStore.ts`, table `tm_events`) · wiki · meeting minutes

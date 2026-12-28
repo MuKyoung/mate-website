@@ -14,7 +14,7 @@ import { DomainsContext, defaultDomain, domainOf, useDomainStore, type DomainSto
 import { ColorsContext, useColorStore, type ColorStore } from './colorStore';
 import {
   COLOR_BYS, MEMBERS, PRIORITIES, STATUSES,
-  doneAge, domainPrefix, involves, keyWithPrefix, levelOf, localISO, memberById, parentOf, priorityLabel, taskFinder, visibleTo,
+  doneAge, domainPrefix, involves, keyWithPrefix, levelOf, localISO, memberById, parentOf, priorityLabel, retagTitle, tagTitle, tagToAdd, taskFinder, visibleTo,
   type ColorBy, type DomainColor, type DomainKey, type Member, type Priority, type Status, type Task, type TaskLevel,
 } from './types';
 import {
@@ -104,6 +104,7 @@ import { TeamDialog } from './TeamDialog';
 import { DomainDialog } from './DomainDialog';
 import { AllDomainsDialog, useFavDomains } from './DomainFavorites';
 import { ColorDialog } from './ColorDialog';
+import { SettingsDialog, useAutoTag } from './Settings';
 
 /*
  * 작업 관리 도구의 틀 - 세종호이스트크레인 리뉴얼 관리자의 틀을 옮겼다(2026-10-22).
@@ -524,6 +525,9 @@ function Workspace({ account }: { account?: Account }) {
   const [appOpen, setAppOpen] = useState(false);
   /** Windows 바탕화면 위젯 받기 창 */
   const [winOpen, setWinOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  /** 업무 제목 앞에 영역 키워드(JM))를 저절로 붙이는가 - 설정 창에서 켠다 */
+  const autoTag = useAutoTag();
   /** 영역 관리 창 */
   const [domainsOpen, setDomainsOpen] = useState(false);
   /** 모든 영역(즐겨찾기 고르기) 창 */
@@ -1125,13 +1129,14 @@ function Workspace({ account }: { account?: Account }) {
   const [creatingSprint, setCreatingSprint] = useState<string | null>(null);
   const boardSprint = view === 'board' && activeSprints.length === 1 ? activeSprints[0].id : null;
   const handleCreate = useCallback((d: Draft) => {
-    const t = store.create({ ...d, owner: me, sprintId: creatingSprint ?? (sectionRef.current === 'today' ? null : boardSprint) });
+    const title = autoTag ? tagTitle(d.title, domains.find((x) => x.id === d.domain)) : d.title;
+    const t = store.create({ ...d, title, owner: me, sprintId: creatingSprint ?? (sectionRef.current === 'today' ? null : boardSprint) });
     setCreating(null);
     setCreatingDue(null);
     setCreatingSprint(null);
     if (sectionRef.current === 'today') { fromToday.current = true; setSectionNow('tasks'); }
     setOpenId(t.id);
-  }, [store, me, creatingSprint, boardSprint]);
+  }, [store, me, creatingSprint, boardSprint, autoTag, domains]);
 
   /** 캘린더에서 날짜를 눌러 만들 때 - 그 날을 마감일로 미리 채운다 */
   const createAt = useCallback((dueISO: string) => {
@@ -1565,6 +1570,7 @@ function Workspace({ account }: { account?: Account }) {
   };
 
   /* 상위 · 하위 업무 - 업무 페이지의 하위 업무 칸 */
+  const openDomain = open ? domains.find((d) => d.id === open.domain) : undefined;
   const family: Family | undefined = hierarchy && open ? {
     tasks: tasksAll,
     open: setOpenId,
@@ -1572,9 +1578,10 @@ function Workspace({ account }: { account?: Account }) {
     // 새 하위 업무는 상위 업무의 영역으로, 할 일 칸에. 페이지는 상위 업무에 그대로 둬 이어서 여러 개를 적게 한다
     // 책임자 · 담당자 · 스프린트는 상위 업무의 것을 그대로 물려받는다(업무 페이지에서 바꿀 수 있다)
     // 나만 보기 업무의 하위도 나만 보기(남에게 상위 없이 보이지 않게)
+    tagFor: autoTag ? (title) => tagToAdd(title, openDomain) : undefined,
     create: (title) => {
       store.create({
-        title, parentId: open.id, domain: open.domain, status: 'todo', owner: me, assignee: open.assignee ?? null,
+        title: autoTag ? tagTitle(title, openDomain) : title, parentId: open.id, domain: open.domain, status: 'todo', owner: me, assignee: open.assignee ?? null,
         assignees: open.assignees ?? [], sprintId: open.sprintId ?? null,
         ...(open.private ? { private: true, assignee: me, assignees: [] } : {}),
       });
@@ -1674,6 +1681,10 @@ function Workspace({ account }: { account?: Account }) {
               <IconNav name="home" />
               <span aria-hidden>홈페이지</span>
             </Link>
+            <button type="button" onClick={() => setSettingsOpen(true)} className={railItem}>
+              <IconNav name="settings" />
+              설정
+            </button>
             <ThemeCycle className={railItem} />
             {/* 로그인했으면 팀원 창(내 정보), 아니면 '지금 쓰는 사람'을 고르도록 메뉴를 편다. 로그아웃도 펼친 메뉴에 있다 */}
             <button type="button" onClick={() => (account ? setTeamOpen(true) : setRail(false))}
@@ -1704,6 +1715,11 @@ function Workspace({ account }: { account?: Account }) {
             <IconNav name="home" />
             <span>홈페이지로</span>
           </Link>
+          <button type="button" onClick={() => setSettingsOpen(true)}
+            className="flex min-h-[42px] items-center gap-3 rounded-tm-sm px-3 text-left text-[15px] font-semibold text-tm-ink transition-colors duration-150 hover:bg-tm-tint">
+            <IconNav name="settings" />
+            <span>설정</span>
+          </button>
           <ThemeSwitch />
           {account ? (
             <>
@@ -1761,6 +1777,10 @@ function Workspace({ account }: { account?: Account }) {
               <button type="button" onClick={() => { if (acct.current) acct.current.open = false; setAppOpen(true); }}
                 className="flex min-h-[44px] items-center justify-between gap-2 rounded-tm-sm bg-tm-bg px-3 text-left text-[14px] font-semibold text-tm-ink">
                 휴대폰 위젯 앱 <IconNav name="phone" size={18} />
+              </button>
+              <button type="button" onClick={() => { if (acct.current) acct.current.open = false; setSettingsOpen(true); }}
+                className="flex min-h-[44px] items-center justify-between gap-2 rounded-tm-sm bg-tm-bg px-3 text-left text-[14px] font-semibold text-tm-ink">
+                설정 <IconNav name="settings" size={18} />
               </button>
               <ThemeSwitch />
               {account && (
@@ -1870,7 +1890,9 @@ function Workspace({ account }: { account?: Account }) {
               <TaskPage task={open} tasks={tasksAll} backLabel={fromToday.current ? '오늘' : `${scopeTitle} · ${currentView.label}`}
                 knownLabels={knownLabels} unsaved={sync === 'error'}
                 family={family} extras={taskExtras} times={store.times} crew={!!store.crew}
-                onUpdate={(patch) => store.update(open.id, patch)}
+                /* 영역을 옮기면 제목 앞의 키워드도 새 영역의 것으로(설정에서 켠 사람만) */
+                onUpdate={(patch) => store.update(open.id, autoTag && patch.domain !== undefined && patch.domain !== open.domain && patch.title === undefined
+                  ? { ...patch, title: retagTitle(open.title, openDomain, domains.find((d) => d.id === patch.domain)) } : patch)}
                 onRemove={() => { store.remove(open.id); closeTask(); }}
                 onClose={closeTask}
                 onOpenTask={(ref) => {
@@ -2222,7 +2244,7 @@ function Workspace({ account }: { account?: Account }) {
       {creating && (
         <NewTaskDialog defaultStatus={creating} defaultDomain={newDomain} defaultAssignee={newAssignee}
           defaultDue={creatingDue} knownLabels={knownLabels} extras={taskExtras} times={store.times} crew={!!store.crew}
-          tasks={hierarchy ? tasksAll : undefined}
+          tasks={hierarchy ? tasksAll : undefined} autoTag={autoTag}
           onCreate={handleCreate}
           onClose={() => { setCreating(null); setCreatingDue(null); setCreatingSprint(null); }} />
       )}
@@ -2310,6 +2332,10 @@ function Workspace({ account }: { account?: Account }) {
       {app.dialog}
       {appOpen && <WidgetAppDialog onClose={() => setAppOpen(false)} />}
       {winOpen && <WindowsWidgetDialog onClose={() => setWinOpen(false)} />}
+      {settingsOpen && (
+        <SettingsDialog onDomains={canEditDomains ? () => { setSettingsOpen(false); setDomainsOpen(true); } : undefined}
+          onClose={() => setSettingsOpen(false)} />
+      )}
 
       {colorsOpen && colorStore.editable && (
         <ColorDialog members={members.filter((m) => m.active !== false)} labels={knownLabels} picks={colorStore.picks}

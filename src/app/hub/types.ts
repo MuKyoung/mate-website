@@ -75,6 +75,48 @@ export function keyWithPrefix(key: string, prefix: string | undefined): string {
   return at < 0 ? key : `${p}${key.slice(at)}`;
 }
 
+/* ── 제목 앞 키워드('JM) 로그인 화면') ── 팀이 손으로 적던 꼴 그대로. 설정에서 켠 사람이 만드는 업무에만 붙는다(Settings.tsx) */
+
+/** 영역의 제목 키워드 - 업무 키워드가 없는 영역은 undefined(붙이지 않는다) */
+export const titleTag = (d: Pick<Domain, 'prefix' | 'short'> | undefined): string | undefined => {
+  const p = domainPrefix(d);
+  return p ? `${p})` : undefined;
+};
+
+/** 앞에 이미 키워드를 적은 제목인가 - 'JM) …' 'mg) …'처럼 무엇이든, 또는 '[JM] …' '(JM) …'처럼 그 키워드를 다른 꼴로 */
+function hasTitleTag(title: string, tag: string): boolean {
+  const t = title.trimStart();
+  if (/^[A-Za-z][A-Za-z0-9]{0,5}\s*[)）]/.test(t)) return true;
+  const word = tag.slice(0, -1);
+  const m = /^[[(（]\s*([A-Za-z][A-Za-z0-9]{0,5})\s*[\])）]/.exec(t);
+  return !!m && m[1].toUpperCase() === word;
+}
+
+/** 이 제목에 붙을 키워드 - 없는 영역이거나 이미 적었으면 null */
+export function tagToAdd(title: string, d: Pick<Domain, 'prefix' | 'short'> | undefined): string | null {
+  const tag = titleTag(d);
+  return tag && !hasTitleTag(title, tag) ? tag : null;
+}
+
+/** 제목 앞에 영역 키워드를 붙인다 */
+export function tagTitle(title: string, d: Pick<Domain, 'prefix' | 'short'> | undefined): string {
+  const tag = tagToAdd(title, d);
+  return tag ? `${tag} ${title.trimStart()}` : title;
+}
+
+/**
+ * 영역을 옮길 때 앞의 키워드도 바꾼다 - 옛 영역의 키워드가 붙어 있을 때만. 옛 영역에 키워드가 있는데 제목에는 없으면
+ * (일부러 뺐거나 기능을 켜기 전에 만든 것) 그대로 두고, 옛 영역에 키워드가 없었으면 새 키워드를 붙인다
+ */
+export function retagTitle(title: string, from: Pick<Domain, 'prefix' | 'short'> | undefined, to: Pick<Domain, 'prefix' | 'short'> | undefined): string {
+  const old = titleTag(from);
+  if (!old) return tagTitle(title, to);
+  if (!title.startsWith(old)) return title;
+  const rest = title.slice(old.length).trimStart();
+  // 키워드만 있고 제목이 비면(아직 적는 중) 건드리지 않는다
+  return rest ? tagTitle(rest, to) : title;
+}
+
 /** 본문에서 작업 번호일 수 있는 글자 - 앞머리가 아는 키워드일 때만 작업 번호로 본다(UTF-8 같은 글자를 건드리지 않게) */
 export const TASK_REF_RE = /(?<![\w-])[A-Z][A-Z0-9]{0,5}-\d+(?!\d)/g;
 

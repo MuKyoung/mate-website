@@ -349,7 +349,7 @@ export function useMediaQuery(query: string): boolean {
 }
 
 /** 메뉴 아이콘 */
-export type NavIcon = 'today' | 'star' | 'board' | 'mine' | 'drive' | 'build' | 'wiki' | 'meeting' | 'schedule' | 'memo' | 'home' | 'menu' | 'phone' | 'monitor' | 'sidebar' | 'filter' | 'mindmap' | 'daily' | 'weekly' | 'org' | 'key' | 'blog' | 'news' | 'sun' | 'moon';
+export type NavIcon = 'today' | 'star' | 'board' | 'mine' | 'drive' | 'build' | 'wiki' | 'meeting' | 'schedule' | 'memo' | 'home' | 'menu' | 'phone' | 'monitor' | 'sidebar' | 'filter' | 'mindmap' | 'daily' | 'weekly' | 'org' | 'key' | 'settings' | 'blog' | 'news' | 'sun' | 'moon';
 export function IconNav({ name, size = 20 }: { name: NavIcon; size?: number }) {
   const paths: Record<NavIcon, React.ReactNode> = {
     /* 오늘 - 달력에 오늘 한 칸 */
@@ -448,6 +448,15 @@ export function IconNav({ name, size = 20 }: { name: NavIcon; size?: number }) {
       <>
         <circle cx="6.5" cy="13.5" r="3.5" />
         <path d="M9 11l7.5-7.5M13.5 6.5l2 2M11.5 8.5l1.5 1.5" />
+      </>
+    ),
+    /* 설정 - 가로줄 셋에 손잡이 */
+    settings: (
+      <>
+        <path d="M3 5.5h7.5M14.5 5.5H17M3 10h2.5M9.5 10H17M3 14.5h7.5M14.5 14.5H17" />
+        <circle cx="12.5" cy="5.5" r="1.9" />
+        <circle cx="7.5" cy="10" r="1.9" />
+        <circle cx="12.5" cy="14.5" r="1.9" />
       </>
     ),
     /* 블로그 - 펜과 줄 */
