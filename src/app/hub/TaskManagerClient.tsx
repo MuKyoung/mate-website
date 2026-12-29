@@ -98,6 +98,7 @@ import {
   useRemoteColorStore, useRemoteDocStore, useRemoteDomainStore, useRemoteMemoStore, useRemoteTaskStore,
 } from './remote';
 import { signOut, useAuth, useTeam, type MemberPatch } from './team';
+import { clearRowCache } from './rowCache';
 import { MembersContext, useMembers } from './members';
 import { LoadingScreen, LoginScreen, PendingScreen, TroubleScreen } from './Gate';
 import { TeamDialog } from './TeamDialog';
@@ -384,6 +385,8 @@ function RemoteApp() {
   const { reload } = team;
   useEffect(() => {
     if (!waiting) return;
+    // 승인이 풀린 사람의 브라우저에 팀 문서를 남기지 않는다
+    void clearRowCache();
     const t = setInterval(() => void reload(), 10000);
     return () => clearInterval(t);
   }, [waiting, reload]);

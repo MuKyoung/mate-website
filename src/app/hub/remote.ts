@@ -6,6 +6,7 @@ import { LOCAL_DOCS_KEY, isUntouchedSampleDoc, type DocStore, type SaveResult } 
 import { byOrder, defaultDomain, nextOrder, type DomainStore } from './domainStore';
 import type { ColorStore } from './colorStore';
 import type { MemoStore } from './memoStore';
+import { readRowCache, writeRowCache } from './rowCache';
 import {
   PENDING_KEY, colorFromRow, colorToRow, docCommentFromRow, docCommentToRow, docFromRow, docToRow, docVersionFromRow, domainFromRow, domainToRow, isMissingTable,
   memoFromRow, memoToRow, sb, taskFromRow, taskToRow,
@@ -22,11 +23,14 @@ import { DEFAULT_DOMAINS, type ColorPick, type Doc, type DocComment, type Domain
  *   · 다른 사람이 고친 것은 실시간(Realtime)으로 받는다. 내가 아직 보내는 중인 칸은 덮지 않는다.
  *   · 연결 문제로 못 보낸 것은 화면에 그대로 두고 다시 보낸다(연결이 돌아올 때 · 탭으로 돌아올 때 · 잠시 뒤).
  *   · 서버가 거절한 것(권한 · 규칙)은 알리고 서버의 내용으로 화면을 다시 맞춘다.
+ *   · 본문이 긴 표(문서 · 블로그 글 · 회의록)는 다시 읽을 때 고친 시각만 먼저 보고 바뀐 줄만 받는다(fresh). 받은 줄은
+ *     이 브라우저에 두어(rowCache.ts) Hub 를 새로 열 때도 바뀐 것만 받는다 - 탭으로 돌아올 때마다 위키 전체(5MB 넘음)를 받던 것을 줄였다.
  */
 
 type Entity = { id: string };
-type Change<R> = { eventType: 'INSERT' | 'UPDATE' | 'DELETE'; new: R; old: Partial<R> };
+type Change<R> = { eventType: 'INSERT' | 'UPDATE' | 'DELETE'; new: R; old: Partial<R>; errors?: string[] | null };
 type DbError = { message?: string; code?: string };
+type Read<R> = { rows: R[] | null; error: DbError | null };
 type Result = { error: DbError | null; status?: number };
 /** ok 됐다 · retry 연결 문제라 다시 보낸다 · gone 고칠 줄이 서버에 없다 · fail 서버가 거절했다 */
 type Outcome = 'ok' | 'retry' | 'gone' | 'fail';
@@ -40,6 +44,11 @@ interface SyncOptions<T, R> {
   onError?(text: string): void;
   /** 참이면 붙지 않는다(읽지도 듣지도 않는다) - 표가 아직 없을 때. 거짓이 되면 그때 붙는다 */
   disabled?: boolean;
+  /**
+   * 있으면 바뀐 줄만 받는다. 줄이 바뀌면 updated_at 도 바뀌는 표에만 쓴다(DB 트리거가 적는다).
+   * light 는 updated_at 을 그대로 둔 채 바뀔 수 있는 짧은 칸 - 고친 시각과 함께 늘 새로 읽는다
+   */
+  fresh?: { light: string[] };
 }
 
 interface SyncView<T> {
@@ -61,6 +70,10 @@ const FAIL_UNSENT = '저장하지 못했습니다. 서버가 받아 주지 않�
 
 /** 목록을 한 번에 읽는 줄 수 - Supabase Data API 의 기본 상한(Max rows)이 1000 이다 */
 const PAGE = 1000;
+/** 바뀐 줄을 id 로 받을 때 한 번에 묻는 수 - 주소가 너무 길어지지 않게 */
+const PICK = 100;
+/** 바뀐 줄만 받는 표는 읽기를 겹치지 않고 차례로 한다 - 답이 오지 않는 연결에 다음 읽기가 막히지 않게 끊는 시간 */
+const READ_WAIT = 120_000;
 
 /** 고친 줄이 0개 - 그사이 누가 지웠다 */
 const GONE = 'TM_GONE';
@@ -78,6 +91,23 @@ function outcomeOf(res: Result | null): Outcome {
 }
 
 const NONE: ReadonlyMap<string, boolean> = new Map();
+
+const stampOf = (r: unknown) => (r as { updated_at?: unknown } | undefined)?.updated_at;
+/** 가진 줄이 서버의 것과 같은 판인가 */
+const sameStamp = (have: unknown, mark: unknown) => stampOf(have) !== undefined && stampOf(have) === stampOf(mark);
+const differs = (a: unknown, b: unknown, cols: string[]) =>
+  cols.some((k) => (a as Record<string, unknown>)[k] !== (b as Record<string, unknown>)[k]);
+
+/** 답이 오지 않으면 READ_WAIT 뒤에 끊는다 */
+async function timed<X>(ask: (s: AbortSignal) => PromiseLike<X>): Promise<X> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), READ_WAIT);
+  try {
+    return await ask(ctl.signal);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 class RowSync<T extends Entity, R extends Entity> {
   items: T[] = [];
@@ -114,6 +144,12 @@ class RowSync<T extends Entity, R extends Entity> {
   private seq = 0;
   /** 한 줄의 저장이 끝나기를 기다리는 쪽(whenSettled) - 그사이 가장 나빴던 결과를 돌려준다. 쓰지 않으면 비어 있다 */
   private waiters = new Map<string, { worst: SaveResult; done: ((r: SaveResult) => void)[] }>();
+  /** 서버에서 받은 그대로의 줄(보내는 중인 칸을 섞지 않는다) - fresh 표만. 고친 시각이 같으면 다시 받지 않고 이것을 쓴다 */
+  private known = new Map<string, R>();
+  /** 이 브라우저에 두는 자리(사람 · 표). null 이면 아직 열어 보지 않았다 */
+  private scope: string | null = null;
+  private reading: Promise<boolean> | null = null;
+  private next: { quiet: boolean; done: Promise<boolean> } | null = null;
 
   constructor(
     public opt: SyncOptions<T, R>,
@@ -166,25 +202,128 @@ class RowSync<T extends Entity, R extends Entity> {
   }
 
   /** 서버 목록을 다시 읽는다. quiet 면 실패해도 알리지 않는다(뒤에서 저절로 읽을 때). 읽었으면 참 */
-  async reload(quiet = false): Promise<boolean> {
+  reload(quiet = false): Promise<boolean> {
+    if (!this.opt.fresh) return this.load(quiet);
+    // 앞의 읽기가 끝나야 무엇이 바뀌었는지 안다 - 그 뒤에 한 번만 더 읽고, 기다리는 동안 온 것은 그 한 번에 묶는다
+    if (!this.reading) {
+      const p = this.load(quiet).finally(() => { this.reading = null; });
+      this.reading = p;
+      return p;
+    }
+    if (this.next) {
+      this.next.quiet = this.next.quiet && quiet;
+      return this.next.done;
+    }
+    const next = { quiet, done: Promise.resolve(false) };
+    next.done = this.reading.then(() => {
+      this.next = null;
+      return this.reload(next.quiet);
+    });
+    this.next = next;
+    return next.done;
+  }
+
+  /** 표를 끝까지 읽는다. 한 번에 PAGE 줄까지만 온다 - 덜 읽은 줄을 지워진 것으로 보지 않게 id 순으로 나눠 읽는다 */
+  private async pages(cols: string): Promise<Read<R>> {
+    const all: R[] = [];
+    for (;;) {
+      const after = all.length ? all[all.length - 1].id : null;
+      const q = sb().from(this.opt.table).select(cols);
+      const page = (after ? q.gt('id', after) : q).order('id').limit(PAGE);
+      const res = await (this.opt.fresh ? timed((s) => page.abortSignal(s)) : page);
+      if (res.error || !res.data) return { rows: null, error: res.error };
+      all.push(...(res.data as unknown as R[]));
+      if (res.data.length < PAGE) return { rows: all, error: null };
+    }
+  }
+
+  /** 바뀐 줄만 받아 온전한 목록을 만든다 - 고친 시각을 모두 읽어 가진 줄과 견주고, 다른 줄만 본문째 받는다 */
+  private async readFresh(light: string[], from: number): Promise<Read<R>> {
+    if (this.scope === null) await this.openCache();
+    const base = new Map(this.known);
+    const all = async () => {
+      const got = await this.pages('*');
+      if (got.rows) this.keep(got.rows, from, true);
+      return got;
+    };
+    if (!base.size) return all();
+    const marks = await this.pages(['id', 'updated_at', ...light].join(','));
+    if (!marks.rows) return marks;
+    const need = marks.rows.filter((m) => !sameStamp(base.get(m.id), m)).map((m) => m.id);
+    if (need.length > PICK && need.length * 2 > marks.rows.length) return all();
+    const got = new Map<string, R>();
+    for (let i = 0; i < need.length; i += PICK) {
+      const ids = need.slice(i, i + PICK);
+      const res = await timed((s) => sb().from(this.opt.table).select('*').in('id', ids).abortSignal(s));
+      if (res.error || !res.data) return { rows: null, error: res.error };
+      (res.data as R[]).forEach((r) => got.set(r.id, r));
+    }
+    // 표에 칸이 늘거나 줄었으면 가진 줄은 옛 모양이다 - 모두 새로 받는다
+    const [fresh] = got.values();
+    const [old] = base.values();
+    if (fresh && Object.keys(fresh).length !== Object.keys(old).length) return all();
+    const rows: R[] = [];
+    marks.rows.forEach((m) => {
+      const news = got.get(m.id);
+      const have = base.get(m.id);
+      if (news) rows.push(news);
+      // 고친 시각을 읽은 뒤 지워져 오지 않은 줄은 뺀다
+      else if (have && sameStamp(have, m)) rows.push(differs(have, m, light) ? { ...have, ...m } : have);
+    });
+    this.keep(rows, from, false);
+    return { rows, error: null };
+  }
+
+  /** 이 브라우저에 둔 줄을 꺼낸다 */
+  private async openCache() {
+    const { data } = await sb().auth.getSession();
+    const uid = data.session?.user.id;
+    if (!uid) return;
+    this.scope = `${uid}|${this.opt.table}`;
+    (await readRowCache<R>(this.scope)).forEach((r) => { if (!this.known.has(r.id)) this.known.set(r.id, r); });
+  }
+
+  /** 읽은 목록을 가진 줄로 삼는다. 읽는 사이 실시간으로 온 줄(from 뒤에 바뀐 줄)은 온 것을 그대로 둔다 */
+  private keep(rows: R[], from: number, full: boolean) {
+    const late = (id: string) => (this.touched.get(id) ?? 0) > from;
+    const before = this.known;
+    const after = new Map<string, R>();
+    rows.forEach((r) => { if (!late(r.id)) after.set(r.id, r); });
+    before.forEach((r, id) => { if (late(id)) after.set(id, r); });
+    this.known = after;
+    if (this.scope === null) return;
+    void writeRowCache(
+      this.scope,
+      [...after.values()].filter((r) => full || before.get(r.id) !== r),
+      [...before.keys()].filter((id) => !after.has(id)),
+      full,
+    );
+  }
+
+  /** 한 줄을 가진 줄로 삼는다. null 이면 잊는다 - 다음에 읽을 때 그 줄만 다시 받는다 */
+  private note(id: string, row: R | null) {
+    if (!this.opt.fresh) return;
+    if (row) this.known.set(id, row);
+    else this.known.delete(id);
+    if (this.scope !== null) void writeRowCache(this.scope, row ? [row] : [], row ? [] : [id]);
+  }
+
+  /** 실시간으로 온 줄이 온전한가 - 바뀌지 않은 긴 본문은 빠져서 오고(TOAST), 너무 큰 줄은 긴 칸이 잘려 온다 */
+  private whole(c: Change<R>) {
+    const [any] = this.known.values();
+    const like = this.known.get(c.new.id) ?? any;
+    if (!like || c.errors?.length) return false;
+    const got = c.new as Record<string, unknown>;
+    const cols = Object.keys(like);
+    return cols.length === Object.keys(got).length && cols.every((k) => got[k] !== undefined);
+  }
+
+  private async load(quiet: boolean): Promise<boolean> {
     const from = this.tick;
     let rows: R[] | null = null;
     let error: DbError | null = null;
     try {
-      // 한 번에 PAGE 줄까지만 온다 - 덜 읽은 줄을 지워진 것으로 보지 않게 id 순으로 끝까지 나눠 읽는다
-      const all: R[] = [];
-      for (;;) {
-        const after = all.length ? all[all.length - 1].id : null;
-        const q = sb().from(this.opt.table).select('*');
-        const res = await (after ? q.gt('id', after) : q).order('id').limit(PAGE);
-        error = res.error;
-        if (error || !res.data) break;
-        all.push(...(res.data as R[]));
-        if (res.data.length < PAGE) {
-          rows = all;
-          break;
-        }
-      }
+      ({ rows, error } = await (this.opt.fresh ? this.readFresh(this.opt.fresh.light, from) : this.pages('*')));
     } catch (e) {
       error = { message: e instanceof Error ? e.message : String(e) };
     }
@@ -258,9 +397,11 @@ class RowSync<T extends Entity, R extends Entity> {
       const id = c.old?.id;
       if (!id) return;
       this.touch(id);
+      this.note(id, null);
       if (this.items.some((x) => x.id === id)) this.gone([id]);
       return;
     }
+    this.note(c.new.id, this.whole(c) ? c.new : null);
     const item = this.opt.fromRow(c.new);
     if (this.removing.has(item.id)) return;
     // 칸이 빠진 알림인데 화면에 없는 줄이면 채울 값이 없다 - 목록을 다시 읽어 온전한 줄을 받는다
@@ -486,7 +627,10 @@ class RowSync<T extends Entity, R extends Entity> {
       let res = await (upsert ? q.upsert(row) : q.insert(row)).select('*').single();
       if (again && res.error?.code === '23505') res = await sb().from(table).select('*').eq('id', item.id).single();
       // 그사이 지웠으면 화면에 되살리지 않는다
-      if (!res.error && !this.removing.has(item.id)) this.merge(this.opt.fromRow(res.data as R));
+      if (!res.error && !this.removing.has(item.id)) {
+        this.note(item.id, res.data as R);
+        this.merge(this.opt.fromRow(res.data as R));
+      }
       return res;
     }, (o) => {
       // 연결 문제면 화면에 둔 채 다시 넣는다. 그 줄의 고치기는 넣은 뒤로 미뤄진다
@@ -838,10 +982,13 @@ export function useTablesExist(probe: () => PromiseLike<{ error: DbError | null 
   return ok;
 }
 
+/** 문서는 무엇을 고치든 고친 시각이 바뀐다(tm_docs_touch) */
+const DOC_FRESH = { light: [] };
+
 export function useRemoteDocStore(opts: StoreOptions = {}): DocStore {
   const wiki = useTablesExist(wikiProbe);
   const { items, ready, sync, loadError, deleted, eng } = useRowSync<Doc, DocRow>({
-    table: 'tm_docs', fromRow: docFromRow, toRow: docToRow, onError: opts.onError,
+    table: 'tm_docs', fromRow: docFromRow, toRow: docToRow, onError: opts.onError, fresh: DOC_FRESH,
     texts: {
       gone: '다른 팀원이 지운 문서라 고치던 내용을 저장하지 못했습니다.',
       createFail: ({ title }) => `${title ? `'${title}' ` : '새 '}문서를 만들지 못했습니다. 서버가 받아 주지 않아 목록에서 뺐습니다.`,

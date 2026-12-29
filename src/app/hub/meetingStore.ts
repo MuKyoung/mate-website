@@ -167,10 +167,13 @@ const meetingProbe = () => [sb().from('tm_meetings').select('id').limit(1)];
 
 const uploadMeetingFile = (file: File) => uploadTeamFile('meetings', file);
 
+/** 떠난 팀원을 비우는 것은 회의록의 고친 시각을 바꾸지 않는다(tm_meetings_guard) */
+const MEETING_FRESH = { light: ['author', 'updated_by'] };
+
 function useRemoteMeetingStore(opts: StoreOptions): MeetingStore {
   const exists = useTablesExist(meetingProbe);
   const { items, ready, sync, loadError, eng } = useRowSync<Meeting, MeetingRow>({
-    table: 'tm_meetings', fromRow, toRow, onError: opts.onError, disabled: exists !== true,
+    table: 'tm_meetings', fromRow, toRow, onError: opts.onError, disabled: exists !== true, fresh: MEETING_FRESH,
     texts: {
       gone: '그사이 지워진 회의록이라 고친 내용을 저장하지 못했습니다.',
       createFail: ({ title }) => `'${title}' 회의록을 올리지 못했습니다. 서버가 받아 주지 않아 목록에서 뺐습니다.`,

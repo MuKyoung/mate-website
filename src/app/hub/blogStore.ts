@@ -369,6 +369,9 @@ export async function teamFileUrl(src: string): Promise<string> {
 
 const uploadBlogFile = (file: File) => uploadTeamFile('blog', file);
 
+/** 조회수 · 공지 · 지워진 카테고리 · 떠난 팀원은 글의 고친 시각을 바꾸지 않는다(tm_blog_posts_guard) */
+const POST_FRESH = { light: ['views', 'notice', 'category', 'author', 'updated_by'] };
+
 function useRemoteBlogStore(opts: StoreOptions): BlogStore {
   const onError = opts.onError;
   const exists = useTablesExist(blogProbe);
@@ -381,7 +384,7 @@ function useRemoteBlogStore(opts: StoreOptions): BlogStore {
     },
   });
   const posts = useRowSync<BlogPost, PostRow>({
-    table: 'tm_blog_posts', fromRow: postFromRow, toRow: postToRow, onError, disabled: off,
+    table: 'tm_blog_posts', fromRow: postFromRow, toRow: postToRow, onError, disabled: off, fresh: POST_FRESH,
     texts: {
       gone: '그사이 지워진 글이라 고치던 내용을 저장하지 못했습니다.',
       createFail: ({ title }) => `'${title}' 글을 올리지 못했습니다. 쓴 내용은 임시 저장에 남아 있습니다.`,

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import type { Member } from './types';
+import { clearRowCache } from './rowCache';
 import { AVATARS, isMissingTable, memberFromRow, sb, type MemberRow } from './supabase';
 
 /*
@@ -33,6 +34,8 @@ export function useAuth(): AuthState {
       // 재설정 링크라는 표시는 라이브러리가 처음 뜰 때 한 번만 보낸다 - 새 비밀번호를 정하거나 나갈 때까지 들고 있는다
       if (event === 'PASSWORD_RECOVERY') recovering = true;
       else if (event === 'USER_UPDATED' || event === 'SIGNED_OUT') recovering = false;
+      // 로그인이 풀렸으면(로그아웃 · 다른 탭에서 로그아웃 · 만료) 이 브라우저에 둔 팀 문서를 지운다
+      if (!session) void clearRowCache();
       set(session?.user);
     });
     return () => {

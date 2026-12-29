@@ -58,6 +58,9 @@ Trust this map. Do not scan the file tree to rediscover structure.
   caching). With `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`
   at build time it uses Supabase (login, `remote.ts`, `team.ts`; schema/RLS in
   `supabase/taskmanager.sql`); without them it falls back to localStorage.
+  Long-body tables (docs, blog posts, meetings) reload only rows whose `updated_at`
+  changed (`fresh` in `remote.ts`) and keep rows in IndexedDB (`rowCache.ts`,
+  cleared on sign-out) to stay inside the Free plan's 5 GB egress.
   Setup: `TASKMANAGER_SETUP.md`.
 - Config: `next.config.js`, `tailwind.config.ts`, `tsconfig.json`,
   `postcss.config.mjs`, `.eslintrc.json`
