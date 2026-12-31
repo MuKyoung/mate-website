@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updatedAt": "2026-12-30T02:32:43.295Z",
+ "updatedAt": "2026-12-31T02:19:23.203Z",
  "items": [
   {
    "id": "n93b9aeba202d",
@@ -1742,6 +1742,21 @@
   }
  ],
  "runs": [
+  {
+   "date": "2026-12-31",
+   "at": "2026-12-31T02:19:23.203Z",
+   "added": 0,
+   "searched": [
+    "x",
+    "threads",
+    "instagram",
+    "facebook",
+    "youtube",
+    "github",
+    "web"
+   ],
+   "note": "연말이라 새 소식이 거의 없음. claude.com/changelog 최신 글은 12/22, Claude Code 최신 릴리스 v2.1.358(12/24)은 Windows 버그 수정뿐. SNS에서도 최근 7일 안에 나온 새 스킬 · 모델 · 도구는 못 찾아 0건(뒤쪽 검색 일부는 검색 한도 때문에 실패)."
+  },
   {
    "date": "2026-12-30",
    "at": "2026-12-30T02:32:43.295Z",
